@@ -302,8 +302,7 @@ reg pc_in_sync;
 reg advance_pipeline,advance_pipeline_seg2;
 wire advance_extract2;
 wire uoc_miss;			// micro-op cache miss
-wire uoc_stall;
-wire uoc_full;
+wire uop_stall;
 reg do_bsr_h;
 reg set_pending_ipl;
 reg [5:0] next_pending_ipl;
@@ -1549,7 +1548,6 @@ reg [63:0] vec_dat;
 always_comb vec_dat = ic_dline >> {icdp[4:0],3'd0};
 reg [31:0] ic_carry_mod;
 cpu_types_pkg::seqnum_t ic_irq_sn;
-reg get_next_pc;
 
 cpu_types_pkg::pc_stream_t [THREADS-1:0] new_stream;
 wire alloc_stream;
@@ -1583,7 +1581,7 @@ uic1
 (
 	.rst(irst),
 	.clk(clk),
-	.ce(1'b1),
+	.ce(advance_pipeline),
 	.invce(invce),
 	.snoop_adr(snoop_adr),
 	.snoop_v(snoop_v),
@@ -1705,8 +1703,6 @@ Qupls5_btb ubtb1
 	.clk_en(advance_pipeline),
 	.en(1'b1),
 	.rclk(clk),
-	.advance_pc(advance_pipeline),// & ihito),
-	.get_next_pc(get_next_pc),
 	.micro_machine_active(1'b0),
 	.igrp(igrp),
 	.p_override(p_override),
@@ -1871,7 +1867,7 @@ Qupls5_stomp ustmp1
 	.rst(irst),
 	.clk(clk),
 	.clk2x(clk),
-	.first_icache(first_icache & ~ihit),
+	.first_icache(FALSE),//first_icache & ~ihit),
 	.ihit(is_buffered),
 	.advance_icache(advance_pipeline),
 	.advance_fetch(advance_pipeline),
@@ -2028,9 +2024,6 @@ if (advance_pipeline)
 	fetch_new_block_x <= fetch_new_block;
 */
 
-always_ff @(posedge clk)
-	get_next_pc <= (pe_allqd||allqd||&next_cqd) && is_buffered && ~hirq;
-
 // All queued flag.
 
 always_ff @(posedge clk)
@@ -2043,9 +2036,6 @@ else if(advance_pipeline) begin
 		allqd <= 1'b1;
 	if (branchmiss)
 		allqd <= 1'b0;
-	if (get_next_pc) begin
-  	allqd <= &next_cqd;
-	end
 end
 
 // Instruction pointer (program counter) (Now in BTB)
@@ -2364,6 +2354,7 @@ Qupls5_pkg::micro_op_t [MAX_MICROOPS-1:0] uop_buf;
 wire [2:0] uop_mark [0:MAX_MICROOPS-1];
 wire [3:0] uop_head [0:MWIDTH-1];
 reg uopc_invalidate;
+wire full;
 
 // If the PC is not sequential coming out of the BTB invalidate the uop cache.
 always_ff @(posedge clk)
@@ -2410,9 +2401,8 @@ umot1
 	.advance_ext(advance_extract2),	// rd_more , should maybe rename
 	.head(uop_head),
 	.uopc_invalidate(uopc_invalidate),
-	.uoc_miss(uoc_miss),
-	.uoc_stall(uoc_stall),
-	.uoc_full(uoc_full)
+	.full(full),
+	.empty(uop_stall)
 );
 
 // ----------------------------------------------------------------------------
@@ -2703,30 +2693,30 @@ reg room_for_lsq_queue;
 Qupls5_pkg::lsq_ndx_t lsq_head;
 Qupls5_pkg::lsq_ndx_t lsq_tail, lsq_tail0;
 
+// The pipeline is broken into two segments separated by a FIFO.
+// This is needed as an instruction may expand into multiple micro operations
+// which means there may be more micro-ops coming in than can be handled
+// in a single clock cycle.
 // The pipeline cannot move if there is no room to enqueue instructions.
 
-always_comb	advance_pipeline =
-//	 first_icache |
-	 (
-	 rstcnt[5] &&			// not resetting
-	 (ihit && ihito) &&
-	  //||	// there is a hit on the instruction cache
-   //is_buffered) &&	// or an instruction is buffered
-	!sync_ndxv &&			// there is no sync instruction in the re-order buffer
-	!rat_stallq &&		// not stalled on register alias
- 	 room_for_que	&&		// and there is room to queue
- 	 advance_extract2	&&	// advance_extract2 (rd_more) set by mot stage
- 	!uoc_full
- 	)
-	;	
 always_comb
-	advance_pipeline_seg2 =
-		rstcnt[5] &&
- 	 !sync_ndxv &&			// there is no sync instruction in the re-order buffer
-	 !rat_stallq &&			// not stalled on register alias
-	 !uoc_miss &&
-	 !uoc_stall &&
- 	  room_for_que			// and there is room to queue
+advance_pipeline =
+	branchmissd || (
+		rstcnt[5] &&			// not resetting
+		ihit &&						// and there is a hit on the instruction cache
+		!sync_ndxv &&			// there is no sync instruction in the re-order buffer
+		// and the FIFO is not full
+		!full							// micro-op FIFO not full
+	)
+	;	
+
+always_comb
+advance_pipeline_seg2 =
+	rstcnt[5] &&
+	!sync_ndxv &&			// there is no sync instruction in the re-order buffer
+	!rat_stallq &&			// not stalled on register alias
+	!uop_stall &&			// and the FIFO is not empty
+	room_for_que			// and there is room to queue
 	;
 
 always_comb vec_stallq = !ic_dhit || vec_stall2;
@@ -3272,6 +3262,8 @@ wire [8:0] xpipe5_we;
 wire [32:0] cap_xpipe_we;
 wire xpipe4_done;
 wire xpipe5_done;
+wire xpipe4_stall;
+wire xpipe5_stall;
 
 wire [8:0] fpu0_we;
 wire [8:0] fpu1_we;
@@ -4215,6 +4207,8 @@ else begin
 		fcu_branchmiss:	misspc <= fcu_misspc1;
 		endcase
 		$display("Qupls5: fcu_misspc=%h",fcu_misspc1);
+		// For now, until stream is fixed.
+		misspc.stream.stream = 5'd1;
 	end
 end
 
@@ -4698,6 +4692,7 @@ Qupls5_expipe45 #(.PIPE(3'd4)) uxpipe4
 	.clk(clk),
 	.clk3x(clk2x),
 	.idle(),
+	.stall(xpipe4_stall),
 	.stomp(robentry_stomp),
 	.rse_i(xpipe_rse[4]),
 	.rse_o(xpipe_rseo[4]),
@@ -4740,6 +4735,7 @@ Qupls5_expipe45 #(.PIPE(3'd5)) uxpipe5
 	.clk(clk),
 	.clk3x(clk2x),
 	.idle(),
+	.stall(xpipe5_stall),
 	.stomp(robentry_stomp),
 	.rse_i(xpipe_rse[5]),
 	.rse_o(xpipe_rseo[5]),
@@ -6308,7 +6304,7 @@ uxpipe4st
 	.clk(clk),
 	.available(1'b1),
 	.busy(rs_busy[4]),
-	.stall(!agen0_idle|!xpipe4_done),
+	.stall(!agen0_idle||xpipe4_stall),
 	.stomp(robentry_stomp),
 	.issue(),//robentry_issue[sau0_rndx]),
 	.rse_i(rse),
@@ -6357,7 +6353,7 @@ uxpipe5st
 	.clk(clk),
 	.available(1'b1),
 	.busy(rs_busy[5]),
-	.stall(!agen1_idle|!xpipe5_done),
+	.stall(!agen1_idle||xpipe5_stall),
 	.stomp(robentry_stomp),
 	.issue(),//robentry_issue[sau0_rndx]),
 	.rse_i(rse),
@@ -6878,9 +6874,9 @@ else begin
 	foreach (rob[nn])
 		if (RL_STRATEGY==0) begin
 			if (rob_dispatched[nn]|rob_cap_dispatched[nn])
-				rob[nn].out[0] <= VAL;
-			if (rob_dispatched3[nn]|rob_cap_dispatched3[nn])
-				rob[nn].out[1] <= VAL;
+				rob[nn].out<= 2'b11;
+//			if (rob_dispatched3[nn]|rob_cap_dispatched3[nn])
+//				rob[nn].out[1] <= VAL;
 		end
 		else begin
 			if (rob_dispatched[nn]|rob_cap_dispatched[nn])
@@ -8226,8 +8222,6 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 	$display("ip: %h.%h", pg_ext.hdr.ip.stream.stream, pg_ext.hdr.ip.cap.offset);
 	$display("lineL: %h", cline_ext[511:0]);
 	$display("lineH: %h", cline_ext[1023:512]);
-	$display("output:");
-	$display("ip: %h.%h", pg_trn.hdr.ip.stream.stream, pg_trn.hdr.ip.cap.offset);
 	$display("Raw instructions");
 	$display("0:%h  1:%h  2:%h  3:%h", pg_trn.pr[0].op.uop, pg_trn.pr[1].op.uop, pg_trn.pr[2].op.uop, pg_trn.pr[3].op.uop);
 	$display("----- Micro-op Cache ----- %s", stomp_moq2 ? stompstr : no_stompstr);
@@ -8375,8 +8369,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			1:
 				begin
 					for (j = 0; j < NRSE_XPIPE1; j = j + 1)
-					$display("%d%c: arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
-						rs_busy[1]?"b":" ",
+					$display("%d%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
+						rs_busy[1]?"b":" ",gXpipe1Station.genblk1.uxpipe1st.rse[j].rndx,
 						gXpipe1Station.genblk1.uxpipe1st.rse[j].arg[0].pRn,gXpipe1Station.genblk1.uxpipe1st.rse[0].arg[0].val,
 						gXpipe1Station.genblk1.uxpipe1st.rse[j].arg[0].v?"v":"-",
 						gXpipe1Station.genblk1.uxpipe1st.rse[j].arg[1].pRn,gXpipe1Station.genblk1.uxpipe1st.rse[0].arg[1].val,
@@ -8388,8 +8382,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			2:
 				begin
 					for (j = 0; j < NRSE_XPIPE2; j = j + 1)
-					$display("%d%c: arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
-						rs_busy[2]?"b":" ",
+					$display("%d%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
+						rs_busy[2]?"b":" ",gXpipe2Station.genblk1.uxpipe2st.rse[j].rndx,
 						gXpipe2Station.genblk1.uxpipe2st.rse[j].arg[0].pRn,gXpipe2Station.genblk1.uxpipe2st.rse[0].arg[0].val,
 						gXpipe2Station.genblk1.uxpipe2st.rse[j].arg[0].v?"v":"-",
 						gXpipe2Station.genblk1.uxpipe2st.rse[j].arg[1].pRn,gXpipe2Station.genblk1.uxpipe2st.rse[0].arg[1].val,
@@ -8400,8 +8394,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			4:
 				begin
 					for (j = 0; j < NRSE_XPIPE4; j = j + 1)
-					$display("%d%c: arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
-						rs_busy[4]?"b":" ",
+					$display("%d%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
+						rs_busy[4]?"b":" ",gXpipe4RS.genblk1.uxpipe4st.rse[j].rndx,
 						gXpipe4RS.genblk1.uxpipe4st.rse[j].arg[0].pRn,gXpipe4RS.genblk1.uxpipe4st.rse[0].arg[0].val,
 						gXpipe4RS.genblk1.uxpipe4st.rse[j].arg[0].v?"v":"-",
 						gXpipe4RS.genblk1.uxpipe4st.rse[j].arg[1].pRn,gXpipe4RS.genblk1.uxpipe4st.rse[0].arg[1].val,

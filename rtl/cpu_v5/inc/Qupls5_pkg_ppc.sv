@@ -3453,6 +3453,118 @@ begin
 				fnMapRawToUop.src[4]=1'b1;
 				fnMapRawToUop.dst = 1'b1;
 			end
+		// Indexed loads and stores
+		Qupls5_pkg::FN31_LBZX,Qupls5_pkg::FN31_LBZUX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001001;
+				fnMapRawToUop.dst = 1'b1;
+				fnMapRawToUop.byteno = 6'd1;
+			end
+		Qupls5_pkg::FN31_LHZX,Qupls5_pkg::FN31_LHZUX,
+		Qupls5_pkg::FN31_LHAX,Qupls5_pkg::FN31_LHAUX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001001;
+				fnMapRawToUop.dst = 1'b1;
+				fnMapRawToUop.byteno = 6'd2;
+			end
+		Qupls5_pkg::FN31_LWZX,Qupls5_pkg::FN31_LWZUX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001001;
+				fnMapRawToUop.dst = 1'b1;
+				fnMapRawToUop.byteno = 6'd4;
+			end
+		Qupls5_pkg::FN31_LWAX,Qupls5_pkg::FN31_LWAUX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001001;
+				fnMapRawToUop.dst = 1'b1;
+				fnMapRawToUop.byteno = 6'd4;
+			end
+		Qupls5_pkg::FN31_LDX,Qupls5_pkg::FN31_LDUX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001001;
+				fnMapRawToUop.dst = 1'b1;
+				fnMapRawToUop.byteno = 6'd8;
+			end
+		/*
+		Qupls5_pkg::FN31_LQX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001001;
+				fnMapRawToUop.dst = 1'b1;
+				fnMapRawToUop.byteno = 6'd16;
+			end
+		*/
+		Qupls5_pkg::FN31_STBX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001011;
+				fnMapRawToUop.dst = 1'b0;
+				fnMapRawToUop.byteno = 6'd1;
+			end
+		Qupls5_pkg::FN31_STBUX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001011;
+				fnMapRawToUop.dst = 1'b0;
+				fnMapRawToUop.byteno = 6'd1;
+			end
+		Qupls5_pkg::FN31_STHX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001011;
+				fnMapRawToUop.dst = 1'b0;
+				fnMapRawToUop.byteno = 6'd2;
+			end
+		Qupls5_pkg::FN31_STHUX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001011;
+				fnMapRawToUop.dst = 1'b0;
+				fnMapRawToUop.byteno = 6'd2;
+			end
+		Qupls5_pkg::FN31_STWX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001011;
+				fnMapRawToUop.dst = 1'b0;
+				fnMapRawToUop.byteno = 6'd4;
+			end
+		Qupls5_pkg::FN31_STWUX:
+			begin
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.src = 7'b0001011;
+				fnMapRawToUop.dst = 1'b0;
+				fnMapRawToUop.byteno = 6'd4;
+			end
 		endcase
 	// Loads and stores
 	Qupls5_pkg::OP_PPC_LBZ,Qupls5_pkg::OP_PPC_LBZU:
@@ -3527,7 +3639,7 @@ begin
 			fnMapRawToUop.Rs2 = 5'd0;
 			fnMapRawToUop.imm = {{48{raw[15]}},raw[15:0]};
 			fnMapRawToUop.src = 7'b0001001;
-			fnMapRawToUop.dst = 1'b1;
+			fnMapRawToUop.dst = 1'b0;
 			fnMapRawToUop.byteno = 6'd1;
 		end
 	Qupls5_pkg::OP_PPC_STH:
@@ -3547,7 +3659,7 @@ begin
 			fnMapRawToUop.Rs2 = 5'd0;
 			fnMapRawToUop.imm = {{48{raw[15]}},raw[15:0]};
 			fnMapRawToUop.src = 7'b0001001;
-			fnMapRawToUop.dst = 1'b1;
+			fnMapRawToUop.dst = 1'b0;
 			fnMapRawToUop.byteno = 6'd2;
 		end
 	Qupls5_pkg::OP_PPC_STW:
@@ -3567,7 +3679,7 @@ begin
 			fnMapRawToUop.Rs2 = 5'd0;
 			fnMapRawToUop.imm = {{48{raw[15]}},raw[15:0]};
 			fnMapRawToUop.src = 7'b0001001;
-			fnMapRawToUop.dst = 1'b1;
+			fnMapRawToUop.dst = 1'b0;
 			fnMapRawToUop.byteno = 6'd4;
 		end
 	Qupls5_pkg::OP_PPC_STD:
@@ -3577,13 +3689,14 @@ begin
 			fnMapRawToUop.Rs2 = 5'd0;
 			fnMapRawToUop.imm = {{48{raw[15]}},raw[15:0]};
 			fnMapRawToUop.src = 7'b0001001;
-			fnMapRawToUop.dst = raw[1:0]==2'd1;	// Update form?
+			fnMapRawToUop.dst = 1'b0;
 			case(raw[1:0])
 			2'd0:	fnMapRawToUop.byteno = 6'd8;
 			2'd1:	fnMapRawToUop.byteno = 6'd8;
 			2'd2:	fnMapRawToUop.byteno = 6'd16;		// STQ
 			endcase
 		end
+	// Double precision floating-point
 	OP_63:
 		case(raw[5:1])
 		FN63_FRCPA:
@@ -3602,39 +3715,6 @@ begin
 			fnMapRawToUop = {$bits(micro_op_t){1'b0}};
 			fnMapRawToUop.opcode = raw[31:26];
 		end
-	endcase
-end
-endfunction
-
-function fnIs40Bit;
-input [6:0] raw;
-begin
-	fnIs40Bit = 1'b0;
-	case(raw[6:0])
-	// Immediate operate
-	// Loads and stores
-	// R3 also includes shifts, BMAP
-	Qupls5_pkg::OP_R3B,Qupls5_pkg::OP_R3W,Qupls5_pkg::OP_R3T,Qupls5_pkg::OP_R3O,
-	Qupls5_pkg::OP_CHK:
-		fnIs40Bit = 1'b1;
-	Qupls5_pkg::OP_BRK:
-		fnIs40Bit = 1'b0;
-	Qupls5_pkg::OP_FLTH,Qupls5_pkg::OP_FLTS,Qupls5_pkg::OP_FLTD,Qupls5_pkg::OP_FLTQ:
-		fnIs40Bit = 1'b1;
-	Qupls5_pkg::OP_BCC:
-		fnIs40Bit = 1'b1;
-	Qupls5_pkg::OP_BCCU:
-		fnIs40Bit = 1'b1;
-	Qupls5_pkg::OP_FBCC:
-		fnIs40Bit = 1'b1;
-	Qupls5_pkg::OP_MBCC:
-		fnIs40Bit = 1'b1;
-	Qupls5_pkg::OP_FENCE:
-		fnIs40Bit = 1'b1;
-	Qupls5_pkg::OP_CAP:
-		fnIs40Bit = 1'b1;
-	default:
-		fnIs40Bit = 1'b0;
 	endcase
 end
 endfunction

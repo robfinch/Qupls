@@ -40,7 +40,7 @@ import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_btb(rst, clk, en, clk_en,
-	rclk, micro_machine_active, get_next_pc, advance_pc,
+	rclk, micro_machine_active,
 	igrp, predicted_correctly_dec, new_address_dec,
 	new_address_ext,
 	pc, pc0, next_pc, p_override, po_bno,
@@ -64,10 +64,8 @@ input clk;
 input en;
 input clk_en;										// enable group to advance
 input rclk;
-input advance_pc;
 input micro_machine_active;
 output reg [2:0] igrp;
-input get_next_pc;
 output Qupls5_pkg::pc_address_ex_t pc;
 input Qupls5_pkg::pc_address_ex_t pc0;
 output Qupls5_pkg::pc_address_ex_t next_pc;
@@ -394,8 +392,15 @@ generate begin : gPCs
 			pcs[g].stream.thread = g >> $clog2(XSTREAMS);
 			pcs[g].cap.offset <= Qupls5_pkg::RSTPC;
 		end
-		else if (advance_pc|branchmiss) begin
-			pcs[g] <= next_pcs[g];
+		else if (clk_en) begin
+			if (branchmiss) begin
+				if (g==misspc.stream)
+					pcs[g] <= misspc;
+				else
+					pcs[g] <= next_pcs[g];
+			end
+			else
+				pcs[g] <= next_pcs[g];
 		end
 	end
 end
@@ -412,11 +417,10 @@ always_ff @(posedge clk)
 		pc.cap.offset <= Qupls5_pkg::RSTPC;
 		pc.stream <= act_stream;
 	end
-	else if (advance_pc|branchmiss) begin
-//		if (get_next_pc)
-        if (branchmiss)
-            pc <= next_pcs[next_strm.stream];
-        else
+	else if (clk_en) begin
+    if (branchmiss)
+      pc <= misspc;
+    else
 			pc <= next_pcs[next_act_stream.stream];
 	end
 
@@ -427,7 +431,7 @@ if (rst) begin
 	exc <= Qupls5_pkg::FLT_NONE;
 end
 else begin
-	if (advance_pc) begin
+	if (clk_en) begin
 		// bounds okay?
 		if (next_pcs[next_act_stream].cap.offset < next_pcs[next_act_stream].cap.base ||
 			next_pcs[next_act_stream].cap.offset > next_pcs[next_act_stream].cap.top - 16) begin
@@ -468,8 +472,8 @@ end
 // The RAS
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-always_comb do_ret = advance_pc && get_next_pc && pc0.cap.offset==doutb0.pc && doutb0.ret;
-always_comb do_call = advance_pc && get_next_pc && pc0.cap.offset==doutb0.pc && doutb0.call;
+always_comb do_ret = clk_en && pc0.cap.offset==doutb0.pc && doutb0.ret;
+always_comb do_call = clk_en && pc0.cap.offset==doutb0.pc && doutb0.call;
 
 always_ff @(posedge clk)
 if (rst)

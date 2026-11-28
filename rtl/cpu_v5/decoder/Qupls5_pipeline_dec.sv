@@ -910,7 +910,7 @@ if (rst) begin
 	last_seqnum = 8'h00;
 end
 else begin
-	if (en && pg_mot.hdr.sn != last_seqnum) begin
+	if (en) begin
 		last_seqnum <= pg_mot.hdr.sn;
 		pg_dec <= pg_mot;
 //		if (stomp_dec)

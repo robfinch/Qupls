@@ -141,7 +141,27 @@ begin
 	finsC = 1'd0;
 
 	case(ins.opcode)
-	Qupls5_pkg::OP_PPC_ADDI,Qupls5_pkg::OP_PPC_ADDIS,Qupls5_pkg::OP_PPC_ORI,Qupls5_pkg::OP_PPC_ORIS:
+	Qupls5_pkg::OP_PPC_LBZ,
+	Qupls5_pkg::OP_PPC_LHZ,
+	Qupls5_pkg::OP_PPC_LHA,
+	Qupls5_pkg::OP_PPC_LWZ,
+	Qupls5_pkg::OP_PPC_LWA,
+	Qupls5_pkg::OP_PPC_LQ,
+	Qupls5_pkg::OP_PPC_STB,
+	Qupls5_pkg::OP_PPC_STH,
+	Qupls5_pkg::OP_PPC_STW,
+	Qupls5_pkg::OP_PPC_STD,
+	Qupls5_pkg::OP_PPC_LBZU,
+	Qupls5_pkg::OP_PPC_LHZU,
+	Qupls5_pkg::OP_PPC_LHAU,
+	Qupls5_pkg::OP_PPC_LWZU,
+	Qupls5_pkg::OP_PPC_STBU,
+	Qupls5_pkg::OP_PPC_STHU,
+	Qupls5_pkg::OP_PPC_STWU,
+	Qupls5_pkg::OP_PPC_ADDI,
+	Qupls5_pkg::OP_PPC_ADDIS,
+	Qupls5_pkg::OP_PPC_ORI,
+	Qupls5_pkg::OP_PPC_ORIS:
 		begin
 			if (Rs1z) begin
 				imma = value_zero;

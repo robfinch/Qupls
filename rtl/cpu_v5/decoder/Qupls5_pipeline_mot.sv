@@ -45,10 +45,10 @@ import Qupls5_pkg::*;
 
 module Qupls5_pipeline_mot(rst, clk, en, en2, vcfg_num, vcfg_cat,
 	stomp_trn, stomp_moq1, stomp_moq2, stomp_mot, branchmiss,
-	cline_ext, cline_mot, uopc_invalidate, uoc_stall, uoc_full,
+	cline_ext, cline_mot, uopc_invalidate, full, empty,
 	pc_mot, branch_resolved, live_stream, pc_fet,
   pg_ext, pg_trn, pg_moq1, pg_moq2, pg_mot, pg_mot1,
-  advance_ext, uop_buf, uop_mark, head, uoc_miss);
+  advance_ext, uop_buf, uop_mark, head);
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 parameter MICROOPS_PER_INSTR = Qupls5_pkg::MICROOPS_PER_INSTR;
 parameter MAX_MICROOPS = 8;
@@ -81,9 +81,8 @@ output reg advance_ext;
 output Qupls5_pkg::micro_op_t [MAX_MICROOPS-1:0] uop_buf;
 output [2:0] uop_mark [0:MAX_MICROOPS-1];
 output [3:0] head [0:MWIDTH-1];
-output uoc_miss;
-output uoc_stall;
-output uoc_full;
+output empty;
+output full;
 
 integer n1;
 genvar g;
@@ -130,11 +129,11 @@ generate begin : gComb
 		else if (en2) begin
 			last_seqnum <= pg_moq2.hdr.sn;
 			pg_mot <= pg_moq2;
-			if (stomp_mot|uoc_miss)
+			if (stomp_mot)
 				pg_mot.hdr.v <= INV;
 			foreach (pg_mot.pr[n1]) begin
 				pg_mot.pr[n1].op.v <= VAL;
-				if (stomp_mot|uoc_miss) begin
+				if (stomp_mot) begin
 					pg_mot.pr[n1].op.v <= INV;
 					pg_mot.pr[n1].done <= 2'b11;
 				end
@@ -214,13 +213,15 @@ Qupls5_microop_mem #(
 end
 endgenerate
 
-Qupls5_micro_op_cache #(.MICROOPS_PER_INSTR(MICROOPS_PER_INSTR)) umoc1
+
+Qupls5_micro_op_fifo #(.MICROOPS_PER_INSTR(MICROOPS_PER_INSTR)) umoc1
 (
 	.rst(rst),
 	.clk(clk),
-	.en(en),
-	.en2(en2),
-	.rd_more(rd_more),
+	.wr_en(en),
+	.rd_en(en2),
+	.full(full),
+	.empty(empty),
 	.uop(uop),
 	.uop_count(uop_count),
 	.stomp_moq2(stomp_moq2),
@@ -230,11 +231,10 @@ Qupls5_micro_op_cache #(.MICROOPS_PER_INSTR(MICROOPS_PER_INSTR)) umoc1
 	.live_stream(live_stream),
 	.branch_resolved(branch_resolved),
 	.invalidate(uopc_invalidate),
-	.miss_o(uoc_miss),
-	.stall(uoc_stall),
-	.uoc_full(uoc_full),
 	.branchmiss(branchmiss)
 );
+
+assign rd_more = ~full;
 
 /*
 Qupls5_micro_op_queue3 #(.MICROOPS_PER_INSTR(MICROOPS_PER_INSTR)) umoq1
@@ -274,8 +274,5 @@ else begin
 	if (en)
 		did_rd_more <= FALSE;
 end
-
-always_comb
-	advance_ext = TRUE;//rd_more|did_rd_more;
 
 endmodule

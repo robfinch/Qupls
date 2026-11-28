@@ -1165,10 +1165,12 @@ begin
 				next_uop[1].dst=1'b1;
 				next_uop[1].last = TRUE;
 			end
+		// Indexed loads and stores
 		Qupls5_pkg::FN31_LBZX,
 		Qupls5_pkg::FN31_LHZX,
 		Qupls5_pkg::FN31_LHAX,
 		Qupls5_pkg::FN31_LWZX,
+		Qupls5_pkg::FN31_LWAX,
 		Qupls5_pkg::FN31_STBX,
 		Qupls5_pkg::FN31_STHX,
 		Qupls5_pkg::FN31_STWX:
@@ -1181,6 +1183,7 @@ begin
 		Qupls5_pkg::FN31_LHZUX,
 		Qupls5_pkg::FN31_LHAUX,
 		Qupls5_pkg::FN31_LWZUX,
+		Qupls5_pkg::FN31_LWAUX,
 		Qupls5_pkg::FN31_STBUX,
 		Qupls5_pkg::FN31_STHUX,
 		Qupls5_pkg::FN31_STWUX:
@@ -1233,7 +1236,7 @@ begin
 			next_uop[0] = uop0;
 			next_uop[1].v = VAL;
 			next_uop[1].num = 5'd1;
-			next_uop[1].opcode = Qupls5_pkg::OP_ADDI;
+			next_uop[1].opcode = Qupls5_pkg::OP_PPC_ADDI;
 			next_uop[1].Rd = uop0.Rs1;
 			next_uop[1].Rs1 = uop0.Rs1;
 			next_uop[1].imm = uop0.imm;
@@ -1241,6 +1244,7 @@ begin
 			next_uop[1].src = 7'b0001001;
 			next_uop[1].dst = 1'b1;
 		end
+	// Double precision floating-point
 	Qupls5_pkg::OP_63:
 		case(ir.func)
 		FN63_FRCPA:

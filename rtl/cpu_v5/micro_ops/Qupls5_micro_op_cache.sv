@@ -133,6 +133,8 @@ integer ev;		// for the foreach() loop
 integer row1,row2;
 reg [7:0] last_seq_num;
 reg cache_full;
+reg first;
+reg [3:0] line_to_overwrite;
 
 // Lets make sure our micro-op is sane. If it is too large it will take forever to
 // compile and simulate.
@@ -257,15 +259,15 @@ end
 // Micro-op instruction pointer.
 always_ff @(posedge clk)
 if (rst) begin
-	last_uop_ip.row <= 3'd3;
+	last_uop_ip.row <= 3'd0;
 	last_uop_ip.col <= 5'd0;
 	last_uop_ip.v <= VAL;
-	hold_ip.row <= 3'd3;
+	hold_ip.row <= 3'd0;
 	hold_ip.col <= 5'd0;
 	hold_ip.v <= VAL;
 	rmiss <= FALSE;
-	uop_ip[0] <= {1'b0,3'd3,5'd0};
-	new_ip <= {1'b0,3'd3,5'd0};
+	uop_ip[0] <= {1'b1,3'd0,5'd0};
+	new_ip <= {1'b0,3'd0,5'd0};
 end
 else begin
 	rmiss <= miss;
@@ -286,7 +288,7 @@ else begin
 	// but the front end no longer needs to be stalled.
 	if (branchmiss) begin
 		new_ip.v <= VAL;
-		new_ip.row <= CACHE_LINES-1;
+		new_ip.row <= 3'd0;
 		new_ip.col <= 5'd0;
 	end
 	else if (en)
@@ -296,10 +298,11 @@ else begin
 		// cache.
 		if (miss_o) begin
 			uop_ip[0] <= uop_ip[0];
-			if (evict) begin// & ~pg_trn.pr[0].done[1]) begin
+//			if (evict)
+			begin// & ~pg_trn.pr[0].done[1]) begin
 //				last_uop_ip <= uop_ip[0];
 				new_ip.v <= VAL;
-				new_ip.row <= CACHE_LINES-1;
+				new_ip.row <= 3'd0;
 				new_ip.col <= 5'd0;
 			end
 		end
@@ -307,7 +310,7 @@ else begin
 end
 
 always_comb
-	miss_o = miss|rmiss;
+	miss_o = miss|rmiss|first;
 
 // Detect if a line needs to be evicted from the cache to allow new data.
 always_comb
@@ -331,6 +334,8 @@ always_comb
 // Accomplished by shifting cache lines down when loading due to amiss.
 always_ff @(posedge clk)
 if (rst) begin
+	first <= TRUE;
+	line_to_overwrite <= 4'd0;
 	last_seq_num <= 8'd255;
 	work_row <= 3'd0;
 	foreach (cache.line[n8])
@@ -348,30 +353,47 @@ else begin
 //		if (pg_trn.hdr.v & ~pg_trn.pr[0].stomped && pg_trn.hdr.sn!=last_seq_num)
 		if (en) begin
 			last_seq_num <= pg_trn.hdr.sn;
-			if (!cache_full) begin
+//			if (!cache_full)
+			begin
+//			if (evict) begin
 				// Open up a space in the cache by shifting lines down.
 				foreach (cache.line[n8]) begin
 					cache.cookies[n8].v <= INV;
-//					if (n8 < CACHE_LINES-1)
-//						cache.line[n8] <= cache.line[n8+1];
+					if (n8 > 0)
+						cache.line[n8] <= cache.line[n8-1];
 				end
-				if (!cache.line[3].hdr.v)
-					tSetCacheLine(3);
-				else if (!cache.line[2].hdr.v)
-					tSetCacheLine(2);
-				else if (!cache.line[1].hdr.v)
-					tSetCacheLine(1);
-				else if (!cache.line[0].hdr.v)
-					tSetCacheLine(0);
+				tSetCacheLine(0);
+						
+//				if (uop_ip[0].row > 0 || first || !uop_ip[0].v) begin
+				if (FALSE) begin
+					first <= FALSE;
+					if (!cache.line[0].hdr.v)
+						tSetCacheLine(0);
+					else if (!cache.line[1].hdr.v)
+						tSetCacheLine(1);
+					else if (!cache.line[2].hdr.v)
+						tSetCacheLine(2);
+					else if (!cache.line[3].hdr.v)
+						tSetCacheLine(3);
+					else begin
+						tSetCacheLine(line_to_overwrite);
+						line_to_overwrite <= line_to_overwrite + 4'd1;
+						if (line_to_overwrite==CACHE_LINES-1)
+							line_to_overwrite <= 4'd0;
+					end
+				end
+				
 				// And insert the new data
 //				tSetCacheLine(CACHE_LINES-1);
 			end
 			// Not evicting a line, overwrite existing data.
+			/*
 			else begin
 				foreach (cache.line[n8])
-					if (fnUcGetAddress(cache.line[n8].hdr.ip.cap)==fnUcGetAddress(pg_trn.hdr.ip.cap))
+					if (fnUcGetAddress(cache.line[n8].hdr.ip.cap)&32'hffffffff==fnUcGetAddress(pg_trn.hdr.ip.cap)&32'hffffffff)
 						tSetCacheLine(n8);
 			end
+			*/
 		end
 		// Not valid, nothing to update but, check for branch resolutions.
 		else
@@ -389,12 +411,15 @@ else begin
 		cache.cookies[row1].v <= INV;
 		cache.cookies[row1].row <= 3'd0;
 		cache.cookies[row1].col <= 3'd0;
-		foreach(cache.line[row2])
-			if (fnUcGetAddress(cache.line[row1].hdr.ip.cap)==cache.line[row2].next_ip) begin
+	end
+	foreach(cache.line[row1]) begin
+		foreach(cache.line[row2]) begin
+			if (32'(fnUcGetAddress(cache.line[row1].hdr.ip.cap))==32'(cache.line[row2].next_ip)) begin
 				cache.cookies[row2].v <= VAL;
 				cache.cookies[row2].row <= row1;
 				cache.cookies[row2].col <= 3'd0;
 			end
+		end
 	end
 	// If finished processing a row, mark the row potentially overwritable.
 	if (uop_ip[0].row != work_row) begin
@@ -409,7 +434,7 @@ input integer n;
 integer n8;
 begin
 	// pc_fet because trn and ext are the same stage
-	cache.line[n].next_ip <= fnUcGetAddress(pc_fet.cap);
+	cache.line[n].next_ip <= pg_trn.hdr.ip.cap.offset + 5'd16;//fnUcGetAddress(pc_fet.cap);
 	cache.line[n].hdr <= pg_trn.hdr;
 	cache.line[n].clip <= FALSE;
 	// Pack micro-ops at load time.
@@ -456,20 +481,8 @@ end
 else begin
 	if (en2) begin	// segment 2 enable.
 		// If selected first cache line valid...
-		if (uop_ip[0].v) begin
-			pg_moq2.hdr <= cache.line[uop_ip[0].row].hdr;
-			pg_moq2.hdr.v <= VAL;//~miss;
-		end
-		// If selected first cache line not valid, set pipeline reg invalid.
-		else begin
-			pg_moq2.hdr <= {$bits(Qupls5_pkg::pipeline_group_hdr_t){1'b0}};
-			pg_moq2.hdr.v <= INV;
-			pg_moq2.hdr.irq_sn <= 8'h00;
-			pg_moq2.hdr.irq <= 6'd0;
-			pg_moq2.hdr.old_ipl <= 6'd0;
-			pg_moq2.hdr.hwi <= FALSE;
-			pg_moq2.hdr.ip <= {$bits(pc_address_ex_t){1'b0}};
-		end
+		pg_moq2.hdr <= cache.line[uop_ip[0].row].hdr;
+		pg_moq2.hdr.v <= VAL;//~miss;
 		if (stomp_moq2)
 			pg_moq2.hdr.v <= INV;
 		foreach (pg_moq2.pr[n1]) begin
@@ -477,7 +490,7 @@ else begin
 			pg_moq2.pr[n1].op.uop <= iuop[n1];	// copy selected micro-op into pipe reg.
 			pg_moq2.pr[n1].ip <= iuop[n1].ip;
 			pg_moq2.pr[n1].done <= 2'b00;
-			if (stomp_moq2||!uop_ip[0].v||isNop(iuop[n1])) begin
+			if (stomp_moq2||isNop(iuop[n1])) begin
 				pg_moq2.pr[n1].done <= 2'b11;			// If it got stomped on it's finished.
 			end
 			// Finally, did a branch resolve?

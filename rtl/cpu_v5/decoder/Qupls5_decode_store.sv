@@ -46,12 +46,17 @@ function fnIsStore;
 input Qupls5_pkg::micro_op_t op;
 begin
 	case(op.opcode)
-	Qupls5_pkg::OP_STB,Qupls5_pkg::OP_STW,
-	Qupls5_pkg::OP_STT,Qupls5_pkg::OP_STORE,
-	Qupls5_pkg::OP_STOREN,
-	Qupls5_pkg::OP_CSTORE,
-	Qupls5_pkg::OP_STPTR:
+	Qupls5_pkg::OP_PPC_STB,Qupls5_pkg::OP_PPC_STH,Qupls5_pkg::OP_PPC_STW,
+	Qupls5_pkg::OP_PPC_STBU,Qupls5_pkg::OP_PPC_STHU,Qupls5_pkg::OP_PPC_STWU:
 		fnIsStore = 1'b1;
+	Qupls5_pkg::OP_31:
+		case(op.func)
+		Qupls5_pkg::FN31_STBX,Qupls5_pkg::FN31_STHX,Qupls5_pkg::FN31_STWX,
+		Qupls5_pkg::FN31_STBUX,Qupls5_pkg::FN31_STHUX,Qupls5_pkg::FN31_STWUX:
+			fnIsStore = 1'b1;
+		default:
+			fnIsStore = 1'b0;
+		endcase
 	default:
 		fnIsStore = 1'b0;
 	endcase
@@ -62,8 +67,6 @@ function fnIsStoreVec;
 input Qupls5_pkg::micro_op_t op;
 begin
 	case(op.opcode)
-	Qupls5_pkg::OP_STV:
-		fnIsStoreVec = 1'b1;
 	default:
 		fnIsStoreVec = 1'b0;
 	endcase
@@ -74,8 +77,6 @@ function fnIsStoreVn;
 input Qupls5_pkg::micro_op_t op;
 begin
 	case(op.opcode)
-	Qupls5_pkg::OP_STV:
-		fnIsStoreVn = 1'b1;
 	default:
 		fnIsStoreVn = 1'b0;
 	endcase

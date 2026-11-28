@@ -544,10 +544,7 @@ begin
 				pg_ren.pr[nn].op <= {$bits(Qupls5_pkg::pipeline_reg_t){1'b0}};
 				pg_ren.pr[nn].op.v <= VAL;
 				pg_ren.pr[nn].op.exc <= Qupls5_pkg::FLT_NONE;
-				pg_ren.pr[nn].op.uop <= {$bits(Qupls5_pkg::micro_op_t){1'b0}};
-				pg_ren.pr[nn].op.uop.opcode <= Qupls5_pkg::OP_NOP;
-				pg_ren.pr[nn].op.uop.v <= VAL;
-				pg_ren.pr[nn].op.uop.lead <= TRUE;
+				pg_ren.pr[nn].op.uop <= Qupls5_pkg::fnUopNop();
 				pg_ren.pr[nn].op.decbus <= {$bits(Qupls5_pkg::decode_bus_t){1'b0}};
 				pg_ren.pr[nn].op.decbus.v <= VAL;
 				pg_ren.pr[nn].op.decbus.nop <= TRUE;

@@ -81,7 +81,7 @@ always_comb
 if (rse.v) begin
 //	disp = {{38{instr.ins.immHi[3]}},instr.ins.immHi,instr.ins.immLo};
 //	misspc.bno_f = 6'd1;
-	dstpc = rse.pc;					// copy bno fields
+	dstpc = current_pc;					// copy bno fields
 
 	case(1'b1)
 
