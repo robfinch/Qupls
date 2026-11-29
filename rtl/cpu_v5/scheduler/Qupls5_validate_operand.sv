@@ -137,20 +137,25 @@ begin
 	else
 	begin
 		// Check if operand matches incoming write port history.
+		/* This sometimes did not work in SIM. It was only present to improve
+		   performance, but is fairly costly.
 		if (!opero.v)
 			foreach (wp_hist_i[jj]) begin
 				for (kk = 0; kk < 4; kk = kk + 1) begin
 					if (opero.pRn==wp_hist_i[jj][kk].pRn && wp_hist_i[jj][kk].v) begin
-						opero = wp_hist_i[jj][kk];
+						opero.v = VAL;
+						opero.val = wp_hist_i[jj][kk].val;
 						break;
 					end
 				end
 			end
+		*/
 		// Check if operand matches requested register feedback.
 		if (!opero.v)
 			foreach (rf_oper_i[jj]) begin
 				if (opero.pRn==rf_oper_i[jj].pRn && rf_oper_i[jj].v) begin
-					opero = rf_oper_i[jj];
+					opero.v = VAL;
+					opero.val = rf_oper_i[jj].val;
 					break;
 				end
 				/*

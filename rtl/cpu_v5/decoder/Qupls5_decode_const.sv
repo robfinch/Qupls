@@ -44,12 +44,11 @@ import fp16Pkg::*;
 import fp32Pkg::*;
 import fp64Pkg::*;
 
-module Qupls5_decode_const(instr_raw, ip, ins, Rs1z, imma, immb, immc, immd,
+module Qupls5_decode_const(instr_raw, ip, ins, imma, immb, immc, immd,
 	has_imma, has_immb, has_immc, has_immd);
 parameter SUPPORT_POSTFIX = Qupls5_pkg::SUPPORT_POSTFIX;
 input cpu_types_pkg::pc_address_t ip;
 input [335:0] instr_raw;
-input Rs1z;
 input Qupls5_pkg::micro_op_t ins;
 output reg [63:0] imma;
 output reg [63:0] immb;
@@ -163,7 +162,7 @@ begin
 	Qupls5_pkg::OP_PPC_ORI,
 	Qupls5_pkg::OP_PPC_ORIS:
 		begin
-			if (Rs1z) begin
+			if (ins.Rs1==8'd0) begin
 				imma = value_zero;
 				has_imma = TRUE;
 			end

@@ -68,7 +68,6 @@ Qupls5_decode_const udcimm
 	.ins(instr),
 	.instr_raw(instr_raw),
 	.ip(ip),
-	.Rs1z(dbo.Rs1z),
 	.imma(dbo.imma),
 	.immb(dbo.immb),
 	.immc(dbo.immc),
@@ -161,12 +160,6 @@ Qupls5_decode_fc ufc1
 (
 	.instr(instr),
 	.fc(dbo.fc)
-);
-
-Qupls5_decode_cjb ucjb1
-(
-	.instr(instr),
-	.cjb(dbo.cjb)
 );
 
 Qupls5_decode_conditional_branch udecbr
@@ -399,6 +392,7 @@ begin
 	dbo.rext = instr.opcode==Qupls5_pkg::OP_REXT;
 	dbo.extop = instr.opcode==Qupls5_pkg::OP_EXTOP;
 
+	dbo.cjb = FALSE;
 	dbo.pfx = instr.opcode==Qupls5_pkg::OP_PPC_PREFIX;
 	dbo.boi = FALSE;
 	dbo.bsr = instr.opcode==Qupls5_pkg::OP_PPC_B && instr.lk && ~instr.aa;

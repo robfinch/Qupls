@@ -75,18 +75,34 @@ typedef struct packed
 	reg [2:0] fu;
 } cpy_t;
 
-integer nn,mm,pipe;
+integer nn,mm;
 Qupls5_pkg::reservation_station_entry_t [Qupls5_pkg::ROB_ENTRIES:0] rse;
 Qupls5_pkg::rob_bitmask_t rob_dispatched, rob_dispatched2, rob_unimplemented;
-reg [DISPATCH_COUNT-1:0] dispatch_slot_v;
 cpy_t [DISPATCH_COUNT-1:0] cpy;
 reg [5:0] branchno;
+reg [6:0] pipe_in_use;
+
+task tSetCpy;
+input integer nn;
+input integer pipe;
+begin
+	if ((rob[nn].op.decbus.expipe[pipe] & SUPPORT_XPIPE[pipe]) && !busy[pipe] &&
+		!rob_dispatched[nn]) begin
+		if (cpy[pipe].fu==3'd7) begin
+			cpy[pipe].rob = nn;
+			cpy[pipe].rse = pipe;
+			cpy[pipe].fu = pipe;
+			rob_dispatched[nn] = VAL;
+		end
+	end
+end
+endtask
 
 always_comb
 begin
 	rob_dispatched = {$bits(Qupls5_pkg::rob_bitmask_t){1'b0}};
 	rob_unimplemented = {$bits(Qupls5_pkg::rob_bitmask_t){1'b0}};
-	dispatch_slot_v = {DISPATCH_COUNT{1'b0}};
+	pipe_in_use = 7'd0;
 	foreach (rse[nn])
 		rse[nn] = {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
 
@@ -97,29 +113,27 @@ begin
 	end
 
 	foreach (rob[nn]) begin
-		// If valid ...
-		if (rob[nn].dispatchable &&
-			// and was not dispatched in the last cycle
-			// It takes a clock cycle to set flags.
-			!rob_dispatched[nn] &&
-			!rob_dispatched_o[nn] &&
-			!rob_dispatched2[nn]
-		) begin
-			for (pipe = 0; pipe < 6; pipe = pipe + 1) begin
-				if ((rob[nn].op.decbus.expipe[pipe] & SUPPORT_XPIPE[pipe]) && !busy[pipe] && !dispatch_slot_v[pipe] && !rob_dispatched[nn]) begin
-					cpy[pipe].rob = nn;
-					cpy[pipe].rse = pipe;
-					cpy[pipe].fu = pipe;
-					// rse[0].funcunit = 4'd0; set to zero already above
+		begin
+			// If valid ...
+			if (rob[nn].dispatchable &&
+				// and was not dispatched in the last cycle
+				// It takes a clock cycle to set flags.
+				!rob_dispatched[nn] &&
+				!rob_dispatched_o[nn] &&
+				!rob_dispatched2[nn]
+			) begin
+				tSetCpy(nn,0);
+				tSetCpy(nn,1);
+				tSetCpy(nn,2);
+				tSetCpy(nn,3);
+				tSetCpy(nn,4);
+				tSetCpy(nn,5);
+				// Ensure instruction is supported in a pipe somewhere.
+				// Mark the instruction as unimplemented if not supported in any pipe.
+				if ((rob[nn].op.decbus.expipe & SUPPORT_XPIPE)==6'd0)	begin	// Is it supported?
+					rob_unimplemented[nn] = TRUE;
 					rob_dispatched[nn] = VAL;
-					dispatch_slot_v[pipe] = VAL;
 				end
-			end
-			// Ensure instruction is supported in a pipe somewhere.
-			// Mark the instruction as unimplemented if not supported in any pipe.
-			if ((rob[nn].op.decbus.expipe & SUPPORT_XPIPE)==6'd0)	begin	// Is it supported?
-				rob_unimplemented[nn] = TRUE;
-				rob_dispatched[nn] = VAL;
 			end
 			
 			foreach (rob[nn])
@@ -134,7 +148,7 @@ if (rst)
 	branchno <= 6'd0;
 else begin
 	foreach (rse_o[mm])
-		if (rse_o[mm]) begin
+		if (rse_o[mm].v) begin
 			if (rse_o[mm].fclass==3'd3)
 				branchno <= branchno + 6'd1;
 		end

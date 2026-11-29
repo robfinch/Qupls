@@ -745,6 +745,7 @@ wire agen1_ldip;
 wire agen1_args_valid;
 Qupls5_pkg::ex_instruction_t agen1_instr;
 Qupls5_pkg::reservation_station_entry_t agen1_rse;
+reg agen0_v, agen1_v;
 
 rob_ndx_t [3:0] regv_rndx;
 
@@ -4348,9 +4349,13 @@ always_comb
 always_comb
 	agen0_rndxv = agen0_rse.v;
 always_comb
+	agen0_v = agen0_rse.v;
+always_comb
 	agen1_id = agen1_rse.rndx;
 always_comb
 	agen1_idv = agen1_rse.v;
+always_comb
+	agen1_v = agen1_rse.v;
 always_comb
 	sau0_id = xpipe_rse[0].rndx;
 always_comb
@@ -5076,7 +5081,6 @@ endgenerate
 // MEMORY stage
 // =============================================================================
 
-wire agen0_v, agen1_v;
 wire dram0_more,dram1_more;
 wire tlb_miss;
 virtual_address_t tlb_missadr;
@@ -5792,7 +5796,7 @@ uxpipe0st
 	.stall(xpipe0_full),
 	.stomp(robentry_stomp),
 	.issue(),//sau0_issue),//robentry_issue[sau0_rndx]),
-	.rse_i(rse),
+	.rse_i(rse[0]),
 	.rse_o(xpipe_rse[0]),
 	.rf_oper_i(rf_oper),
 	.bypass_i(),
@@ -5914,7 +5918,7 @@ generate begin : gXpipe1Station
 			.stall(xpipe1_full),
 			.stomp(robentry_stomp),
 			.issue(),//robentry_issue[sau0_rndx]),
-			.rse_i(rse),
+			.rse_i(rse[1]),
 			.rse_o(xpipe_rse[1]),
 			.rf_oper_i(rf_oper),
 			.bypass_i(),
@@ -5933,6 +5937,7 @@ generate begin : gXpipe1Station
 		);
 	end
 	else begin
+		assign rs_busy[1] = 1'b0;
 		assign bRs[1] = 36'd0;
 		assign bRsv[1] = 4'b0;
 		assign lfa[1] = 64'd0;
@@ -5962,7 +5967,7 @@ generate begin : gXpipe2Station
 			.stall(xpipe2_full),
 			.stomp(robentry_stomp),
 			.issue(),//robentry_issue[sau0_rndx]),
-			.rse_i(rse),
+			.rse_i(rse[2]),
 			.rse_o(xpipe_rse[2]),
 			.rf_oper_i(rf_oper),
 			.bypass_i(),
@@ -5981,6 +5986,7 @@ generate begin : gXpipe2Station
 		);
 	end
 	else begin
+		assign rs_busy[2] = 1'b0;
 		assign bRs[2] = 36'd0;
 		assign bRsv[2] = 4'b0;
 		assign lfa[2] = 64'd0;
@@ -6010,7 +6016,7 @@ generate begin : gXpipe3Station
 			.stall(xpipe3_full),
 			.stomp(robentry_stomp),
 			.issue(),//robentry_issue[sau0_rndx]),
-			.rse_i(rse),
+			.rse_i(rse[3]),
 			.rse_o(xpipe_rse[3]),
 			.rf_oper_i(rf_oper),
 			.bypass_i(),
@@ -6029,6 +6035,7 @@ generate begin : gXpipe3Station
 		);
 	end
 	else begin
+		assign rs_busy[3] = 1'b0;
 		assign bRs[3] = 36'd0;
 		assign bRsv[3] = 4'b0;
 		assign lfa[3] = 64'd0;
@@ -6307,7 +6314,7 @@ uxpipe4st
 	.stall(!agen0_idle||xpipe4_stall),
 	.stomp(robentry_stomp),
 	.issue(),//robentry_issue[sau0_rndx]),
-	.rse_i(rse),
+	.rse_i(rse[4]),
 	.rse_o(xpipe_rse[4]),
 	.rf_oper_i(rf_oper),
 	.bypass_i(),
@@ -6325,6 +6332,7 @@ uxpipe4st
 	.rob(rob)
 );
 else begin
+	assign rs_busy[4] = 1'b0;
 	assign xpipe_rse[4] = {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
 	assign bRs[4] = 36'd0;
 	assign bRsv[4] = 4'b0;
@@ -6356,7 +6364,7 @@ uxpipe5st
 	.stall(!agen1_idle||xpipe5_stall),
 	.stomp(robentry_stomp),
 	.issue(),//robentry_issue[sau0_rndx]),
-	.rse_i(rse),
+	.rse_i(rse[5]),
 	.rse_o(xpipe_rse[5]),
 	.rf_oper_i(rf_oper),
 	.bypass_i(),
@@ -6374,6 +6382,7 @@ uxpipe5st
 	.rob(rob)
 );
 else begin
+	assign rs_busy[5] = 1'b0;
 	assign xpipe_rse[5] = {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
 	assign bRs[5] = 36'd0;
 	assign bRsv[5] = 4'b0;
@@ -6420,6 +6429,7 @@ ucapxpipest
 //	.lfa(lfa[6])
 );
 else begin
+	assign cap_rs_busy = 1'b0;
 	assign xpipe_rse[6] = {$bits(Qupls5_pkg::cap_reservation_station_entry_t){1'b0}};
 //	assign cap_bRs = 36'd0;
 //	assign cap_bRsv = 4'b0;
@@ -6544,7 +6554,7 @@ always_ff @(posedge clk)
 	resolved_takb <= fcu_branch_resolved && takb;
 
 // ----------------------------------------------------------------------------
-// fet/ext/dec/ren/que
+// fet/ext/dec/ren
 // ----------------------------------------------------------------------------
 // =============================================================================
 // =============================================================================
@@ -8369,8 +8379,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			1:
 				begin
 					for (j = 0; j < NRSE_XPIPE1; j = j + 1)
-					$display("%d%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
-						rs_busy[1]?"b":" ",gXpipe1Station.genblk1.uxpipe1st.rse[j].rndx,
+					$display("%d%c%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
+						rs_busy[1]?"b":" ",gXpipe1Station.genblk1.uxpipe1st.rse[j].busy?"b":" ",gXpipe1Station.genblk1.uxpipe1st.rse[j].rndx,
 						gXpipe1Station.genblk1.uxpipe1st.rse[j].arg[0].pRn,gXpipe1Station.genblk1.uxpipe1st.rse[0].arg[0].val,
 						gXpipe1Station.genblk1.uxpipe1st.rse[j].arg[0].v?"v":"-",
 						gXpipe1Station.genblk1.uxpipe1st.rse[j].arg[1].pRn,gXpipe1Station.genblk1.uxpipe1st.rse[0].arg[1].val,
@@ -8382,8 +8392,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			2:
 				begin
 					for (j = 0; j < NRSE_XPIPE2; j = j + 1)
-					$display("%d%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
-						rs_busy[2]?"b":" ",gXpipe2Station.genblk1.uxpipe2st.rse[j].rndx,
+					$display("%d%c%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
+						rs_busy[2]?"b":" ",gXpipe2Station.genblk1.uxpipe2st.rse[j].busy?"b":" ",gXpipe2Station.genblk1.uxpipe2st.rse[j].rndx,
 						gXpipe2Station.genblk1.uxpipe2st.rse[j].arg[0].pRn,gXpipe2Station.genblk1.uxpipe2st.rse[0].arg[0].val,
 						gXpipe2Station.genblk1.uxpipe2st.rse[j].arg[0].v?"v":"-",
 						gXpipe2Station.genblk1.uxpipe2st.rse[j].arg[1].pRn,gXpipe2Station.genblk1.uxpipe2st.rse[0].arg[1].val,
@@ -8394,8 +8404,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			4:
 				begin
 					for (j = 0; j < NRSE_XPIPE4; j = j + 1)
-					$display("%d%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
-						rs_busy[4]?"b":" ",gXpipe4RS.genblk1.uxpipe4st.rse[j].rndx,
+					$display("%d%c%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
+						rs_busy[4]?"b":" ",gXpipe4RS.genblk1.uxpipe4st.rse[j].busy?"b":" ",gXpipe4RS.genblk1.uxpipe4st.rse[j].rndx,
 						gXpipe4RS.genblk1.uxpipe4st.rse[j].arg[0].pRn,gXpipe4RS.genblk1.uxpipe4st.rse[0].arg[0].val,
 						gXpipe4RS.genblk1.uxpipe4st.rse[j].arg[0].v?"v":"-",
 						gXpipe4RS.genblk1.uxpipe4st.rse[j].arg[1].pRn,gXpipe4RS.genblk1.uxpipe4st.rse[0].arg[1].val,

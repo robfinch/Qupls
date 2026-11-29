@@ -40,7 +40,7 @@ import Qupls5_pkg::*;
 
 module Qupls5_expipe45(rst, clk, clk3x, idle, stomp, rse_i, rse_o, rm, ddc,
 	z, cptgt, o, sto, ust, otag, we_o, done, exc,
-	tlb_v, adr, adrv, agen_rse,
+	tlb_v, adr, adrv, agen_rse, stall,
 	mem_rse_i, mem_done_i, mem_res_i, mem_flags_i);
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
 parameter SUPPORT_VECTOR = Qupls5_pkg::SUPPORT_VECTOR;
@@ -76,9 +76,9 @@ input Qupls5_pkg::reservation_station_entry_t mem_rse_i;
 input mem_done_i;
 input [WID-1:0] mem_res_i;
 input cpu_types_pkg::flags_t mem_flags_i;
+output reg stall;
 
 integer n;
-Qupls5_pkg::reservation_station_entry_t rse1,rse2;
 Qupls5_pkg::operating_mode_t om;
 Qupls5_pkg::memsz_t prc,prc5;
 Qupls5_pkg::micro_op_t ir,ir5;
@@ -93,7 +93,7 @@ reg [WID-1:0] i;
 aregno_t aRd_i;
 reg [1:0] stomp_con;	// stomp conveyor
 reg [WID/8:0] we,we1,we2;
-wire [WID-1:0] alu_o64, alu_o64d, fma_o64, fma_o16, fma_o32;
+wire [WID-1:0] alu_o64, fma_o64, fma_o16, fma_o32;
 wire [WID-1:0] isqrt_o, idiv_o, tex_o;
 wire [WID/8:0] alu_we, isqrt_we, idiv_we;
 wire [WID-1:0] alu_exc, div_exc;
@@ -114,6 +114,7 @@ always_ff @(posedge clk)
 if (rst) begin
 	state <= 5'd0;
 	done <= TRUE;
+	stall <= FALSE;
 	rse_o <= {$bits(reservation_station_entry_t){1'b0}};
 end
 else begin
@@ -123,28 +124,10 @@ else begin
 			state <= 5'd1;
 			rse_o <= rse_i;
 			done <= FALSE;
+			stall <= TRUE;
 		end
 	5'd1:
-		state <= 5'd2;
-	5'd2:
-		begin
-			if (rse_i.mem) begin
-				if (mem_done_i)
-					done <= TRUE;
-					state <= 5'd7;
-			end
-			else begin
-				state <= 5'd3;
-			end
-		end
-	5'd3:
-		state <= 5'd4;
-	5'd4:
-		state <= 5'd5;
-	5'd5:
-		state <= 5'd6;
-	5'd6:
-		begin
+		if (done64) begin
 			done <= TRUE;
 			state <= 5'd7;
 		end
@@ -155,7 +138,11 @@ else begin
 			state <= 5'd9;
 			rse_o <= {$bits(reservation_station_entry_t){1'b0}};
 		end
-	5'd9:	state <= 5'd0;
+	5'd9:
+		begin
+			state <= 5'd0;
+			stall <= FALSE;
+		end
 	default:	state <= 5'd0;
 	endcase
 end
@@ -202,13 +189,6 @@ reg resv1;
 reg [23:0] perms;
 reg tags_bad;
 
-always_ff @(posedge clk) 
-	rse1 <= rse_o;
-always_ff @(posedge clk)
-	rse2 <= rse1;
-always_comb
-	rse_o = rse2;
-
 //generate begin : gAgen
 //	if (PIPE==3'd4 || PIPE==3'd5) begin
 always_ff @(posedge clk)
@@ -239,29 +219,29 @@ always_ff @(posedge clk)
 	tags_bad <= !rse_o.cap_arg.flags.cap || rse_o.arg[2].flags.cap;
 
 always_comb
-	case(rse1.velesz)
-	2'd0:	shift = {rse1.laneno,3'd0};
-	2'd1:	shift = {rse1.laneno,4'd0};
-	2'd2:	shift = {rse1.laneno,5'd0};
+	case(rse_o.velesz)
+	2'd0:	shift = {rse_o.laneno,3'd0};
+	2'd1:	shift = {rse_o.laneno,4'd0};
+	2'd2:	shift = {rse_o.laneno,5'd0};
 	2'd3:	shift = 6'd0;
 	endcase
 
 always_comb
 begin
 	// Vector indexed vector load / store.
-	if (SUPPORT_VECTOR && rse1.vlsndx)
-		res1 = as + (bs >> shift) + rse1.argI;
+	if (SUPPORT_VECTOR && rse_o.vlsndx)
+		res1 = as + (bs >> shift) + rse_o.argI;
 	// A vector load/store address is calculated almost the same way as an
 	// ordinary load/store except that the offset associated with the set
 	// of lanes to load/store must be added in. This is done when the 
 	// micro-op is built by modifying the immediate constant.
-	else if (SUPPORT_VECTOR && rse1.vls)
-		res1 = as + bsv + rse1.argI;
-	else if (rse1.amo)
+	else if (SUPPORT_VECTOR && rse_o.vls)
+		res1 = as + bsv + rse_o.argI;
+	else if (rse_o.amo)
 		res1 = as;				// just [Rs1]
 	// Lane number is 1 for non-vector load/store
-	else if (rse1.load|rse1.store)
-		res1 = as + bs + rse1.argI;
+	else if (rse_o.load|rse_o.store)
+		res1 = as + bs + rse_o.argI;
 	else
 		res1 = 64'd0;
 end
@@ -278,8 +258,8 @@ if (rst) begin
 	agen_rse <= {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
 end
 else begin
-	if (rse1.vlsndx|rse1.vls|rse1.amo|rse1.load|rse1.store) begin
-		agen_rse <= rse1;
+	if (rse_o.vlsndx|rse_o.vls|rse_o.amo|rse_o.load|rse_o.store) begin
+		agen_rse <= rse_o;
 		excv <= INV;
 		exc <= Qupls5_pkg::FLT_NONE;
 		// If Rs1 is not a capability, or if Rs2 is)
@@ -295,7 +275,7 @@ else begin
 			agen_rse.excv <= VAL;
 			agen_rse.exc <= Qupls5_pkg::FLT_CBOUNDS;
 		end
-		else if ((rse1.load && !perms[2]) || (rse1.store && !perms[3])) begin	// permit load(2) or store(3)
+		else if ((rse_o.load && !perms[2]) || (rse_o.store && !perms[3])) begin	// permit load(2) or store(3)
 			excv <= VAL;
 			exc <= Qupls5_pkg::FLT_CPERMS;
 			agen_rse.excv <= VAL;
@@ -538,13 +518,13 @@ begin
 	Qupls5_pkg::OP_PPC_ORI,Qupls5_pkg::OP_PPC_ORIS,
 	Qupls5_pkg::OP_PPC_XORI,Qupls5_pkg::OP_PPC_XORIS:
 		begin
-			done64 = done;
+			done64 = TRUE;
 			o1 = alu_o64;
 		end
 	Qupls5_pkg::OP_31:
 		begin
-			done64 = done;
-			o1 = o64;
+			done64 = TRUE;
+			o1 = alu_o64;
 		end
 	/*
 	Qupls5_pkg::OP_DIVI,Qupls5_pkg::OP_DIVUI:
@@ -558,15 +538,33 @@ begin
 			done64 = TRUE;
 		end
 	*/
-	Qupls5_pkg::OP_PPC_LWZ:
+	Qupls5_pkg::OP_PPC_LBZ,
+	Qupls5_pkg::OP_PPC_LHZ,
+	Qupls5_pkg::OP_PPC_LHA,
+	Qupls5_pkg::OP_PPC_LWZ,
+	Qupls5_pkg::OP_PPC_LWA,
+	Qupls5_pkg::OP_PPC_LBZU,
+	Qupls5_pkg::OP_PPC_LHZU,
+	Qupls5_pkg::OP_PPC_LHAU,
+	Qupls5_pkg::OP_PPC_LWZU:
 		begin
 			o1 = mem_res_i;
-			done64 = done;
+			done64 = mem_done_i;
+		end
+	Qupls5_pkg::OP_PPC_STB,
+	Qupls5_pkg::OP_PPC_STH,
+	Qupls5_pkg::OP_PPC_STW,
+	Qupls5_pkg::OP_PPC_STBU,
+	Qupls5_pkg::OP_PPC_STHU,
+	Qupls5_pkg::OP_PPC_STWU:
+		begin
+			o1 = value_zero;
+			done64 = mem_done_i;
 		end
 	default:
 		begin
-			o1 = alu_o64d;
-			done64 = alu_did_opd;
+			o1 = alu_o64;
+			done64 = TRUE;
 		end
 	endcase
 end
@@ -580,7 +578,7 @@ always_comb done128 = TRUE;
 generate begin : gCptgt
 	for (mm = 0; mm < WID/8; mm = mm + 1) begin
     always_comb
-    	if (stomp_con[1]||rse_o.uop.opcode==Qupls5_pkg::fnNop())
+    	if (stomp_con[0]||rse_o.uop.opcode==Qupls5_pkg::fnNop())
         o[mm*8+7:mm*8] = t[mm*8+7:mm*8];
 //      else if (cptgt[mm])
 //        o[mm*8+7:mm*8] = z ? 8'h00 : t[mm*8+7:mm*8];
@@ -595,14 +593,10 @@ always_comb
 
 always_ff @(posedge clk)
 begin
-	if (~|aRd_i || stomp[rse_o.rndx])
+	if (stomp[rse_o.rndx])
 		stomp_con[0] <= 1'b1;
 	else
 		stomp_con[0] <= 1'b0;
-	if (stomp[rse1.rndx])
-		stomp_con[1] <= 1'b1;
-	else
-		stomp_con[1] <= stomp_con[0];
 end
 
 // Do not allow exceptioned lanes to update the register file.
