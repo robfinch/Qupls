@@ -112,7 +112,7 @@ begin
 		cpy[nn].fu = 3'd7;
 	end
 
-	foreach (rob[nn]) begin
+	for (nn = 0; nn < $size(rob); nn = nn + 1) begin
 		begin
 			// If valid ...
 			if (rob[nn].dispatchable &&

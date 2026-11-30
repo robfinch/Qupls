@@ -32,6 +32,7 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
+// 17700 LUTs / 17300 FFs / 102 MHz
 // ============================================================================
 
 import const_pkg::*;
@@ -112,7 +113,8 @@ always_comb
 
 initial begin
 	foreach (mem[n2])
-		mem[n2] = {$bits(insn_t){1'b0}};
+		for(n3 = 0; n3 < 16; n3 = n3 + 1)
+			mem[n2][n3] = Qupls5_pkg::fnUopNop();
 end
 
 function isNop;

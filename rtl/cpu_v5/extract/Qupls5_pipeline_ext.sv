@@ -54,7 +54,8 @@ module Qupls5_pipeline_ext(rst_i, clk_i, en_i,
 	pc0_fet, uop_num_fet, uop_num_ext,
 	ls_bmf_i, pack_regs_i, scale_regs_i, regcnt_i,
 	pg_ext, new_stream, alloc_stream, do_stomp,
-	new_address_o, do_ret, ret_pc, do_call, get);
+	new_address_o, do_ret, ret_pc, do_call, get,
+	alloc_chkpt, cndx, restore, rst_cp);
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 parameter THREADS = Qupls5_pkg::THREADS;
 input rst_i;
@@ -115,9 +116,15 @@ input cpu_types_pkg::pc_stream_t [THREADS-1:0] new_stream;
 output reg alloc_stream;
 input excv_i;
 input Qupls5_pkg::cause_code_t exc_i;
+// Checkpointing
+output reg [MWIDTH-1:0] alloc_chkpt;
+input checkpt_ndx_t [MWIDTH-1:0] cndx;
+input restore;
+input checkpt_ndx_t rst_cp;
 
 genvar g;
 integer nn,hh,n1,n2,n3,n4,n5,n6,n7;
+reg [MWIDTH-1:0] next_alloc_chkpt;
 Qupls5_pkg::pc_address_ex_t [MWIDTH:0] pc_fet;
 Qupls5_pkg::pc_address_ex_t [MWIDTH-1:0] pc_ext;
 reg [5:0] ipl_ext;
@@ -139,6 +146,8 @@ reg ld;
 reg [2:0] override_pos;
 reg p_overrided;
 reg [7:0] seq_num;
+checkpt_ndx_t next_checkpoint;
+checkpt_ndx_t rst_cp2;
 
 wire [MWIDTH-1:0] bsr;
 wire [MWIDTH-1:0] jsr;
@@ -153,6 +162,8 @@ reg [MWIDTH-1:0] nop_lead;	// NOP out leading instructions
 reg chgflow,chgflow0,chgflow1,chgflow2,chgflow3,chgflowi;
 reg p_override0123,p_override123,p_override23,p_override3;
 
+
+delay2 #(.WID($bits(checkpt_ndx_t))) udly1 (.clk(clk), .ce(en), .i(rst_cp), .o(rst_cp2));
 
 always_comb
 begin
@@ -406,6 +417,20 @@ begin
 	end
 end
 
+always_comb
+begin
+	next_alloc_chkpt = 4'b0;
+	if (chgflow0|chgflowi)
+		next_alloc_chkpt[0] = TRUE;
+	if (chgflow1)
+		next_alloc_chkpt[1] = TRUE;
+	if (chgflow2)
+		next_alloc_chkpt[2] = TRUE;
+	if (chgflow3)
+		next_alloc_chkpt[3] = TRUE;
+end
+
+
 // Compute target PC for subroutine call or jump.
 always_comb
 begin
@@ -489,6 +514,17 @@ end
 always_comb
 	xop_v = prev_xop_addr==pc_fet[0].cap.offset-4'd4 && prev_xop.prefix;
 
+reg [5:0] rstreg;
+always_ff @(posedge clk)
+if (rst_i)
+	rstreg <= 6'd00;
+else begin
+	if (restore)
+		rstreg <= 6'd1;
+	else if (en)
+		rstreg <= {rstreg,1'b0};
+end
+
 // Set the pipeline register.
 // On reset the pipeline is loaded with NOPs. Otherwise it is advanced based on
 // inputs from the previous stage. Hold onto the value if the pipeline is not
@@ -503,6 +539,7 @@ if (rst_i) begin
 	pg_ext <= {$bits(Qupls5_pkg::pipeline_group_reg_t){1'b0}};
 	foreach (pg_ext.pr[n2])
 		pg_ext.pr[n2] <= fnROBNop();
+	next_checkpoint <= 5'd0;
 end
 else begin
 	if (en) begin
@@ -588,8 +625,42 @@ else begin
 				tBranchStomp(n2);
 			end
 		end
+		// Currently only one checkpoint is supported for an instruction group.
+		begin
+			if (rstreg[2])
+				next_checkpoint <= rst_cp2;
+			pg_ext.pr[0].op.uop.checkpoint <= next_checkpoint;
+			pg_ext.pr[1].op.uop.checkpoint <= next_checkpoint;
+			pg_ext.pr[2].op.uop.checkpoint <= next_checkpoint;
+			pg_ext.pr[3].op.uop.checkpoint <= next_checkpoint;
+			if (next_alloc_chkpt[0]) begin
+//				pg_ext.pr[0].op.uop.checkpoint <= cndx[0];
+				pg_ext.pr[1].op.uop.checkpoint <= cndx[0];
+				pg_ext.pr[2].op.uop.checkpoint <= cndx[0];
+				pg_ext.pr[3].op.uop.checkpoint <= cndx[0];
+				next_checkpoint <= cndx[0];
+			end
+			if (next_alloc_chkpt[1]) begin
+//				pg_ext.pr[1].op.uop.checkpoint <= cndx[1];
+				pg_ext.pr[2].op.uop.checkpoint <= cndx[1];
+				pg_ext.pr[3].op.uop.checkpoint <= cndx[1];
+				next_checkpoint <= cndx[1];
+			end
+			if (next_alloc_chkpt[2]) begin
+//				pg_ext.pr[2].op.uop.checkpoint <= cndx[2];
+				pg_ext.pr[3].op.uop.checkpoint <= cndx[2];
+				next_checkpoint <= cndx[2];
+			end
+			if (next_alloc_chkpt[3]) begin
+//				pg_ext.pr[3].op.uop.checkpoint <= cndx[3];
+				next_checkpoint <= cndx[3];
+			end
+		end
 	end
 end
+
+always_comb
+	alloc_chkpt = next_alloc_chkpt;
 
 // Advance the IRQ signals in the pipeline.
 // These could maybe be moved into the pipeline group register.

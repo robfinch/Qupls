@@ -45,6 +45,8 @@ import const_pkg::*;
 import Qupls5_pkg::*;
 
 `define BYPASS
+`define BYPASS1
+//`define BYPASS2
 
 module Qupls5_rat2(rst, clk,
 	// Pipeline control
@@ -112,8 +114,8 @@ input clk;
 input en;
 input en2;
 input nq;			// enqueue instruction
-input alloc_chkpt;
-input checkpt_ndx_t cndx;
+input [MWIDTH-1:0] alloc_chkpt;
+input checkpt_ndx_t [MWIDTH-1:0] cndx;
 input checkpt_ndx_t miss_cp;
 output reg stall;
 input rob_ndx_t tail;
@@ -122,17 +124,19 @@ input [MWIDTH-1:0] qbr;		// enqueue branch, slot 0
 input [Qupls5_pkg::PREGS-1:0] avail_i;				// list of available registers from renamer
 input restore;										// checkpoint restore
 
-input [MWIDTH-1:0] wr;
-
 input [MWIDTH-1:0] is_move;
+// From the name supplier, new names.
+input [MWIDTH-1:0] wr;
 input checkpt_ndx_t [MWIDTH-1:0] wra_cp;
 input cpu_types_pkg::aregno_t [MWIDTH-1:0] wra;		// architectural register
 input cpu_types_pkg::pregno_t [MWIDTH-1:0] wrra;	// physical register
+// Register file update
 input [NREG_WPORT-1:0] wrport_v;
 input aregno_t [NREG_WPORT-1:0] wrport_aRt;
 input pregno_t [NREG_WPORT-1:0] wrport_Rt;
 input checkpt_ndx_t [NREG_WPORT-1:0] wrport_cp;
 input value_t [NREG_WPORT-1:0] wrport_res;
+// Commit stage
 input [MWIDTH-1:0] cmtav;							// commit valid
 input [MWIDTH-1:0] cmtaiv;							// commit invalid instruction
 input checkpt_ndx_t [MWIDTH-1:0] cmta_cp;
@@ -140,6 +144,7 @@ input cpu_types_pkg::aregno_t [MWIDTH-1:0] cmtaa;				// architectural register b
 input cpu_types_pkg::pregno_t [MWIDTH-1:0] cmtap;				// physical register to commit
 input value_t [MWIDTH-1:0] cmtaval;
 input cmtbr;								// comitting a branch
+// Register lookup
 input cpu_types_pkg::aregno_t [NRENAME-1:0] rn;		// architectural register
 input [2:0] rng [0:NRENAME-1];
 input [NRENAME-1:0] rnv;
@@ -160,46 +165,10 @@ output pregno_t bo_nreg;
 output reg [MWIDTH-1:0] pwr00;
 output pregno_t [MWIDTH-1:0] pwrra0;
 
-/*
-integer n7,n8,n9,n10;
-reg ren_stall, stall_cyc;
-reg [3:0] iwr;
-cpu_types_pkg::aregno_t [3:0] iwra;	// architectural register
-cpu_types_pkg::pregno_t [3:0] iwrra;	// physical register
-
-// The primary write port is selected first on the notion that two write ports
-// are not used that often.
-assign wr[0] = wr0;
-assign wr[1] = wr1;
-assign wr[2] = wr2;
-assign wr[3] = wr3;
-assign wr[4] = wr01;
-assign wr[5] = wr11;
-assign wr[6] = wr21;
-assign wr[7] = wr31;
-
-assign wra[0] = wra;
-assign wra[1] = wrb;
-assign wra[2] = wrc;
-assign wra[3] = wrd;
-assign wra[4] = wra1;
-assign wra[5] = wrb1;
-assign wra[6] = wrc1;
-assign wra[7] = wrd1;
-
-assign wrra[0] = wrra;
-assign wrra[1] = wrrb;
-assign wrra[2] = wrrc;
-assign wrra[3] = wrrd;
-assign wrra[4] = wrra1;
-assign wrra[5] = wrrb1;
-assign wrra[6] = wrrc1;
-assign wrra[7] = wrrd1;
-
 // Map as many write ports as possible onto four internal ports. If not all ports
 // can be mapped, then stall the pipeline for a cycle to write the additional
 // ports.
-
+/*
 always_comb
 begin
 	n8 = 0;
@@ -250,7 +219,6 @@ reg backout_stall;
 reg pbackout, pbackout2;
 cpu_types_pkg::pregno_t [NRENAME-1:0] next_prn;	// physical register name
 cpu_types_pkg::pregno_t [NRENAME-1:0] prnd;			// delayed physical register name
-cpu_types_pkg::aregno_t [NRENAME-1:0] prev_rn;
 reg [MWIDTH-1:0] p2wr0;
 reg [MWIDTH-1:0] pwr01,p2wr01;
 aregno_t [MWIDTH-1:0] pwra0,p2wra;
@@ -262,7 +230,6 @@ checkpt_ndx_t [MWIDTH-1:0] pwra_cp,p2wra_cp;
 integer n,m,n1,n2,n3,n4,n5,n6,n7,n8,n9,n10,n11,n12,n13,kk,n14,n15,n16,n17;
 reg [MWIDTH-1:0] br;
 always_comb br = qbr;
-reg cpram_we;
 reg cpram_en;
 reg cpram_en1;
 reg new_chkpt1;
@@ -300,17 +267,107 @@ reg [Qupls5_pkg::PREGS-1:0] valid [0:Qupls5_pkg::NCHECK-1];
 // There is also an extra write bit. These are defaulted to prevent sim issues.
 
 always_comb
-	cpram_en = en2|pe_alloc_chkpt|cpram_we;
+	cpram_en = en2|pe_alloc_chkpt;
 always_ff @(posedge clk)
 	cpram_en1 <= cpram_en;
+
+// Sequencer to update checkpoint memory. Currently only a single checkpoint
+// may be handled per clock cycle. If there is more than one then stalls will
+// result.
+checkpt_ndx_t rmr_cndx;
+reg rmr_alloc_chkpt;
+reg [2:0] chkpt_state, next_chkpt_state;
+always_comb
+begin
+	rmr_alloc_chkpt = FALSE;
+	rmr_cndx = 5'd0;
+	next_chkpt_state = 3'd0;
+	chkpt_stall = FALSE;
+	case(chkpt_state)
+	3'd0:
+		begin
+			if (alloc_chkpt[0]) begin
+				rmr_cndx = cndx[0];
+				rmr_alloc_chkpt = alloc_chkpt[0];
+				if (alloc_chkpt[1])
+					next_chkpt_state = 3'd1;
+			end
+			else if (alloc_chkpt[1]) begin
+				rmr_cndx = cndx[1];
+				rmr_alloc_chkpt = alloc_chkpt[1];
+				if (alloc_chkpt[2])
+					next_chkpt_state = 3'd2;
+			end
+			else if (alloc_chkpt[2]) begin
+				rmr_cndx = cndx[2];
+				rmr_alloc_chkpt = alloc_chkpt[2];
+				if (alloc_chkpt[3])
+					next_chkpt_state = 3'd3;
+			end
+			else if (alloc_chkpt[3]) begin
+				rmr_cndx = cndx[3];
+				rmr_alloc_chkpt = alloc_chkpt[3];
+			end
+		end
+	3'd1:
+		begin
+			chkpt_stall = TRUE;
+			if (alloc_chkpt[1]) begin
+				rmr_cndx = cndx[1];
+				rmr_alloc_chkpt = alloc_chkpt[1];
+				if (alloc_chkpt[2])
+					next_chkpt_state = 3'd2;
+			end
+			else if (alloc_chkpt[2]) begin
+				rmr_cndx = cndx[2];
+				rmr_alloc_chkpt = alloc_chkpt[2];
+				if (alloc_chkpt[3])
+					next_chkpt_state = 3'd3;
+			end
+			else if (alloc_chkpt[3]) begin
+				rmr_cndx = cndx[3];
+				rmr_alloc_chkpt = alloc_chkpt[3];
+			end
+		end
+	3'd2:
+		begin
+			chkpt_stall = TRUE;
+			if (alloc_chkpt[2]) begin
+				rmr_cndx = cndx[2];
+				rmr_alloc_chkpt = alloc_chkpt[2];
+				if (alloc_chkpt[3])
+					next_chkpt_state = 3'd3;
+			end
+			else if (alloc_chkpt[3]) begin
+				rmr_cndx = cndx[3];
+				rmr_alloc_chkpt = alloc_chkpt[3];
+			end
+		end
+	3'd3:
+		begin
+			chkpt_stall = TRUE;
+			rmr_cndx = cndx[3];
+			rmr_alloc_chkpt = alloc_chkpt[3];
+		end
+	default:
+		next_chkpt_state = 3'd0;
+	endcase
+end
+
+always_ff @(posedge clk)
+if (rst)
+	chkpt_state <= 3'd0;
+else begin
+	chkpt_state <= next_chkpt_state;
+end
 
 Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr1
 (
 	.rst(rst),
 	.clka(clk),
 	.ena(1'b1),
-	.wea(alloc_chkpt),
-	.addra(cndx),
+	.wea(rmr_alloc_chkpt),
+	.addra(rmr_cndx),
 	.dina(nextCurrentMap),
 	.douta(), 
 	.clkb(clk),
@@ -324,8 +381,8 @@ Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr2
 	.rst(rst),
 	.clka(clk),
 	.ena(1'b1),
-	.wea(alloc_chkpt),
-	.addra(cndx),
+	.wea(rmr_alloc_chkpt),
+	.addra(rmr_cndx),
 	.dina(nextHistoryMap),
 	.douta(), 
 	.clkb(clk),
@@ -408,10 +465,18 @@ else begin
 
 		// If detected at the rename stage that the destination register will be
 		// updated, then mark it invalid.
+		/*
 		if (en2) begin
 			foreach (pwr00[n14]) begin
 				if (pwr00[n14])
 					currentRegvalid[pwrra0[n14]] <= INV;
+			end
+		end
+		*/
+		if (en2) begin
+			foreach (wr[n14]) begin
+				if (wr[n14])
+					currentRegvalid[wrra[n14]] <= INV;
 			end
 		end
 		
@@ -423,8 +488,8 @@ Qupls5_regvalid_ram urvram1
 	.rst(rst),
 	.clk(clk),
 	.ena(1'b1),
-	.wea(pe_alloc_chkpt),
-	.addra(cndx),
+	.wea(rmr_alloc_chkpt),
+	.addra(rmr_cndx),
 	.dina(currentRegvalid),
 	.enb(1'b1),
 	.addrb(miss_cp),
@@ -448,23 +513,15 @@ wire [NRENAME-1:0] cdrn;
 generate begin : gRRN
 	for (g = 0; g < $size(rn); g = g + 1) begin
 change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g]), .cd(cdrn[g]));
-`ifndef BYPASS
-		always_comb
- 			if (rst)
-				next_prn[g] = 10'd0;
-			else
-     		next_prn[g] = {rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
-`endif     		
 		always_ff @(posedge clk)
 			if (rst) begin
 				prn[g] <= 9'd0;
 			end
 			else begin
 				if (en2)
-					prn[g] = next_prn[g];
+					prn[g] <= next_prn[g];
 			end
 
-`ifdef BYPASS
 		always_comb
 			if (rst)
 				next_prn[g] = 10'd0;
@@ -472,21 +529,30 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 			else begin
 //				next_prn[g] = 10'd0;
 				begin
+`ifdef BYPASS1					
 					// Do we need the checkpoint to match?
 					// Compute bypassing requirements.
-					bypass_pwrra00[0][g] = (rn[g]==pwra0[0]) && pwr00[0] /*&& rn_cp[g]==pwra_cp*/;
-//					bypass_pwrra01[g] = (rn[g]==pwra1) && pwr01 /*&& rn_cp[g]==pwra_cp*/;
-					bypass_pwrra00[1][g] = (rn[g]==pwra0[1]) && pwr00[1] /*&& rn_cp[g]==pwrb_cp*/;
-//					bypass_pwrrb01[g] = (rn[g]==pwrb1) && pwr11 /*&& rn_cp[g]==pwrb_cp*/;
-					bypass_pwrra00[2][g] = (rn[g]==pwra0[2]) && pwr00[2] /*&& rn_cp[g]==pwrc_cp*/;
-//					bypass_pwrrc01[g] = (rn[g]==pwrc1) && pwr21 /*&& rn_cp[g]==pwrc_cp*/;
-					bypass_pwrra00[3][g] = (rn[g]==pwra0[3]) && pwr00[3] /*&& rn_cp[g]==pwrd_cp*/;
-//					bypass_pwrrd01[g] = (rn[g]==pwrd1) && pwr31 /*&& rn_cp[g]==pwrd_cp*/;
-
-					bypass_p2wrra0[1][g] =  (rn[g]==p2wra[3]) && p2wr0[3] /*&& rn_cp[g]==p2wrd_cp*/;
-					bypass_p2wrra0[1][g] =	(rn[g]==p2wra[2]) && p2wr0[2] /*&& rn_cp[g]==p2wrc_cp*/;
-					bypass_p2wrra0[1][g] =	(rn[g]==p2wra[1]) && p2wr0[1] /*&& rn_cp[g]==p2wrb_cp*/;
-					bypass_p2wrra0[1][g] =	(rn[g]==p2wra[0]) && p2wr0[0] /*&& rn_cp[g]==p2wra_cp*/;
+					bypass_pwrra00[0][g] = (rn[g]==pwra0[0]) && pwr00[0] && rn_cp[g]==pwra_cp[0];
+					bypass_pwrra00[1][g] = (rn[g]==pwra0[1]) && pwr00[1] && rn_cp[g]==pwra_cp[1];
+					bypass_pwrra00[2][g] = (rn[g]==pwra0[2]) && pwr00[2] && rn_cp[g]==pwra_cp[2];
+					bypass_pwrra00[3][g] = (rn[g]==pwra0[3]) && pwr00[3] && rn_cp[g]==pwra_cp[3];
+`else
+					bypass_pwrra00[0][g] = FALSE;
+					bypass_pwrra00[1][g] = FALSE;
+					bypass_pwrra00[2][g] = FALSE;
+					bypass_pwrra00[3][g] = FALSE;
+`endif
+`ifdef BYPASS2
+					bypass_p2wrra0[3][g] =  (rn[g]==p2wra[3]) && p2wr0[3] && rn_cp[g]==p2wra_cp[0];
+					bypass_p2wrra0[2][g] =	(rn[g]==p2wra[2]) && p2wr0[2] && rn_cp[g]==p2wra_cp[1];
+					bypass_p2wrra0[1][g] =	(rn[g]==p2wra[1]) && p2wr0[1] && rn_cp[g]==p2wra_cp[2];
+					bypass_p2wrra0[0][g] =	(rn[g]==p2wra[0]) && p2wr0[0] && rn_cp[g]==p2wra_cp[3];
+`else
+					bypass_p2wrra0[3][g] = FALSE;
+					bypass_p2wrra0[2][g] = FALSE;
+					bypass_p2wrra0[1][g] = FALSE;
+					bypass_p2wrra0[0][g] = FALSE;
+`endif					
 					
 					// Bypass only for previous instruction in same group
 					case(rng[g])
@@ -497,153 +563,77 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 								// Intergroup bypass, needed as the map RAM has not updated in
 								// time for the next group of instructions.
 								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
-//								(bypass_pwrrd01[g] && bypass_en) ? pwrrd1 :
+								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
 								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
-//								(bypass_pwrrc01[g] && bypass_en) ? pwrrc1 :
+								(bypass_p2wrra0[2][g] && bypass_en) ? p2wrra[2] :
 								(bypass_pwrra00[1][g] && bypass_en) ? pwrra0[1] :
-//								(bypass_pwrrb01[g] && bypass_en) ? pwrrb1 :
+								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
 								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
-//								(bypass_pwrra01[g] && bypass_en) ? pwrra1 :
-								currentMap.regmap[rn[g]];
-													/*
-													(bypass_p2wrrd0[g] && bypass_en) ? p2wrrd :
-													(bypass_p2wrrc0[g] && bypass_en) ? p2wrrc :
-													(bypass_p2wrrb0[g] && bypass_en) ? p2wrrb :
-													(bypass_p2wrra0[g] && bypass_en) ? p2wrra :
-													*/
+								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
+
+				     		{rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
 						end
-					3'd1: if (MWIDTH > 1)
+					3'd1:
+						if (MWIDTH > 1) begin
 							next_prn[g] = 
 								// Intra group bypass
-								(rn[g]==wra[0] && wr[0]) ? wrra[0] :
-//								(rn[g]==wra1 && wr01) ? wrra1 :
+								(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
 								// Intergroup bypass, needed as the map RAM has not updated in
 								// time for the next group of instructions.
 								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
-//								(bypass_pwrrd01[g] && bypass_en) ? pwrrd1 :
+								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
 								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
-//								(bypass_pwrrc01[g] && bypass_en) ? pwrrc1 :
+								(bypass_p2wrra0[2][g] && bypass_en) ? p2wrra[2] :
 								(bypass_pwrra00[1][g] && bypass_en) ? pwrra0[1] :
-//								(bypass_pwrrb01[g] && bypass_en) ? pwrrb1 :
+								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
 								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
-//								(bypass_pwrra01[g] && bypass_en) ? pwrra1 :
-								currentMap.regmap[rn[g]];
-													/*
-													(rn[g]==wra && wr0 && rn_cp[g]==wra_cp) ? wrra :
-													*/
-													/*
-													(bypass_pwrrd0[g] && bypass_en) ? pwrrd :
-													(bypass_pwrrc0[g] && bypass_en) ? pwrrc :
-													(bypass_pwrrb0[g] && bypass_en) ? pwrrb :
-													(bypass_pwrra0[g] && bypass_en) ? pwrra :
-													*/
-													/*
-													(bypass_p2wrrd0[g] && bypass_en) ? p2wrrd :
-													(bypass_p2wrrc0[g] && bypass_en) ? p2wrrc :
-													(bypass_p2wrrb0[g] && bypass_en) ? p2wrrb :
-													(bypass_p2wrra0[g] && bypass_en) ? p2wrra :
-													*/
-													//rn[g]==wra && wr0 ? wrra :	// One previous target
-													//qbr0 ? cpram_out1.regmap[rn[g]] :
-					3'd2: 	if (MWIDTH > 2)
+								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
+
+				     		{rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
+						end
+					3'd2:
+					 	if (MWIDTH > 2)
 							next_prn[g] = 
 								// Intra group bypass
-								(rn[g]==wra[1] && wr[1]) ? wrra[1] :
-//								(rn[g]==wrb1 && wr11) ? wrrb1 :
-								(rn[g]==wra[0] && wr[0]) ? wrra[0] :
-//								(rn[g]==wra1 && wr01) ? wrra1 :
+								(rn[g]==wra[1] && wr[1] && rn_cp[g]==wra_cp[1]) ? wrra[1] :
+								(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
 								// Intergroup bypass, needed as the map RAM has not updated in
 								// time for the next group of instructions.
 								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
-//								(bypass_pwrrd01[g] && bypass_en) ? pwrrd1 :
+								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
 								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
-//								(bypass_pwrrc01[g] && bypass_en) ? pwrrc1 :
+								(bypass_p2wrra0[2][g] && bypass_en) ? p2wrra[2] :
 								(bypass_pwrra00[1][g] && bypass_en) ? pwrra0[1] :
-//								(bypass_pwrrb01[g] && bypass_en) ? pwrrb1 :
+								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
 								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
-//								(bypass_pwrra01[g] && bypass_en) ? pwrra1 :
-								currentMap.regmap[rn[g]];
-													/*
-													(rn[g]==wrb && wr1 && rn_cp[g]==wrb_cp) ? wrrb :
-													(rn[g]==wra && wr0 && rn_cp[g]==wra_cp) ? wrra :
-													*/
-													/*
-													(bypass_pwrrd0[g] && bypass_en) ? pwrrd :
-													(bypass_pwrrc0[g] && bypass_en) ? pwrrc :
-													(bypass_pwrrb0[g] && bypass_en) ? pwrrb :
-													(bypass_pwrra0[g] && bypass_en) ? pwrra :
-													*/
-													/*
-													(bypass_p2wrrd0[g] && bypass_en) ? p2wrrd :
-													(bypass_p2wrrc0[g] && bypass_en) ? p2wrrc :
-													(bypass_p2wrrb0[g] && bypass_en) ? p2wrrb :
-													(bypass_p2wrra0[g] && bypass_en) ? p2wrra :
-													*/
-												 	//rn[g]==wrb && wr1 ? wrrb :	// Two previous target
-													//rn[g]==wra && wr0 ? wrra :
-													//qbr0|qbr1 ? cpram_out1.regmap[rn[g]] :
-					3'd3:	if (MWIDTH > 3)
-						next_prn[g] = 
-							// Intra group bypass
-							(rn[g]==wra[2] && wr[2]) ? wrra[2] :
-//							(rn[g]==wrc1 && wr21) ? wrrc1 :
-							(rn[g]==wra[1] && wr[1]) ? wrra[1] :
-//							(rn[g]==wrb1 && wr11) ? wrrb1 :
-							(rn[g]==wra[0] && wr[0]) ? wrra[0] :
-//							(rn[g]==wra1 && wr01) ? wrra1 :
-							// Intergroup bypass, needed as the map RAM has not updated in
-							// time for the next group of instructions.
+								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
+
+				     		{rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
+
+					3'd3:
+						if (MWIDTH > 3)
+							next_prn[g] = 
+								// Intra group bypass
+								(rn[g]==wra[2] && wr[2] && rn_cp[g]==wra_cp[2]) ? wrra[2] :
+								(rn[g]==wra[1] && wr[1] && rn_cp[g]==wra_cp[1]) ? wrra[1] :
+								(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
+								// Intergroup bypass, needed as the map RAM has not updated in
+								// time for the next group of instructions.
 								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
-//								(bypass_pwrrd01[g] && bypass_en) ? pwrrd1 :
+								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
 								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
-//								(bypass_pwrrc01[g] && bypass_en) ? pwrrc1 :
+								(bypass_p2wrra0[2][g] && bypass_en) ? p2wrra[2] :
 								(bypass_pwrra00[1][g] && bypass_en) ? pwrra0[1] :
-//								(bypass_pwrrb01[g] && bypass_en) ? pwrrb1 :
+								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
 								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
-//								(bypass_pwrra01[g] && bypass_en) ? pwrra1 :
-							currentMap.regmap[rn[g]];
-													/*													
-													(rn[g]==wrc && wr2 && rn_cp[g]==wrc_cp) ? wrrc :
-													(rn[g]==wrb && wr1 && rn_cp[g]==wrb_cp) ? wrrb :
-													(rn[g]==wra && wr0 && rn_cp[g]==wra_cp) ? wrra :
-													*/
-												  /*
-													(bypass_pwrrd0[g] && bypass_en) ? pwrrd :
-													(bypass_pwrrc0[g] && bypass_en) ? pwrrc :
-													(bypass_pwrrb0[g] && bypass_en) ? pwrrb :
-													(bypass_pwrra0[g] && bypass_en) ? pwrra :
-													*/
-													/*													
-													(bypass_p2wrrd0[g] && bypass_en) ? p2wrrd :
-													(bypass_p2wrrc0[g] && bypass_en) ? p2wrrc :
-													(bypass_p2wrrb0[g] && bypass_en) ? p2wrrb :
-													(bypass_p2wrra0[g] && bypass_en) ? p2wrra :
-													*/
-												 	//rn[g]==wrc && wr2 ? wrrc :	// Three previous target
-													//rn[g]==wrb && wr1 ? wrrb :
-													//rn[g]==wra && wr0 ? wrra :
-													//qbr0|qbr1|qbr2 ? cpram_out1.regmap[rn[g]] :
+								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
+
+				     		{rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
+
 					default: next_prn[g] = currentMap.regmap[rn[g]];
 					endcase
 				end
 			end
-`endif
-`ifdef BYPASS
-		always_ff @(posedge clk)
-			if (rst) begin
-				prn[g] <= 9'd0;
-				prev_rn[g] <= 8'd0;
-			end
-			// If there is a pipeline bubble.
-			else begin
-//				if (cdrn[g] || cpram_we) 
-				if (en2)
-				begin
-					prn[g] <= next_prn[g];
-					prev_rn[g] <= rn[g];
-				end
-			end
-`endif
 		always_ff @(posedge clk)
 			if (rst)
 				prnd[g] <= 9'd0;
@@ -707,11 +697,11 @@ generate begin : gRRV
 //							else
 							if (prn_i[g]==pwrra0[3] && pwr00[3])
 								prv[g] = INV;
-							else if (prn[g]==pwrra0[2] && pwr00[2])
+							else if (prn_i[g]==pwrra0[2] && pwr00[2])
 								prv[g] = INV;
-							else if (prn[g]==pwrra0[1] && pwr00[1])
+							else if (prn_i[g]==pwrra0[1] && pwr00[1])
 								prv[g] = INV;
-							else if (prn[g]==pwrra0[0] && pwr00[0])
+							else if (prn_i[g]==pwrra0[0] && pwr00[0])
 								prv[g] = INV;
 							
 							/*
@@ -762,8 +752,8 @@ generate begin : gRRV
 						if (MWIDTH > 1) begin							
 							if (prn_i[g]==bo_nreg && bo_wr)
 								prv[g] = VAL;
-//							else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
-//								prv[g] = VAL;					
+							else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
+								prv[g] = VAL;					
 /*								
 							else if (prn_i[g]==cmtap[3] && cmtav[3])
 								prv[g] = VAL;
@@ -840,10 +830,10 @@ generate begin : gRRV
 						if (MWIDTH > 2) begin
 							if (prn_i[g]==bo_nreg && bo_wr)
 								prv[g] = VAL;
-//							else if (prn_i[g]==wrport_Rt[1] && wrport_v[1])
-//								prv[g] = VAL;					
-//							else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
-//								prv[g] = VAL;					
+							else if (prn_i[g]==wrport_Rt[1] && wrport_v[1])
+								prv[g] = VAL;					
+							else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
+								prv[g] = VAL;					
 								
 /*								
 							else if (prn_i[g]==cmtap[3] && cmtav[3])
@@ -914,12 +904,12 @@ generate begin : gRRV
 						if (MWIDTH > 3) begin
 							if (prn_i[g]==bo_nreg && bo_wr)
 								prv[g] = VAL;
-//							else if (prn_i[g]==wrport_Rt[2] && wrport_v[2])
-//								prv[g] = VAL;					
-//							else if (prn_i[g]==wrport_Rt[1] && wrport_v[1])
-//								prv[g] = VAL;					
-//							else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
-//								prv[g] = VAL;					
+							else if (prn_i[g]==wrport_Rt[2] && wrport_v[2])
+								prv[g] = VAL;					
+							else if (prn_i[g]==wrport_Rt[1] && wrport_v[1])
+								prv[g] = VAL;					
+							else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
+								prv[g] = VAL;					
 /*							
 							else if (prn_i[g]==cmtap[3] && cmtav[3])
 								prv[g] = VAL;
@@ -1040,7 +1030,7 @@ Qupls5_backout_machine ubomac1
 // Also stall for a new checkpoint or a lack of available checkpoints.
 // Stall the CPU pipeline for amt+1 cycles to allow checkpoint copying.
 always_comb
-	stall = /*pe_alloc_chkpt||*/backout_stall||stall_same_reg;//||(qbr && nob==NCHECK-1);
+	stall = chkpt_stall||backout_stall||stall_same_reg;//||(qbr && nob==NCHECK-1);
 
 
 // Committing and queuing target physical register cannot be the same.
@@ -1396,24 +1386,6 @@ generate begin : gPwr
 	end
 end
 endgenerate
-
-
-// RAM gets updated if any port writes, or there is a new checkpoint.
-
-always_ff @(posedge clk)
-begin
-	cpram_we = 1'b0;
-	if (pe_alloc_chkpt1)
-		cpram_we = 1'b1;
-	/*
-	else begin
-		if (cdcmtav | cdcmtbv | cdcmtcv | cdcmtdv)
-			cpram_we = TRUE;
-		if (en2d & (cdwr0 | cdwr1 | cdwr2 | cdwr3))
-			cpram_we = TRUE;
-	end
-	*/
-end
 
 
 // Add registers allocated since the branch miss instruction to the list of

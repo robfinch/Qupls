@@ -32,6 +32,7 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
+// 201000 LUTs / 122500 FFs / 107 BRAMs 86MHz
 // 95400 LUTs / 41300 FFs / 119 BRAMs (2 ALU, 1 FPU, 16 checkpoints 32 ROB)
 // 91k LUTs / 43.5k FFs / 90 BRAMs (14 vec registers - 1 ALU, 8 checkpoints)
 // 103k LUTs / 44.5k FFs / 92 BRAMs / 64 DSPs (14 vec regs - 2 ALU, 8 checkpts)
@@ -1846,8 +1847,9 @@ else begin
 end
 
 Qupls5_pkg::pc_address_ex_t pc_mot;
-reg branch_resolved, irq_resolved;
+reg branch_resolved, branch_resolved2, irq_resolved;
 always_ff @(posedge clk) branch_resolved <= fcu_branch_resolved|irq_resolved;
+always_ff @(posedge clk) branch_resolved2 <= branch_resolved;
 
 // Stream state manager
 Qupls5_stream_manager usm1
@@ -2263,6 +2265,10 @@ wire exti_nop;
 wire new_cline_ext;
 wire [1023:0] cline_ext;
 wire [2:0] uop_num_ext;
+wire [MWIDTH-1:0] alloc_chkpt;
+cpu_types_pkg::checkpt_ndx_t [MWIDTH-1:0] cndx;
+wire restore;		// = branch_state==BS_CHKPT_RESTORE && restore_en;// && !fcu_cjb;
+cpu_types_pkg::checkpt_ndx_t miss_cp;
 
 always_ff @(posedge clk)
 	takb_pc <= ntakb;
@@ -2342,7 +2348,11 @@ Qupls5_pipeline_ext #(.MWIDTH(MWIDTH)) uiext1
 	.new_stream(new_stream),
 	.alloc_stream(alloc_stream),
 	.exc_i(exc_fet),
-	.excv_i(excv_fet)
+	.excv_i(excv_fet),
+	.cndx(cndx),
+	.alloc_chkpt(alloc_chkpt),
+	.restore(restore),
+	.rst_cp(miss_cp)
 );
 
 // ----------------------------------------------------------------------------
@@ -2414,7 +2424,6 @@ Qupls5_pkg::ex_instruction_t [3:0] instr;
 pregno_t [3:0] tags2free;
 wire [3:0] freevals;
 checkpt_ndx_t cndx0,cndx1,cndx2,cndx3,pcndx;		// checkpoint index for each queue slot
-wire restore;		// = branch_state==BS_CHKPT_RESTORE && restore_en;// && !fcu_cjb;
 
 Qupls5_pipeline_dec #(
 	.MWIDTH(MWIDTH),
@@ -2727,7 +2736,6 @@ always_comb nq1 = TRUE;
 always_comb nq2 = TRUE;
 always_comb nq3 = TRUE;
 
-checkpt_ndx_t cndx;
 always_comb
 	cndx0 = cndx;
 
@@ -2741,10 +2749,10 @@ if (irst) begin
 end
 else begin
 	if (advance_pipeline) begin
-		cndx_ren[0] <= cndx0;
-		cndx_ren[1] <= cndx0;
-		cndx_ren[2] <= cndx0;
-		cndx_ren[3] <= cndx0;
+		cndx_ren[0] <= cndx[0];
+		cndx_ren[1] <= cndx[1];
+		cndx_ren[2] <= cndx[2];
+		cndx_ren[3] <= cndx[3];
 		pcndx_ren <= pcndx;
 	end
 end
@@ -2907,13 +2915,11 @@ if (advance_pipeline) begin
 end
 */
 
-wire alloc_chkpt;
 wire free_chkpt;
 checkpt_ndx_t fchkpt;
-checkpt_ndx_t miss_cp;
 rob_ndx_t chkpt_rndx;
 always_comb
-	miss_cp = rob[missid].cndx;
+	miss_cp = rob[missid].op.uop.checkpoint;
 assign cndx1 = cndx0;
 assign cndx2 = cndx0;
 assign cndx3 = cndx0;
@@ -2926,7 +2932,6 @@ rob_ndx_t [3:0] ns_rndx;
 pregno_t [3:0] ns_dstreg;
 wire [3:0] ns_dstregv;
 aregno_t [3:0] ns_areg;
-checkpt_ndx_t [3:0] ns_cndx;
 reg [MWIDTH-1:0] cmtav,cmtaiv;
 aregno_t [MWIDTH-1:0] cmtaa;
 pregno_t [MWIDTH-1:0] cmtap;
@@ -2998,7 +3003,6 @@ Qupls5_pipeline_ren #(.MWIDTH(MWIDTH)) uren1
 	
 	.alloc_chkpt(alloc_chkpt),
 	.cndx(cndx),
-	.rcndx(ns_cndx),
 	.miss_cp(miss_cp),
 	
 	.pwr00(pwr00),
@@ -3013,6 +3017,7 @@ Qupls5_checkpoint_manager #(.MWIDTH(MWIDTH)) ucpm1
 (
 	.rst(irst),
 	.clk(clk),
+	.en(advance_pipeline),
 	.clk5x(clk5x),
 	.ph4(ph4),
 	.fcu_id(fcu_rse.rndx),
@@ -4132,9 +4137,11 @@ begin
 end
 
 // Conditional branches are the only ones detected here.
-reg branchmiss_det;
+reg branchmiss_det,branchmiss_det2;
 always_comb
 	branchmiss_det = ((takb && !fcu_rser.bt) || (!takb && fcu_rser.bt)) && fcu_rser.v;
+always_ff @(posedge clk)
+	branchmiss_det2 <= branchmiss_det;
 
 // Branchmiss flag
 
@@ -4156,14 +4163,18 @@ Qupls5_backout_flag ubkoutf1
 	.backout(backout)
 );
 
+// The restore flag was missed in SIM, maybe because of timing. So the
+// inputs have been extended to cross two clock cycle. It is critical
+// that the restore flag does not get missed.
+
 Qupls5_restore_flag urstf1
 (
 	.rst(irst),
 	.clk(clk),
-	.fcu_branch_resolved(fcu_branch_resolved),
-	.rse(fcu_rser),
+	.fcu_branch_resolved(branch_resolved|branch_resolved2),
+	.rse(fcu_rse|fcu_rser),
 	.fcu_found_destination(fcu_found_destination),
-	.branchmiss_det(branchmiss_det),
+	.branchmiss_det(branchmiss_det|branchmiss_det2),
 	.restore(restore)
 );
 
@@ -6832,8 +6843,6 @@ else begin
 			(rob[nn].v || rob[nn].stomped) &&
 			// not committed already
 			rob[nn].cmt==2'b00 &&
-			// and checkpoint index valid...
-			pgh[rob[nn].pghn].cndxv &&
 			// must not be a capability instruction
 			!rob[nn].op.decbus.expipe[6] &&
 			// and not done already...
@@ -6859,8 +6868,6 @@ else begin
 			(rob[nn].v || rob[nn].stomped) &&
 			// not committed already
 			rob[nn].cmt==2'b00 &&
-			// and checkpoint index valid...
-			pgh[rob[nn].pghn].cndxv &&
 			// must be a capability instruction
 			rob[nn].op.decbus.expipe[6] &&
 			// and not done already...
@@ -8354,7 +8361,7 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			rob[i].op.decbus.Rs3, rob[i].op.pRs3, fnArchRegVal(rob[i].op.decbus.Rs3), rob[i].argC_v?"v":" ",
 			rob[i].op.decbus.immb,//argI,
 			rob[i].ip_stream, rob[i].op.uop.ip,
-			rob[i].cndx,
+			rob[i].op.uop.checkpoint,
 			rob[i].op.uop[63:0]
 		);
 	end

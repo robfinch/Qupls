@@ -67,7 +67,7 @@ module Qupls5_pipeline_ren(
 	tags2free, freevals, backout, fcu_id,
 	bo_wr, bo_areg, bo_preg, bo_nreg,
 	rat_stallq,
-	alloc_chkpt, cndx, rcndx, miss_cp,
+	alloc_chkpt, cndx, miss_cp,
 	pwr00, pwrra0
 );
 parameter SUPPORT_RAT = Qupls5_pkg::SUPPORT_RAT;
@@ -123,9 +123,8 @@ output aregno_t bo_areg;
 output pregno_t bo_preg;
 output pregno_t bo_nreg;
 output rat_stallq;
-input alloc_chkpt;
-input checkpt_ndx_t cndx;
-input checkpt_ndx_t [3:0] rcndx;
+input [MWIDTH-1:0] alloc_chkpt;
+input checkpt_ndx_t [MWIDTH-1:0] cndx;
 input checkpt_ndx_t miss_cp;
 // Registers being made invalid
 output [MWIDTH-1:0] pwr00;
@@ -133,6 +132,7 @@ output pregno_t [MWIDTH-1:0] pwrra0;
 
 genvar g;
 integer jj,n1,n2,n3,n5,n6,n7,n8,n9,nn,n10;
+checkpt_ndx_t [MWIDTH-1:0] rcndx;
 aregno_t [MWIDTH-1:0] aRd_dec;
 pregno_t [MWIDTH-1:0] pRd_dec;
 wire [MWIDTH-1:0] pRd_decv;
@@ -149,6 +149,10 @@ assign rat_stallq = rat_stallq1|ns_stall;
 always_comb
 	foreach (pg_dec.pr[n1])
 		aRd_dec[n1] = pg_dec.pr[n1].op.decbus.Rd;
+
+always_comb
+	foreach (pg_dec.pr[n1])
+		rcndx[n1] = pg_dec.pr[n1].op.uop.checkpoint;
 
 // Instructions that have aleady been stomped on before the rename stage do
 // not need register renames. They are already done.
@@ -291,7 +295,7 @@ urat1
 	.prn_i(prn_i),
 	.prv(prnv),
 	.is_move(is_move),
-	.wr(pwr),		// && !stomp0 && ~pg_ren.pr[0].decbus.Rtz),
+	.wr(pRd_decv),		// && !stomp0 && ~pg_ren.pr[0].decbus.Rtz),
 	.wra(aRd_dec),
 	.wrra(pRd_dec),
 	.wra_cp(rcndx),

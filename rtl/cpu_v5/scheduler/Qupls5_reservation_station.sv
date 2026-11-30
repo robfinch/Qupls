@@ -106,6 +106,7 @@ input Qupls5_pkg::rob_entry_t [Qupls5_pkg::ROB_ENTRIES-1:0] rob;
 
 integer kk,jj,nn,mm,pp,qq,n1,n2,n3,n4,n5;
 wire [3:0] rdy;
+reg [3:0] busy_count;		// count of busy entries.
 genvar g;
 reg idle;
 reg dispatch;
@@ -119,7 +120,7 @@ reg [3:0] req_pRnuv;
 // In case we need some randomness.
 wire [16:0] lfsro;
 // The reservation station entry registers.
-Qupls5_pkg::reservation_station_entry_t [NRSE-1:0] rse;
+Qupls5_pkg::reservation_station_entry_t [NRSE-1:0] rse, rse_r;
 Qupls5_pkg::operand_t [NRSE-1:0] rse_argA;
 Qupls5_pkg::operand_t [NRSE-1:0] rse_argB;
 Qupls5_pkg::operand_t [NRSE-1:0] rse_argC;
@@ -166,13 +167,18 @@ begin
 	rse_argS[nn] = rse[nn].arg[5];
 end
 
-// If all of the entries are busy, then the station is busy.
 always_comb
 begin
-	busy = 1'b1;
+	busy_count = 4'd0;
 	foreach (rse[n2])
-		busy = busy & rse[n2].busy;
+		busy_count = busy_count + rse[n2].busy;
 end
+
+// If all but one of the entries are busy, then the station is busy.
+// The station is busy because there may be an output from the dispatcher
+// ready to be latched.
+always_comb
+	busy = busy_count >= NRSE;
 // Opposite of busy.
 always_comb
 	idle = !busy;
@@ -551,6 +557,13 @@ else begin
 	endcase
 end
 
+// rse is heavily loaded and the timing of the register read request is on the
+// critical path. rse is registered here as an aid to timing. It adds a clock 
+// cycle to register lookup.
+
+always_ff @(posedge clk)
+	rse_r <= rse;
+
 // Request register reads for missing arguments.
 // For RL_STRATEGY=0 register reads do not need to be requested. The requests
 // are tracked according to the ROB argument valid flags in the mainline RTL
@@ -571,10 +584,10 @@ begin
 	begin
 		for (jj = 0; jj < NRSE; jj = jj + 1) begin
 			for (pp = 0; pp < 7; pp = pp + 1) begin
-				if (fnSrc(rse[jj].uop,pp)) begin
-					if (rse[jj].busy && !rse[jj].arg[pp].v) begin
+				if (fnSrc(rse_r[jj].uop,pp)) begin
+					if (rse_r[jj].busy && !rse_r[jj].arg[pp].v) begin
 						if(kk < 4) begin
-							req_pRnu[kk] = rse[jj].arg[pp].pRn;
+							req_pRnu[kk] = rse_r[jj].arg[pp].pRn;
 							req_pRnuv[kk] = VAL;
 							kk = kk + 1;
 						end

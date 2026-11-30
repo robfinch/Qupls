@@ -211,6 +211,8 @@ begin
 	fnRdv = INV;
 	ir = instr;
 	case(ir.opcode)
+	Qupls5_pkg::OP_PPC_NOP:
+		fnRdv = INV;
 	// Integer instructions
 	Qupls5_pkg::OP_PPC_ADDI,Qupls5_pkg::OP_PPC_ADDIS,
 	Qupls5_pkg::OP_PPC_ORI,Qupls5_pkg::OP_PPC_ORIS:
@@ -345,7 +347,7 @@ begin
 		Qupls5_pkg::FN19_BCTAR:
 			fnRdv = ir.lk;
 		default:
-			fnRdv = FALSE;
+			fnRdv = INV;
 		endcase
 	// Load / store instructions
 	Qupls5_pkg::OP_PPC_LBZ,Qupls5_pkg::OP_PPC_LWZ,Qupls5_pkg::OP_PPC_LHZ,Qupls5_pkg::OP_PPC_LHA,Qupls5_pkg::OP_PPC_LQ:

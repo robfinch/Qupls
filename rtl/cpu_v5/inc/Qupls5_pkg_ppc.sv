@@ -704,6 +704,7 @@ typedef enum logic [6:0] {
 } opcode_e;
 
 typedef enum logic [6:0] {
+	OP_PPC_NOP = 6'd0,
 	OP_PPC_PREFIX = 6'd1,
 	OP_PCC_TDI = 6'd2,
 	OP_PPC_TWI = 6'd3,
@@ -1610,6 +1611,7 @@ typedef struct packed		// about 156 bits
 	logic lead;						// 1=first micro-op of instruction
 	logic last;						// 1=last micro-op of instruction
 	logic [47:0] ip;			// instruction pointer value of micro-op
+	cpu_types_pkg::checkpt_ndx_t checkpoint;	
 	logic [3:0] num;			// ordinal number of micro-op within instruction
 	logic [5:0] vlen;			// vector length
 	logic [8:0] ble;			// byte lane enable
@@ -3242,6 +3244,9 @@ begin
 	fnMapRawToUop = {$bits(micro_op_t){1'b0}};
 	fnMapRawToUop.opcode = raw[31:26];
 	case(raw[31:26])
+	Qupls5_pkg::OP_PPC_NOP:
+		begin
+		end
 	Qupls5_pkg::OP_PPC_PREFIX:
 		begin
 			fnMapRawToUop.prefix = 1'b1;
@@ -3259,8 +3264,8 @@ begin
 			fnMapRawToUop.Rs1 = {1'b0,raw[20:16]};
 			fnMapRawToUop.imm = {{18{raw[15]}},raw[15:0]};
 			fnMapRawToUop.src[0] = |raw[20:16];
-			fnMapRawToUop.src[3] = 1'b1;
-			fnMapRawToUop.dst = 1'b1;
+			fnMapRawToUop.src[3] = |raw[25:21];
+			fnMapRawToUop.dst = raw[25:21]!=5'd0;	// Detect NOP
 		end
 	Qupls5_pkg::OP_PPC_ADDIC,
 	Qupls5_pkg::OP_PPC_ADDICR,
