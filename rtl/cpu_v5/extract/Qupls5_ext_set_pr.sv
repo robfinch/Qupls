@@ -66,7 +66,6 @@ else begin
 		prev_ssm_flag <= ssm_flag;
 end
 
-reg [3:0] len40;
 reg [31:0] insn;
 
 always_comb
@@ -91,7 +90,7 @@ else begin
 		// ToDo: fix single stepping to allow prefixes.
 		if (ssm_flag & ~prev_ssm_flag) begin
 			pr[0].op.cli = pc[0].cap.offset[6:0];
-			pr[0].ip = fnUcGetAddress(pc[0].cap);
+			pr[0].op.uop.ip = fnUcGetAddress(pc[0].cap);
 			pr[0].op.uop = Qupls5_pkg::fnMapRawToUop(fnRibo(32'(ic_line)));
 			for (n1 = 1; n1 < MWIDTH; n1 = n1 + 1) begin
 				pr[n1] = fnROBNop();
@@ -112,7 +111,7 @@ else begin
 			foreach(pr[n1]) begin
 				pr[n1].v = VAL;
 				pr[n1].op.cli = fnUcGetAddress(pc[0].cap) + (n1 * 4);
-				pr[n1].ip = fnUcGetAddress(pc[0].cap) + n1 * 4;
+				pr[n1].op.uop.ip = fnUcGetAddress(pc[0].cap) + n1 * 4;
 				// note ic_line is pre-aligned to the first instruction address. Need 
 				// to use the offset from that address to shift some more.
 				insn = ic_line >> {4'd0,n1[5:0],5'b0};
@@ -168,8 +167,7 @@ end
 always_ff @(posedge clk)
 if (rst) begin
 	for (n2 = 0; n2 < MWIDTH; n2 = n2 + 1) begin
-		lpr[n2] <= {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
-		lpr[n2].op <= {$bits(Qupls5_pkg::pipeline_reg_t){1'b0}};
+		lpr[n2] <= fnROBNop();
 	end
 end
 else begin

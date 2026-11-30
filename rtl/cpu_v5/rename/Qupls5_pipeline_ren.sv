@@ -68,7 +68,9 @@ module Qupls5_pipeline_ren(
 	bo_wr, bo_areg, bo_preg, bo_nreg,
 	rat_stallq,
 	alloc_chkpt, cndx, miss_cp,
-	pwr00, pwrra0
+	pwr00, pwrra0,
+	
+	prn
 );
 parameter SUPPORT_RAT = Qupls5_pkg::SUPPORT_RAT;
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
@@ -129,6 +131,7 @@ input checkpt_ndx_t miss_cp;
 // Registers being made invalid
 output [MWIDTH-1:0] pwr00;
 output pregno_t [MWIDTH-1:0] pwrra0;
+output pregno_t [NRENAME-1:0] prn;
 
 genvar g;
 integer jj,n1,n2,n3,n5,n6,n7,n8,n9,nn,n10;
@@ -138,11 +141,9 @@ pregno_t [MWIDTH-1:0] pRd_dec;
 wire [MWIDTH-1:0] pRd_decv;
 reg [MWIDTH-1:0] aRd_decv;
 reg [MWIDTH-1:0] is_move;
-aregno_t [MWIDTH-1:0] aRd_decr;
 wire rat_stallq1;
 wire ns_stall;
 reg [MWIDTH-1:0] wr;
-wire [MWIDTH-1:0] pwr;
 assign rat_stallq = rat_stallq1|ns_stall;
 
 
@@ -194,18 +195,17 @@ endgenerate
 reg [NRENAME-1:0] arnv;
 reg [2:0] arng [0:NRENAME-1];
 aregno_t [NRENAME-1:0] arn;
-pregno_t [NRENAME-1:0] prn;
 
 always_comb
 begin
-	arnv = {MWIDTH*6{1'b1}};
+	arnv = {NRENAME{1'b1}};
 	foreach (pg_dec.pr[n8]) begin
 		arn[n8*6+0] = pg_dec.pr[n8].op.decbus.Rs1;
 		arn[n8*6+1] = pg_dec.pr[n8].op.decbus.Rs2;
 		arn[n8*6+2] = pg_dec.pr[n8].op.decbus.Rs3;
 		arn[n8*6+3] = pg_dec.pr[n8].op.decbus.Rs4;
-		arn[n8*6+4] = pg_dec.pr[n8].op.decbus.Rm;
-		arn[n8*6+5] = pg_dec.pr[n8].op.decbus.Rd;
+		arn[n8*6+4] = pg_dec.pr[n8].op.decbus.Rd;
+		arn[n8*6+5] = pg_dec.pr[n8].op.decbus.Rm;
 		arng[n8*6+0] = n8;
 		arng[n8*6+1] = n8;
 		arng[n8*6+2] = n8;
@@ -214,33 +214,6 @@ begin
 		arng[n8*6+5] = n8;
 	end
 end
-
-always_comb//ff @(posedge clk)
-if (rst)
-	foreach(aRd_dec[n10])
-		aRd_decr[n10] <= 9'd0;
-else begin
-	if (en) 
-		foreach(aRd_dec[n10])
-			aRd_decr[n10] <= aRd_dec[n10];
-end
-
-// ToDo: fix this.
-// write for only a single cycle. But allow pipelined writes.
-reg en3;
-always_ff @(posedge clk)
-	en3 <= en;
-generate begin : gEd1
-	for (g = 0; g < MWIDTH; g = g + 1)
-edge_det ued1 (.rst(rst), .clk(clk), .ce(1'b1), .i(pRd_decv[g]), .pe(pwr[g]), .ne(), .ee());
-end
-endgenerate
-
-
-checkpt_ndx_t cndx1, cndx2, cndx3;
-assign cndx1 = cndx;
-assign cndx2 = cndx;
-assign cndx3 = cndx;
 
 reg [MWIDTH-1:0] qbr;
 always_comb
@@ -381,7 +354,6 @@ else begin
 		pg_ren.hdr.cndxv <= VAL;
 		if (stomp_ren)
 			pg_ren.hdr.v <= INV;
-		pg_ren.pr[0] <= pg_dec.pr[0];
 			// These still need to update the regfile.
 //			if (pg_ren.pr[0].op.decbus.bsr|pg_ren.pr[0].op.decbus.jsr)
 //				pg_ren.pr[0].done <= 2'b11;
@@ -399,12 +371,12 @@ else begin
 		// Even if stomped on, we want to retain the destination register for
 		// copy purposes.
 		pg_ren.pr[0].op.nRd <= pRd_dec[0];
-		pg_ren.pr[0].op.pRs1 <= prn[0];
-		pg_ren.pr[0].op.pRs2 <= prn[1];
-		pg_ren.pr[0].op.pRs3 <= prn[2];
-		pg_ren.pr[0].op.pRs4 <= prn[3];
-		pg_ren.pr[0].op.pDRM <= prn[4];
-		pg_ren.pr[0].op.pRd <= prn[5];
+		pg_ren.pr[0].op.pRs1 <= 10'd0;
+		pg_ren.pr[0].op.pRs2 <= 10'd0;
+		pg_ren.pr[0].op.pRs3 <= 10'd0;
+		pg_ren.pr[0].op.pRs4 <= 10'd0;
+		pg_ren.pr[0].op.pRd <= 10'd0;
+		pg_ren.pr[0].op.pDRM <= 10'd0;
 	/*
 	if (bo_wr) begin
 		if (pg_dec.pr[0].aRa==bo_areg)
@@ -434,12 +406,12 @@ else begin
 				pg_ren.pr[1].op.decbus.cpytgt <= TRUE;
 			end
 			pg_ren.pr[1].op.nRd <= pRd_dec[1];
-			pg_ren.pr[1].op.pRs1 <= prn[6];
-			pg_ren.pr[1].op.pRs2 <= prn[7];
-			pg_ren.pr[1].op.pRs3 <= prn[8];
-			pg_ren.pr[1].op.pRs4 <= prn[9];
-			pg_ren.pr[1].op.pDRM <= prn[10];
-			pg_ren.pr[1].op.pRd <= prn[11];
+			pg_ren.pr[1].op.pRs1 <= 10'd0;
+			pg_ren.pr[1].op.pRs2 <= 10'd0;
+			pg_ren.pr[1].op.pRs3 <= 10'd0;
+			pg_ren.pr[1].op.pRs4 <= 10'd0;
+			pg_ren.pr[1].op.pRd <= 10'd0;
+			pg_ren.pr[1].op.pDRM <= 10'd0;
 		end
 	
 		if (MWIDTH > 2) begin
@@ -459,13 +431,12 @@ else begin
 				pg_ren.pr[2].op.decbus.cpytgt <= TRUE;
 			end
 			pg_ren.pr[2].op.nRd <= pRd_dec[2];
-			pg_ren.pr[2].op.pRs1 <= prn[12];
-			pg_ren.pr[2].op.pRs2 <= prn[13];
-			pg_ren.pr[2].op.pRs3 <= prn[14];
-			pg_ren.pr[2].op.pRs4 <= prn[15];
-			pg_ren.pr[2].op.pDRM <= prn[16];
-//				pg_ren.pr[2].op.uop.Rs4 = prn[13];
-			pg_ren.pr[2].op.pRd <= prn[17];
+			pg_ren.pr[2].op.pRs1 <= 10'd0;
+			pg_ren.pr[2].op.pRs2 <= 10'd0;
+			pg_ren.pr[2].op.pRs3 <= 10'd0;
+			pg_ren.pr[2].op.pRs4 <= 10'd0;
+			pg_ren.pr[2].op.pRd <= 10'd0;
+			pg_ren.pr[2].op.pDRM <= 10'd0;
 		end
 
 		if (MWIDTH > 3) begin
@@ -486,12 +457,12 @@ else begin
 				pg_ren.pr[3].op.decbus.cpytgt <= TRUE;
 			end
 			pg_ren.pr[3].op.nRd <= pRd_dec[3];
-			pg_ren.pr[3].op.pRs1 <= prn[18];
-			pg_ren.pr[3].op.pRs2 <= prn[19];
-			pg_ren.pr[3].op.pRs3 <= prn[20];
-			pg_ren.pr[3].op.pRs4 <= prn[21];
-			pg_ren.pr[3].op.pDRM <= prn[22];
-			pg_ren.pr[3].op.pRd <= prn[23];
+			pg_ren.pr[3].op.pRs1 <= 10'd0;
+			pg_ren.pr[3].op.pRs2 <= 10'd0;
+			pg_ren.pr[3].op.pRs3 <= 10'd0;
+			pg_ren.pr[3].op.pRs4 <= 10'd0;
+			pg_ren.pr[3].op.pRd <= 10'd0;
+			pg_ren.pr[3].op.pDRM <= 10'd0;
 		end
 	end
 	// At the rename stage destination rename registers have already been assigned

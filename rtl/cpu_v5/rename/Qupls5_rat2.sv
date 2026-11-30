@@ -44,8 +44,8 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-`define BYPASS
-`define BYPASS1
+//`define BYPASS
+//`define BYPASS1
 //`define BYPASS2
 
 module Qupls5_rat2(rst, clk,
@@ -251,6 +251,7 @@ Qupls5_pkg::checkpoint_t cpram_outr;
 Qupls5_pkg::checkpoint_t cpram_in;
 reg [Qupls5_pkg::PREGS-1:0] currentRegvalid;
 wire [Qupls5_pkg::PREGS-1:0] regvalid_ram_o;
+wire [MWIDTH-1:0] cdcmtav;
 
 reg cpvram_we;
 reg [Qupls5_pkg::PREGS-1:0] cpvram_in;
@@ -261,7 +262,8 @@ reg new_chkpt;							// new_chkpt map for current checkpoint
 reg pe_alloc_chkpt;
 wire pe_alloc_chkpt1;
 reg [Qupls5_pkg::PREGS-1:0] valid [0:Qupls5_pkg::NCHECK-1];
-
+wire rmr_alloc_chkpt;
+checkpt_ndx_t rmr_cndx;
 
 // There are four "extra" bits in the data to make the size work out evenly.
 // There is also an extra write bit. These are defaulted to prevent sim issues.
@@ -271,95 +273,33 @@ always_comb
 always_ff @(posedge clk)
 	cpram_en1 <= cpram_en;
 
-// Sequencer to update checkpoint memory. Currently only a single checkpoint
-// may be handled per clock cycle. If there is more than one then stalls will
-// result.
-checkpt_ndx_t rmr_cndx;
-reg rmr_alloc_chkpt;
-reg [2:0] chkpt_state, next_chkpt_state;
-always_comb
-begin
-	rmr_alloc_chkpt = FALSE;
-	rmr_cndx = 5'd0;
-	next_chkpt_state = 3'd0;
-	chkpt_stall = FALSE;
-	case(chkpt_state)
-	3'd0:
-		begin
-			if (alloc_chkpt[0]) begin
-				rmr_cndx = cndx[0];
-				rmr_alloc_chkpt = alloc_chkpt[0];
-				if (alloc_chkpt[1])
-					next_chkpt_state = 3'd1;
-			end
-			else if (alloc_chkpt[1]) begin
-				rmr_cndx = cndx[1];
-				rmr_alloc_chkpt = alloc_chkpt[1];
-				if (alloc_chkpt[2])
-					next_chkpt_state = 3'd2;
-			end
-			else if (alloc_chkpt[2]) begin
-				rmr_cndx = cndx[2];
-				rmr_alloc_chkpt = alloc_chkpt[2];
-				if (alloc_chkpt[3])
-					next_chkpt_state = 3'd3;
-			end
-			else if (alloc_chkpt[3]) begin
-				rmr_cndx = cndx[3];
-				rmr_alloc_chkpt = alloc_chkpt[3];
-			end
-		end
-	3'd1:
-		begin
-			chkpt_stall = TRUE;
-			if (alloc_chkpt[1]) begin
-				rmr_cndx = cndx[1];
-				rmr_alloc_chkpt = alloc_chkpt[1];
-				if (alloc_chkpt[2])
-					next_chkpt_state = 3'd2;
-			end
-			else if (alloc_chkpt[2]) begin
-				rmr_cndx = cndx[2];
-				rmr_alloc_chkpt = alloc_chkpt[2];
-				if (alloc_chkpt[3])
-					next_chkpt_state = 3'd3;
-			end
-			else if (alloc_chkpt[3]) begin
-				rmr_cndx = cndx[3];
-				rmr_alloc_chkpt = alloc_chkpt[3];
-			end
-		end
-	3'd2:
-		begin
-			chkpt_stall = TRUE;
-			if (alloc_chkpt[2]) begin
-				rmr_cndx = cndx[2];
-				rmr_alloc_chkpt = alloc_chkpt[2];
-				if (alloc_chkpt[3])
-					next_chkpt_state = 3'd3;
-			end
-			else if (alloc_chkpt[3]) begin
-				rmr_cndx = cndx[3];
-				rmr_alloc_chkpt = alloc_chkpt[3];
-			end
-		end
-	3'd3:
-		begin
-			chkpt_stall = TRUE;
-			rmr_cndx = cndx[3];
-			rmr_alloc_chkpt = alloc_chkpt[3];
-		end
-	default:
-		next_chkpt_state = 3'd0;
-	endcase
-end
+// This state machine converts parallel to serial action.
+Qupls5_reg_map_sm urmrsm1
+(
+	.rst(rst),
+	.clk(clk),
+	.alloc_chkpt(alloc_chkpt),
+	.cndx(cndx),
+	.rmr_alloc_chkpt(rmr_alloc_chkpt),
+	.rmr_cndx(rmr_cndx),
+	.stall(chkpt_stall)
+);
 
-always_ff @(posedge clk)
-if (rst)
-	chkpt_state <= 3'd0;
-else begin
-	chkpt_state <= next_chkpt_state;
-end
+Qupls5_set_current_map uscm1
+(
+	.rst(rst),
+	.clk(clk),
+	.en(en2),
+	.restore(restore),
+	.wr(wr),
+	.arn(wra),
+	.prn(wrra),
+	.is_move(is_move),
+	.next_prn(next_prn),
+	.restore_map(reg_map_out),
+	.next_current_map(nextCurrentMap),
+	.current_map(currentMap)
+);
 
 Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr1
 (
@@ -374,6 +314,20 @@ Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr1
 	.enb(1'b1),
 	.addrb(miss_cp),
 	.doutb(reg_map_out)
+);
+
+Qupls5_set_history_map ushm1
+(
+	.rst(rst),
+	.clk(clk),
+	.en(en2),
+	.restore(restore),
+	.cmt(cdcmtav),
+	.arn(cmtaa),
+	.prn(cmtap),
+	.restore_map(reg_hist_out),
+	.next_history_map(nextHistoryMap),
+	.history_map(historyMap)
 );
 
 Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr2
@@ -398,7 +352,6 @@ cpu_types_pkg::aregno_t [MWIDTH*2+2-1:0] cpv_awa;
 reg [MWIDTH*2+2-1:0] cpv_i;
 wire [NRENAME-1:0] cpv_o;
 reg [MWIDTH-1:0] cdwr;
-wire [MWIDTH-1:0] cdcmtav;
 reg [MWIDTH-1:0] pcdwr0;
 reg [MWIDTH-1:0] p2cdwr0;
 
@@ -513,15 +466,6 @@ wire [NRENAME-1:0] cdrn;
 generate begin : gRRN
 	for (g = 0; g < $size(rn); g = g + 1) begin
 change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g]), .cd(cdrn[g]));
-		always_ff @(posedge clk)
-			if (rst) begin
-				prn[g] <= 9'd0;
-			end
-			else begin
-				if (en2)
-					prn[g] <= next_prn[g];
-			end
-
 		always_comb
 			if (rst)
 				next_prn[g] = 10'd0;
@@ -562,6 +506,7 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 								// No intra-group bypass needed
 								// Intergroup bypass, needed as the map RAM has not updated in
 								// time for the next group of instructions.
+`ifdef BYPASS								
 								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
 								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
 								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
@@ -570,8 +515,8 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
 								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
 								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
-
-				     		{rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
+`endif
+				     		{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
 						end
 					3'd1:
 						if (MWIDTH > 1) begin
@@ -580,6 +525,7 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 								(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
 								// Intergroup bypass, needed as the map RAM has not updated in
 								// time for the next group of instructions.
+`ifdef BYPASS								
 								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
 								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
 								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
@@ -588,8 +534,8 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
 								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
 								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
-
-				     		{rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
+`endif
+				     		{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
 						end
 					3'd2:
 					 	if (MWIDTH > 2)
@@ -599,6 +545,7 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 								(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
 								// Intergroup bypass, needed as the map RAM has not updated in
 								// time for the next group of instructions.
+`ifdef BYPASS								
 								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
 								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
 								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
@@ -607,8 +554,8 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
 								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
 								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
-
-				     		{rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
+`endif
+				     		{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
 
 					3'd3:
 						if (MWIDTH > 3)
@@ -619,6 +566,7 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 								(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
 								// Intergroup bypass, needed as the map RAM has not updated in
 								// time for the next group of instructions.
+`ifdef BYPASS								
 								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
 								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
 								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
@@ -627,12 +575,19 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
 								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
 								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
+`endif
+				     		{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
 
-				     		{rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
-
-					default: next_prn[g] = currentMap.regmap[rn[g]];
+					default: next_prn[g] = {2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
 					endcase
 				end
+			end
+		always_ff @(posedge clk)
+			if (rst)
+				prn[g] <= 10'd0;
+			else begin
+				if (en2)
+					prn[g] <= next_prn[g];
 			end
 		always_ff @(posedge clk)
 			if (rst)
@@ -1231,72 +1186,18 @@ endgenerate
 wire pe_bk, ne_bk;
 edge_det uedbckout1 (.rst(rst), .clk(clk), .ce(1'b1), .i(backout_state==2'd1), .pe(pe_bk), .ne(ne_bk), .ee());
 
-// Set the checkpoint RAM input.
-// For checkpoint establishment the current read value is desired.
-// For normal operation the write output port is used.
-
-// For input to the checkpoint ram the updated map before the end of the clock
-// cycle is needed.
-
-always_comb
-if (rst) begin
-	nextCurrentMap = {$bits(Qupls5_pkg::reg_map_t){1'b0}};
-	nextHistoryMap = {$bits(Qupls5_pkg::reg_map_t){1'b0}};
-end
-else begin
-	nextCurrentMap = currentMap;
-	nextHistoryMap = historyMap;
-
-	// The branch instruction itself might need to update the checkpoint info.
-	// Even if a checkpoint is being allocated, we want to record new maps.
-	if (en2) begin
-		foreach (wrra[n10])
-			if (wr[n10]) begin
-				if (is_move[n10])
-					nextCurrentMap.regmap[wra[n10]] = next_prn[n10*4+1];
-				else
-					nextCurrentMap.regmap[wra[n10]] = wrra[n10];
-			end
-	end
-
-	// Shift the physical register into a second spot.
-	// Note that .regmap[] ahould be the same as the physical register at commit.
-	// It is a little less logic just to use the physical register at commit,
-	// rather than referencing .regmap[]
-	foreach (cmtap[n10])
-		if (cdcmtav[n10])
-			nextHistoryMap.regmap[cmtaa[n10]] = cmtap[n10];
-
-end
-
-always_ff @(posedge clk)
-begin
-	if (restore)
-		currentMap <= reg_map_out;
-	else
-		currentMap <= nextCurrentMap;
-end
-
-always_ff @(posedge clk)
-begin
-	if (restore)
-		historyMap <= reg_hist_out;
-	else
-		historyMap <= nextHistoryMap;
-end
-
 // Diags.
+`ifndef SYNTHESIS
 always_ff @(posedge clk)
-if (Qupls5_pkg::SIM) begin
-	if (TRUE||en2) begin
-		if (bo_wr)
-			$display("Qupls5 CPU RAT: backout %d restored to %d", currentMap.regmap[bo_areg], bo_preg);
+if (TRUE||en2) begin
+	if (bo_wr)
+		$display("Qupls5 CPU RAT: backout %d restored to %d", currentMap.regmap[bo_areg], bo_preg);
 
-		for (n11 = 0; n11 < MWIDTH; n11 = n11 + 1)
-			if (cd_wr[n11] & wr[n11])
-				$display("Qupls5 CPU RAT: tgta %d reg %d replaced with %d.", wra[n11], currentMap.regmap[wra[n11]], wrra[n11]);
-	end
+	for (n11 = 0; n11 < MWIDTH; n11 = n11 + 1)
+		if (cd_wr[n11] & wr[n11])
+			$display("Qupls5 CPU RAT: tgta %d reg %d replaced with %d.", wra[n11], currentMap.regmap[wra[n11]], wrra[n11]);
 end
+`endif
 
 always_ff @(posedge clk) 
 if (rst) begin

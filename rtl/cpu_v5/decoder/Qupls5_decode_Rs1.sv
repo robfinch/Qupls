@@ -52,24 +52,44 @@ Qupls5_pkg::operating_mode_t om1;
 
 function aregno_t fnRs1;
 input Qupls5_pkg::micro_op_t ins;
-input [335:0] instr_raw;
-input has_imma;
-Qupls5_pkg::micro_op_t ir;
-reg has_rext;
 begin
-	ir = ins;
-	has_rext = FALSE;
-	if (has_imma)
-		fnRs1 = 8'd0;
-	// Will have been set by fnMapRawToUop()
-	else
-		fnRs1 = ir.Rs1;
+	case(ins.opcode)
+	Qupls5_pkg::OP_PPC_LBZ,
+	Qupls5_pkg::OP_PPC_LHZ,
+	Qupls5_pkg::OP_PPC_LHA,
+	Qupls5_pkg::OP_PPC_LWZ,
+	Qupls5_pkg::OP_PPC_LWA,
+	Qupls5_pkg::OP_PPC_LQ,
+	Qupls5_pkg::OP_PPC_STB,
+	Qupls5_pkg::OP_PPC_STH,
+	Qupls5_pkg::OP_PPC_STW,
+	Qupls5_pkg::OP_PPC_STD,
+	Qupls5_pkg::OP_PPC_LBZU,
+	Qupls5_pkg::OP_PPC_LHZU,
+	Qupls5_pkg::OP_PPC_LHAU,
+	Qupls5_pkg::OP_PPC_LWZU,
+	Qupls5_pkg::OP_PPC_STBU,
+	Qupls5_pkg::OP_PPC_STHU,
+	Qupls5_pkg::OP_PPC_STWU,
+	Qupls5_pkg::OP_PPC_ADDI,
+	Qupls5_pkg::OP_PPC_ADDIS,
+	Qupls5_pkg::OP_PPC_ORI,
+	Qupls5_pkg::OP_PPC_ORIS:
+		begin
+			if (ins.Rs1==8'd0 || ins.R)
+				fnRs1 = 8'd0;
+			else
+				fnRs1 = ins.Rs1;
+		end
+	default:
+		fnRs1 = ins.Rs1;
+	endcase
 end
 endfunction
 
 always_comb
 begin
-	Rs1 = fnRs1(instr, instr_raw, has_imma);
+	Rs1 = fnRs1(instr);
 	/*
 	if (instr.ins.opcode==Qupls5_pkg::OP_MOV && instr.ins[28:26]==3'd1)	// MOVEMD?
 		om1 = Qupls5_pkg::operating_mode_t'(instr.ins[24:23]);
@@ -77,11 +97,27 @@ begin
         om1 = om;
   */
   case(instr.opcode)
-  Qupls5_pkg::OP_PPC_ADDI,Qupls5_pkg::OP_PPC_ADDIS,
-  Qupls5_pkg::OP_PPC_ORI,Qupls5_pkg::OP_PPC_ORIS,
-  Qupls5_pkg::OP_PPC_LBZ,Qupls5_pkg::OP_PPC_LWZ,Qupls5_pkg::OP_PPC_LWA,
-  Qupls5_pkg::OP_PPC_LHZ,Qupls5_pkg::OP_PPC_LHA,
-  Qupls5_pkg::OP_PPC_STB,Qupls5_pkg::OP_PPC_STH,Qupls5_pkg::OP_PPC_STW:
+	Qupls5_pkg::OP_PPC_LBZ,
+	Qupls5_pkg::OP_PPC_LHZ,
+	Qupls5_pkg::OP_PPC_LHA,
+	Qupls5_pkg::OP_PPC_LWZ,
+	Qupls5_pkg::OP_PPC_LWA,
+	Qupls5_pkg::OP_PPC_LQ,
+	Qupls5_pkg::OP_PPC_STB,
+	Qupls5_pkg::OP_PPC_STH,
+	Qupls5_pkg::OP_PPC_STW,
+	Qupls5_pkg::OP_PPC_STD,
+	Qupls5_pkg::OP_PPC_LBZU,
+	Qupls5_pkg::OP_PPC_LHZU,
+	Qupls5_pkg::OP_PPC_LHAU,
+	Qupls5_pkg::OP_PPC_LWZU,
+	Qupls5_pkg::OP_PPC_STBU,
+	Qupls5_pkg::OP_PPC_STHU,
+	Qupls5_pkg::OP_PPC_STWU,
+	Qupls5_pkg::OP_PPC_ADDI,
+	Qupls5_pkg::OP_PPC_ADDIS,
+	Qupls5_pkg::OP_PPC_ORI,
+	Qupls5_pkg::OP_PPC_ORIS:
   	Rs1z = ~|Rs1;
   default:	Rs1z = FALSE;
 	endcase

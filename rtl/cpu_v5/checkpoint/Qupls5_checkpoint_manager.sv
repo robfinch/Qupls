@@ -38,12 +38,13 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_checkpoint_manager(rst, clk, clk5x, ph4, fcu_id,
+module Qupls5_checkpoint_manager(rst, clk, en, clk5x, ph4, fcu_id,
 	mux_hdr_cndx, dec_hdr_cndx, ren_hdr_cndx, pgh,
 	setcp, setcp_grp, cndx, freecp, freecp_grp, alloc_chkpt, restore, miss_cp);
-parameter MWIDTH = 4;
+parameter MWIDTH = Qupls5_pkg::MWIDTH;
 input rst;
 input clk;
+input en;
 input clk5x;
 input [4:0] ph4;
 input rob_ndx_t fcu_id;
@@ -55,13 +56,13 @@ output reg setcp;
 output reg [5:0] setcp_grp;
 output wire freecp;
 output wire [5:0] freecp_grp;
-output reg alloc_chkpt;
+input [MWIDTH-1:0] alloc_chkpt;
 
 // Checkpoint index. Allocates with a new conditional branch. Future
 // instructions will read from the checkpoint files at cndx.
 // This is the index used to read the checkpoint RAMs.
 // Want the checkpoint to take effect for the next group of instructions.
-output cpu_types_pkg::checkpt_ndx_t cndx;
+output cpu_types_pkg::checkpt_ndx_t [MWIDTH-1:0] cndx;
 input restore;
 input cpu_types_pkg::checkpt_ndx_t miss_cp;
 
@@ -71,7 +72,6 @@ assign freecp = free_chkpt;
 reg free_chkpt2;
 reg [Qupls5_pkg::NCHECK-1:0] chkpts_to_free;
 checkpt_ndx_t fchkpt2;
-checkpt_ndx_t [3:0] avail_chkpt;
 reg [1:0] backout_st2;
 reg [5:0] grpcnt;
 
@@ -120,7 +120,6 @@ end
 always_ff @(posedge clk)
 if (rst) begin
 	state <= CHKPT_IDLE;
-	alloc_chkpt <= FALSE;
 	ialloc_chkpt <= FALSE;
 	setcp <= FALSE;
 	cndx <= {$bits(checkpt_ndx_t){1'b0}};
@@ -128,8 +127,8 @@ if (rst) begin
 end
 else begin
 	ialloc_chkpt <= FALSE;
-	alloc_chkpt <= FALSE;
 	setcp <= FALSE;
+	/*
 	case (state)
 	CHKPT_IDLE:
 		begin
@@ -166,6 +165,7 @@ else begin
 			state <= CHKPT_IDLE;
 		end
 	endcase
+	*/
 end
 
 reg [3:0] free_chkpt_is;
@@ -194,16 +194,17 @@ always_comb fchkpt2s[3] = fchkpt2;
 // GROUP_ALLOC if (TRUE) allocates a single checkpoint for the instruction group.
 
 Qupls5_checkpoint_allocator
-#(.GROUP_ALLOC(TRUE))
+#(.GROUP_ALLOC(FALSE))
 uchkpta1
 (
 	.rst(rst),
 	.clk(clk),
+	.en(en),
 	.clk5x(clk5x),
 	.ph4(ph4),
-	.alloc_chkpt(ialloc_chkpt),
+	.alloc_chkpt(alloc_chkpt),
 	.br(4'h0),
-	.chkptn(avail_chkpt),
+	.chkptn(cndx),
 	.free_chkpt_i(free_chkpt_is),
 	.fchkpt_i(fchkpt_is),
 	.free_chkpt2(free_chkpt2s),

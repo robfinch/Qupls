@@ -40,7 +40,7 @@
 
 import const_pkg::*;
 import cpu_types_pkg::*;
-//import Qupls5_pkg::SIM;
+import Qupls5_pkg::*;
 
 module Qupls5_reg_map_ram2(rst, clka, ena, wea, addra, dina, douta, 
 	clkb, enb, addrb, doutb);
@@ -63,6 +63,10 @@ output Qupls5_pkg::reg_map2_t doutb;
 
 Qupls5_pkg::reg_map2_t doutb1;
 Qupls5_pkg::reg_map2_t douta1;
+Qupls5_pkg::reg_map2_t doutb2;
+Qupls5_pkg::reg_map2_t douta2;
+Qupls5_pkg::reg_map2_t doutb3;
+Qupls5_pkg::reg_map2_t douta3;
 
 // XPM_MEMORY instantiation template for Dual Port Distributed RAM configurations
 // Refer to the targeted device family architecture libraries guide for XPM_MEMORY documentation
@@ -108,7 +112,7 @@ Qupls5_pkg::reg_map2_t douta1;
       .USE_MEM_INIT_MMI(0),           // DECIMAL
       .WRITE_DATA_WIDTH_A(WID)        // DECIMAL
    )
-   xpm_memory_dpdistram_inst (
+   ram0 (
       .douta(douta1), 	// READ_DATA_WIDTH_A-bit output: Data output for port A read operations.
       .doutb(doutb1),   // READ_DATA_WIDTH_B-bit output: Data output for port B read operations.
       .addra(addra),   // ADDR_WIDTH_A-bit input: Address for port A write and read operations.
@@ -141,11 +145,132 @@ Qupls5_pkg::reg_map2_t douta1;
                        // 32, wea would be 4'b0010.
 
    );
+`ifndef SYNTHESIS
+   xpm_memory_dpdistram #(
+      .ADDR_WIDTH_A(AWID),            // DECIMAL
+      .ADDR_WIDTH_B(AWID),            // DECIMAL
+      .BYTE_WRITE_WIDTH_A(WID),      		// DECIMAL
+      .CLOCKING_MODE("common_clock"), // String
+      .MEMORY_INIT_FILE("none"),      // String
+      .MEMORY_INIT_PARAM("0"),        // String
+      .MEMORY_OPTIMIZATION("true"),   // String
+      .MEMORY_SIZE(WID*Qupls5_pkg::NCHECK),       // DECIMAL
+      .MESSAGE_CONTROL(0),            // DECIMAL
+      .READ_DATA_WIDTH_A(WID),        // DECIMAL
+      .READ_DATA_WIDTH_B(WID),        // DECIMAL
+      .READ_LATENCY_A(0),             // DECIMAL
+      .READ_LATENCY_B(0),             // DECIMAL
+      .READ_RESET_VALUE_A("0"),       // String
+      .READ_RESET_VALUE_B("0"),       // String
+      .RST_MODE_A("SYNC"),            // String
+      .RST_MODE_B("SYNC"),            // String
+      .SIM_ASSERT_CHK(0),             // DECIMAL; 0=disable simulation messages, 1=enable simulation messages
+      .USE_EMBEDDED_CONSTRAINT(0),    // DECIMAL
+      .USE_MEM_INIT(1),               // DECIMAL
+      .USE_MEM_INIT_MMI(0),           // DECIMAL
+      .WRITE_DATA_WIDTH_A(WID)        // DECIMAL
+   )
+   ram1 (
+      .douta(douta2), 	// READ_DATA_WIDTH_A-bit output: Data output for port A read operations.
+      .doutb(doutb2),   // READ_DATA_WIDTH_B-bit output: Data output for port B read operations.
+      .addra(addra),   // ADDR_WIDTH_A-bit input: Address for port A write and read operations.
+      .addrb(addrb),   // ADDR_WIDTH_B-bit input: Address for port B write and read operations.
+      .clka(clka),     // 1-bit input: Clock signal for port A. Also clocks port B when parameter CLOCKING_MODE
+                       // is "common_clock".
 
+      .clkb(clkb),     // 1-bit input: Clock signal for port B when parameter CLOCKING_MODE is
+                       // "independent_clock". Unused when parameter CLOCKING_MODE is "common_clock".
+
+      .dina(dina),     // WRITE_DATA_WIDTH_A-bit input: Data input for port A write operations.
+      .ena(ena),       // 1-bit input: Memory enable signal for port A. Must be high on clock cycles when read
+                       // or write operations are initiated. Pipelined internally.
+
+      .enb(enb),       // 1-bit input: Memory enable signal for port B. Must be high on clock cycles when read
+                       // or write operations are initiated. Pipelined internally.
+
+      .regcea(ena), // 1-bit input: Clock Enable for the last register stage on the output data path.
+      .regceb(enb), // 1-bit input: Do not change from the provided value.
+      .rsta(rst),     // 1-bit input: Reset signal for the final port A output register stage. Synchronously
+                       // resets output port douta to the value specified by parameter READ_RESET_VALUE_A.
+
+      .rstb(rst),     // 1-bit input: Reset signal for the final port B output register stage. Synchronously
+                       // resets output port doutb to the value specified by parameter READ_RESET_VALUE_B.
+
+      .wea(wea)       // WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector for port A input
+                       // data port dina. 1 bit wide when word-wide writes are used. In byte-wide write
+                       // configurations, each bit controls the writing one byte of dina to address addra. For
+                       // example, to synchronously write only bits [15-8] of dina when WRITE_DATA_WIDTH_A is
+                       // 32, wea would be 4'b0010.
+
+   );
+
+   xpm_memory_dpdistram #(
+      .ADDR_WIDTH_A(AWID),            // DECIMAL
+      .ADDR_WIDTH_B(AWID),            // DECIMAL
+      .BYTE_WRITE_WIDTH_A(WID),      		// DECIMAL
+      .CLOCKING_MODE("common_clock"), // String
+      .MEMORY_INIT_FILE("none"),      // String
+      .MEMORY_INIT_PARAM("0"),        // String
+      .MEMORY_OPTIMIZATION("true"),   // String
+      .MEMORY_SIZE(WID*Qupls5_pkg::NCHECK),       // DECIMAL
+      .MESSAGE_CONTROL(0),            // DECIMAL
+      .READ_DATA_WIDTH_A(WID),        // DECIMAL
+      .READ_DATA_WIDTH_B(WID),        // DECIMAL
+      .READ_LATENCY_A(0),             // DECIMAL
+      .READ_LATENCY_B(0),             // DECIMAL
+      .READ_RESET_VALUE_A("0"),       // String
+      .READ_RESET_VALUE_B("0"),       // String
+      .RST_MODE_A("SYNC"),            // String
+      .RST_MODE_B("SYNC"),            // String
+      .SIM_ASSERT_CHK(0),             // DECIMAL; 0=disable simulation messages, 1=enable simulation messages
+      .USE_EMBEDDED_CONSTRAINT(0),    // DECIMAL
+      .USE_MEM_INIT(1),               // DECIMAL
+      .USE_MEM_INIT_MMI(0),           // DECIMAL
+      .WRITE_DATA_WIDTH_A(WID)        // DECIMAL
+   )
+   ram2 (
+      .douta(douta3), 	// READ_DATA_WIDTH_A-bit output: Data output for port A read operations.
+      .doutb(doutb3),   // READ_DATA_WIDTH_B-bit output: Data output for port B read operations.
+      .addra(addra),   // ADDR_WIDTH_A-bit input: Address for port A write and read operations.
+      .addrb(addrb),   // ADDR_WIDTH_B-bit input: Address for port B write and read operations.
+      .clka(clka),     // 1-bit input: Clock signal for port A. Also clocks port B when parameter CLOCKING_MODE
+                       // is "common_clock".
+
+      .clkb(clkb),     // 1-bit input: Clock signal for port B when parameter CLOCKING_MODE is
+                       // "independent_clock". Unused when parameter CLOCKING_MODE is "common_clock".
+
+      .dina(dina),     // WRITE_DATA_WIDTH_A-bit input: Data input for port A write operations.
+      .ena(ena),       // 1-bit input: Memory enable signal for port A. Must be high on clock cycles when read
+                       // or write operations are initiated. Pipelined internally.
+
+      .enb(enb),       // 1-bit input: Memory enable signal for port B. Must be high on clock cycles when read
+                       // or write operations are initiated. Pipelined internally.
+
+      .regcea(ena), // 1-bit input: Clock Enable for the last register stage on the output data path.
+      .regceb(enb), // 1-bit input: Do not change from the provided value.
+      .rsta(rst),     // 1-bit input: Reset signal for the final port A output register stage. Synchronously
+                       // resets output port douta to the value specified by parameter READ_RESET_VALUE_A.
+
+      .rstb(rst),     // 1-bit input: Reset signal for the final port B output register stage. Synchronously
+                       // resets output port doutb to the value specified by parameter READ_RESET_VALUE_B.
+
+      .wea(wea)       // WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector for port A input
+                       // data port dina. 1 bit wide when word-wide writes are used. In byte-wide write
+                       // configurations, each bit controls the writing one byte of dina to address addra. For
+                       // example, to synchronously write only bits [15-8] of dina when WRITE_DATA_WIDTH_A is
+                       // 32, wea would be 4'b0010.
+
+   );
+`else
+	assign douta2 = douta1;
+	assign douta3 = douta1;
+	assign doutb2 = doutb1;
+	assign doutb3 = doutb1;
+`endif
 always_comb
-	douta = douta1;
+	douta = (douta1 & douta2)|(douta1&douta3)|(douta2&douta3);
 //	douta = ena && wea && addra==addrb ? dina : douta1;
 always_comb
-	doutb = doutb1;
+	doutb = (doutb1 & doutb2)|(doutb1&doutb3)|(doutb2&doutb3);
 								
 endmodule

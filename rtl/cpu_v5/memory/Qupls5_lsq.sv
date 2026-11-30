@@ -176,7 +176,7 @@ begin
 	lsq[n12r][n12c].v <= VAL;
 	lsq[n12r][n12c].state <= 2'b00;
 	lsq[n12r][n12c].agen <= FALSE;
-	lsq[n12r][n12c].pc <= rob.ip;
+	lsq[n12r][n12c].pc <= rob.op.uop.ip;
 	lsq[n12r][n12c].loadv <= INV;
 	lsq[n12r][n12c].load <= rob.op.decbus.load|rob.excv;
 	lsq[n12r][n12c].loadz <= rob.op.decbus.loadz|rob.excv;
@@ -197,7 +197,7 @@ begin
 //	store_argC_reg <= rob.pRc;
 	lsq[n12r][n12c].aRc <= rob.op.decbus.Rs3;
 	lsq[n12r][n12c].pRc <= rob.op.pRs3;
-	lsq[n12r][n12c].cndx <= rob.cndx;
+	lsq[n12r][n12c].cndx <= rob.op.uop.checkpoint;
 	lsq[n12r][n12c].Rt <= rob.op.nRd;
 	lsq[n12r][n12c].aRt <= rob.op.decbus.Rd;
 	lsq[n12r][n12c].aRtz <= !rob.op.decbus.Rdv;

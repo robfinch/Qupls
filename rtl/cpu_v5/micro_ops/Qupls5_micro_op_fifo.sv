@@ -120,7 +120,8 @@ end
 function isNop;
 input Qupls5_pkg::micro_op_t uop;
 begin
-	isNop = uop.opcode==Qupls5_pkg::OP_PPC_ORI && uop.Rd==6'd0 && uop.Rs1==6'd0 && uop.imm==34'd0;
+	isNop = (uop.opcode==Qupls5_pkg::fnNop() && uop.Rd==6'd0 && uop.Rs1==6'd0 && uop.imm==34'd0) ||
+		uop.opcode==Qupls5_pkg::OP_PPC_NOP;
 end
 endfunction
 
@@ -140,9 +141,11 @@ else begin
 		if (stomp_moq2)
 			pg_moq2.hdr.v <= INV;
 		foreach (pg_moq2.pr[n1]) begin
+			pg_moq2.pr[n1] <= fnROBNop();
 			pg_moq2.pr[n1].v <= VAL;
 			pg_moq2.pr[n1].op.uop <= iuop[n1];	// copy selected micro-op into pipe reg.
-			pg_moq2.pr[n1].ip <= iuop[n1].ip;
+			if (isNop(iuop[n1]))
+				pg_moq2.pr[n1].op.decbus.nop <= TRUE;
 			pg_moq2.pr[n1].done <= 2'b00;
 			if (stomp_moq2||isNop(iuop[n1])) begin
 				pg_moq2.pr[n1].done <= 2'b11;			// If it got stomped on it's finished.

@@ -84,7 +84,7 @@ usdo1
 	.clk_i(clk_i),
 	.cpu_dat_i(cpu_dat_i),
 	.lsq_i(lsq_i),
-	.cndx_i(rob_i[lsq_i.rndx].cndx),
+	.cndx_i(rob_i[lsq_i.rndx].op.uop.checkpoint),
 	.dram_more_i(dram_more_i),
 	.dram_state_i(dram_state_i),
 	.dram_ack_i(dram_ack_i),
@@ -157,7 +157,7 @@ else begin
 				dram_work_o.aRdv <= !lsq_i.aRtz;	// ToDo: fix
 				dram_work_o.om <= lsq_i.om;
 				dram_work_o.bank <= lsq_i.om==2'd0 ? 1'b0 : 1'b1;
-				dram_work_o.cndx <= rob_i[lsq_i.rndx].cndx;
+				dram_work_o.cndx <= rob_i[lsq_i.rndx].op.uop.checkpoint;
 				dram_work_o.hi <= 1'b0;
 				dram_work_o.vaddr <= lsq_i.vadr;	// bin recomputed.
 				dram_work_o.paddr <= lsq_i.padr;

@@ -44,12 +44,10 @@ function fnMove;
 input Qupls5_pkg::micro_op_t ir;
 begin
 	case(ir.opcode)
-	Qupls5_pkg::OP_R3B,Qupls5_pkg::OP_R3W,Qupls5_pkg::OP_R3T,Qupls5_pkg::OP_R3O,
-	Qupls5_pkg::OP_VR3B,Qupls5_pkg::OP_VR3W,Qupls5_pkg::OP_VR3T,Qupls5_pkg::OP_VR3O,
-	Qupls5_pkg::OP_VSR3B,Qupls5_pkg::OP_VSR3W,Qupls5_pkg::OP_VSR3T,Qupls5_pkg::OP_VSR3O:
+	Qupls5_pkg::OP_31:
 	   case(ir.func)
-     Qupls5_pkg::FN_MOVE:
-       fnMove = 1'b1;
+     Qupls5_pkg::FN31_OR,Qupls5_pkg::FN31_XOR:
+       fnMove = ir.Rs2==8'd0;
      default: fnMove = 1'b0;
 	   endcase
 	default:	fnMove = 1'b0;

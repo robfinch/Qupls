@@ -1,6 +1,6 @@
 // ============================================================================
 //        __
-//   \\__/ o\    (C) 2024-2025  Robert Finch, Waterloo
+//   \\__/ o\    (C) 2024-2026  Robert Finch, Waterloo
 //    \  __ /    All rights reserved.
 //     \/_//     robfinch<remove>@finitron.ca
 //       ||
@@ -37,17 +37,19 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_checkpoint_allocator(rst, clk, clk5x, ph4, alloc_chkpt, br, chkptn,
+module Qupls5_checkpoint_allocator(rst, clk, en, clk5x, ph4, alloc_chkpt, br, chkptn,
 	free_chkpt_i, fchkpt_i, free_chkpt2, fchkpt2, chkpts_to_free, stall);
 // GROUP_ALLOC if (TRUE) allocates a single checkpoint for the instruction group.
-parameter GROUP_ALLOC = 1'b1;
+parameter MWIDTH = Qupls5_pkg::MWIDTH;
+parameter GROUP_ALLOC = 1'b0;
 input rst;
 input clk;
+input en;
 input clk5x;
 input [4:0] ph4;
-input alloc_chkpt;
+input [MWIDTH-1:0] alloc_chkpt;
 input [3:0] br;
-output checkpt_ndx_t [3:0] chkptn;
+output checkpt_ndx_t [MWIDTH-1:0] chkptn;
 input [3:0] free_chkpt_i;
 input checkpt_ndx_t [3:0] fchkpt_i;
 input [3:0] free_chkpt2;
@@ -55,8 +57,9 @@ input checkpt_ndx_t [3:0] fchkpt2;
 input [Qupls5_pkg::NCHECK-1:0] chkpts_to_free;
 output reg stall;
 
+integer nn;
 reg [Qupls5_pkg::NCHECK-1:0] avail_chkpts [0:3];
-reg [$clog2(Qupls5_pkg::NCHECK):0] avail_chkpt [0:3];
+checkpt_ndx_t [MWIDTH-1:0] avail_chkpt;
 reg [2:0] wcnt;
 checkpt_ndx_t head_chkpt;
 
@@ -72,43 +75,116 @@ end
 
 // Checkpoint allocator / deallocator
 // A bitmap is used indicating which checkpoints are available. When a branch
-// is detected at decode stage a checkpoint is allocated for it. When the
+// is detected at extract stage a checkpoint is allocated for it. When the
 // branch resolves during execution, the checkpoint is freed. Only on branch
 // executes at a time so only a single checkpoint needs to be freed per clock.
 // Multiple branches may be decoded in the same instruction group.
 
 generate begin : gAvail
-if (Qupls5_pkg::NCHECK==16)
-flo24 uflo0 (.i({8'h00,avail_chkpts[0]}), .o(avail_chkpt[0]));
-else if (Qupls5_pkg::NCHECK==32)
-flo48 uflo0 (.i({16'h0000,avail_chkpts[0]}), .o(avail_chkpt[0]));
+	case(Qupls5_pkg::NCHECK)
+	4:
+		begin
+			flo6 uflo0 (.i({2'h00,avail_chkpts[0]}), .o(avail_chkpt[0]));
+			always_comb
+			begin
+				avail_chkpts[1] = avail_chkpts[0];
+				avail_chkpts[1][avail_chkpt[0]] = 1'b0;	
+			end
+			flo6 uflo1 (.i({2'd0,avail_chkpts[1]}), .o(avail_chkpt[1]));
+			always_comb
+			begin
+				avail_chkpts[2] = avail_chkpts[1];
+				avail_chkpts[2][avail_chkpt[1]] = 1'b0;	
+			end
+			flo6 uflo2 (.i({2'd0,avail_chkpts[2]}), .o(avail_chkpt[2]));
+			always_comb
+			begin
+				avail_chkpts[3] = avail_chkpts[2];
+				avail_chkpts[3][avail_chkpt[2]] = 1'b0;	
+			end
+			flo6 uflo3 (.i({2'd0,avail_chkpts[3]}), .o(avail_chkpt[3]));
+		end
+	8:
+		begin
+			flo12 uflo0 (.i({4'h00,avail_chkpts[0]}), .o(avail_chkpt[0]));
+			always_comb
+			begin
+				avail_chkpts[1] = avail_chkpts[0];
+				avail_chkpts[1][avail_chkpt[0]] = 1'b0;	
+			end
+			flo12 uflo1 (.i({4'd0,avail_chkpts[1]}), .o(avail_chkpt[1]));
+			always_comb
+			begin
+				avail_chkpts[2] = avail_chkpts[1];
+				avail_chkpts[2][avail_chkpt[1]] = 1'b0;	
+			end
+			flo12 uflo2 (.i({4'd0,avail_chkpts[2]}), .o(avail_chkpt[2]));
+			always_comb
+			begin
+				avail_chkpts[3] = avail_chkpts[2];
+				avail_chkpts[3][avail_chkpt[2]] = 1'b0;	
+			end
+			flo12 uflo3 (.i({4'd0,avail_chkpts[3]}), .o(avail_chkpt[3]));
+		end
+	16:
+		begin
+			flo24 uflo0 (.i({8'h00,avail_chkpts[0]}), .o(avail_chkpt[0]));
+			always_comb
+			begin
+				avail_chkpts[1] = avail_chkpts[0];
+				avail_chkpts[1][avail_chkpt[0]] = 1'b0;	
+			end
+			flo24 uflo1 (.i({8'd0,avail_chkpts[1]}), .o(avail_chkpt[1]));
+			always_comb
+			begin
+				avail_chkpts[2] = avail_chkpts[1];
+				avail_chkpts[2][avail_chkpt[1]] = 1'b0;	
+			end
+			flo24 uflo2 (.i({8'd0,avail_chkpts[2]}), .o(avail_chkpt[2]));
+			always_comb
+			begin
+				avail_chkpts[3] = avail_chkpts[2];
+				avail_chkpts[3][avail_chkpt[2]] = 1'b0;	
+			end
+			flo24 uflo3 (.i({8'd0,avail_chkpts[3]}), .o(avail_chkpt[3]));
+		end
+	32:
+		begin
+			flo48 uflo0 (.i({16'h0000,avail_chkpts[0]}), .o(avail_chkpt[0]));
+			always_comb
+			begin
+				avail_chkpts[1] = avail_chkpts[0];
+				avail_chkpts[1][avail_chkpt[0]] = 1'b0;	
+			end
+			flo48 uflo1 (.i({16'd0,avail_chkpts[1]}), .o(avail_chkpt[1]));
+			always_comb
+			begin
+				avail_chkpts[2] = avail_chkpts[1];
+				avail_chkpts[2][avail_chkpt[1]] = 1'b0;	
+			end
+			flo48 uflo2 (.i({16'd0,avail_chkpts[2]}), .o(avail_chkpt[2]));
+			always_comb
+			begin
+				avail_chkpts[3] = avail_chkpts[2];
+				avail_chkpts[3][avail_chkpt[2]] = 1'b0;	
+			end
+			flo48 uflo3 (.i({16'd0,avail_chkpts[3]}), .o(avail_chkpt[3]));
+		end
+	default:
+		always begin
+			$display("Qupls5: bad number of checkpoints, only 4,8,16 or 32 allowed.");
+			$finish;
+		end
+	endcase
 end
 endgenerate
 
-always_comb
-begin
-	avail_chkpts[1] = avail_chkpts[0];
-	avail_chkpts[1][avail_chkpt[0]] = 1'b0;	
-end
-flo24 uflo1 (.i({8'd0,avail_chkpts[1]}), .o(avail_chkpt[1]));
-always_comb
-begin
-	avail_chkpts[2] = avail_chkpts[1];
-	avail_chkpts[2][avail_chkpt[1]] = 1'b0;	
-end
-flo24 uflo2 (.i({8'd0,avail_chkpts[2]}), .o(avail_chkpt[2]));
-always_comb
-begin
-	avail_chkpts[3] = avail_chkpts[2];
-	avail_chkpts[3][avail_chkpt[2]] = 1'b0;	
-end
-flo24 uflo3 (.i({8'd0,avail_chkpts[3]}), .o(avail_chkpt[3]));
 
 generate begin : gAlloc
 if (GROUP_ALLOC) begin
 	always_ff @(posedge clk)
 	if (rst) begin
-		avail_chkpts[0] <= {{Qupls5_pkg::NCHECK-1{1'b1}},1'b0};
+		avail_chkpts <= {{Qupls5_pkg::NCHECK-1{1'b1}},1'b0};
 		head_chkpt <= 4'd1;
 		chkptn[0] <= 4'd0;
 	end
@@ -159,32 +235,29 @@ if (GROUP_ALLOC) begin
 */
 end
 else begin
-	always_ff @(posedge clk5x)
+	always_ff @(posedge clk)
 	if (rst)
 		avail_chkpts[0] <= {{Qupls5_pkg::NCHECK-1{1'b1}},1'b0};
 	else begin
-		if (alloc_chkpt) begin
-			if (wcnt < 3'd4) begin
-				if (br[wcnt]) begin
-					chkptn[wcnt] <= avail_chkpt[wcnt];
-					avail_chkpts[0][avail_chkpt[wcnt]] <= 1'b0;
-				end
-			end
+		if (en) begin
+			foreach(alloc_chkpt[nn])
+				if (alloc_chkpt[nn])
+					avail_chkpts[0][avail_chkpt[nn]] <= 1'b0;
 		end
-		else begin
-			if (wcnt < 3'd4) begin
-				if (free_chkpt_i[wcnt])
-					avail_chkpts[0][fchkpt_i[wcnt]] <= 1'b1;
-				if (free_chkpt2[wcnt])
-					avail_chkpts[0][fchkpt2[wcnt]] <= 1'b1;
-			end
-		end
+		foreach(free_chkpt2[nn])
+			if (free_chkpt2[nn])
+				avail_chkpts[0][fchkpt2[nn]] <= 1'b1;
+		foreach(free_chkpt_i[nn])
+			if (free_chkpt_i[nn])
+				avail_chkpts[0][fchkpt_i[nn]] <= 1'b1;
+		avail_chkpts[0][0] <= 1'b0;
 	end
+
 	always_comb chkptn[0] = avail_chkpt[0];
 	always_comb chkptn[1] = avail_chkpt[1];
 	always_comb chkptn[2] = avail_chkpt[2];
 	always_comb chkptn[3] = avail_chkpt[3];
-	always_comb stall = &avail_chkpt[3];
+	always_comb stall = FALSE;
 end
 end
 endgenerate

@@ -421,9 +421,11 @@ typedef struct packed
 	cpu_types_pkg::pregno_t [Qupls5_pkg::AREGS-1:0] regmap;
 } reg_map_t;
 
+typedef logic [2:0] reg_map2_entry_t;
+
 typedef struct packed
 {
-	cpu_types_pkg::pregndx_t [Qupls5_pkg::AREGS-1:0] regmap;
+	reg_map2_entry_t [Qupls5_pkg::AREGS-1:0] regmap;
 } reg_map2_t;
 
 typedef struct packed {
@@ -1951,7 +1953,6 @@ typedef struct packed
 	cpu_types_pkg::aregno_t Rs3;
 	cpu_types_pkg::aregno_t Rs4;
 	cpu_types_pkg::aregno_t Rm;
-	cpu_types_pkg::aregno_t Vm;			// vector mask register
 	cpu_types_pkg::aregno_t Rd;
 	logic Rs1z;
 	logic Rs1ip;
@@ -1959,7 +1960,6 @@ typedef struct packed
 	logic Rs3z;
 	logic Rs4z;
 	logic Rmz;
-	logic Vmz;
 	logic Rdv;
 	logic Rdz;
 	logic Rd2v;
@@ -2001,7 +2001,6 @@ typedef struct packed
 	logic div;
 	logic diva;
 	logic bitwise;		// true if a bitwise operator (and, or, eor)
-	logic multicycle;
 	logic mem;
 	logic mem0;				// true if instruction must use only port #0
 	logic v2p;				// virtual to physical instruction
@@ -2033,8 +2032,6 @@ typedef struct packed
 	logic jsri;					// indirect subroutine call
 	logic br;						// conditional branch
 	logic br_reg;				// branch to register
-	logic ibr;					// inc conditional branch
-	logic dbr;					// dec conditional branch
 	logic bsr;
 	logic jsr;
 	logic bra;
@@ -2069,7 +2066,6 @@ typedef struct packed
 	logic extop;
 	logic regs;
 	logic fregs;
-	regs_t xregs;				// "extra" registers from fregs/regs instruction
 	logic cpytgt;
 	logic qfext;				// true if QFEXT modifier
 	cause_code_t cause;
@@ -2420,8 +2416,6 @@ typedef struct packed {
 	logic [4:0] pghn;					// pipeline group header index
 	logic [4:0] pghn_irq;			// pipeline group header index of interrupt (in case moved)
 	cpu_types_pkg::pc_stream_t ip_stream;		// stream associated with instruction
-	cpu_types_pkg::pc_address_t ip;					// for forming branches
-	logic is40bit;
 	logic [4:0] eip_offs;			// exception return address offset from header IP
 	logic flush;
 	cpu_types_pkg::rob_ndx_t sync_dep;			// sync instruction dependency
@@ -2435,28 +2429,25 @@ typedef struct packed {
 	logic dispatchable;				// 1 if instruction can be dispatched
 	logic cap_dispatchable;	  // 1 if instruction can be dispatched to capability unit
 
-	cpu_types_pkg::rob_ndx_t orid;						// ROB id of originating macro-instruction
 	logic [1:0] cmt;					// 1=rROB entry was committed
 	logic lsq;								// 1=instruction has associated LSQ entry
 	lsq_ndx_t lsqndx;					// index to LSQ entry
-	cpu_types_pkg::value_t load_data;
 	logic [1:0] out;					// 1=instruction is being executed
 	logic [1:0] done;					// 2'b11=instruction is finished executing
 	logic rstp;								// indicate physical register reset required
-	logic [1:0] vn;						// vector index
-	logic chkpt_freed;
 	cpu_types_pkg::pc_address_t brtgt;
 //	cpu_types_pkg::mc_address_t mcbrtgt;			// micro-code branch target
 	logic takb;								// 1=branch evaluated to taken
 	Qupls5_pkg::cause_code_t exc;					// non-zero indicate exception
 	logic excv;								// 1=exception
 	logic nan;								// FP op generated a NaN
-`ifdef IS_SIM
+`ifndef SYNTHESIS
 	cpu_types_pkg::value_t argA;
 	cpu_types_pkg::value_t argB;
 	cpu_types_pkg::value_t argT;
 	cpu_types_pkg::value_t argI;
 `endif
+	cpu_types_pkg::value_t load_data;
 	/*
 	cpu_types_pkg::value_t argA;
 	cpu_types_pkg::value_t argB;
@@ -2517,14 +2508,11 @@ typedef struct packed {
 	cpu_types_pkg::value_t arg;							// argument value for CSR instruction
 	// The following fields are loaded at enqueue time, but otherwise do not change.
 	logic last;								// 1=last instruction in group (not used)
-	cpu_types_pkg::rob_ndx_t group_len;			// length of instruction group (not used)
 	logic bt;									// branch to be taken as predicted
 	logic [7:0] laneno;				// current lane number
 	logic [5:0] data_bitpos;	// position of data to load / store
 	operating_mode_t om;			// operating mode
 	fround_t rm;							// float round mode
-	cpu_types_pkg::checkpt_ndx_t cndx;				// checkpoint index
-	cpu_types_pkg::checkpt_ndx_t br_cndx;		// checkpoint index branch owns
 	cpu_types_pkg::seqnum_t grp;							// instruction group
 	pipeline_reg_t op;			// original instruction
 } rob_entry_t;
@@ -2595,6 +2583,7 @@ begin
 	fnUopNop.last = 1'b1;
 	fnUopNop.num = 5'd0;
 	fnUopNop.opcode = Qupls5_pkg::fnNop();
+	fnUopNop.ip = Qupls5_pkg::RSTPC;
 end
 endfunction
 
@@ -2621,7 +2610,6 @@ begin
 	fnROBNop.exc = Qupls5_pkg::FLT_NONE;
 	fnROBNop.excv = 1'b0;
 	fnROBNop.done = 2'b11;
-	fnROBNop.ip = Qupls5_pkg::RSTPC;
 	/* NOP will be decoded later
 	nopi.decbus.Rdz = 1'b1;
 	nopi.decbus.nop = 1'b1;

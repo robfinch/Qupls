@@ -85,6 +85,7 @@ parameter RL_STRATEGY = Qupls5_pkg::RL_STRATEGY;
 localparam NREG_RPORTS = Qupls5_pkg::NREG_RPORTS;
 parameter NREG_WPORTS = Qupls5_pkg::NREG_WPORTS;
 parameter NDATA_PORTS = Qupls5_pkg::NDATA_PORTS;
+parameter NRENAME = Qupls5_pkg::MWIDTH * 6;
 parameter NFRQ = Qupls5_pkg::NFRQ;
 localparam RS_NREG_RPORTS = Qupls5_pkg::NREG_RPORTS;
 parameter MICROOPS_PER_INSTR = Qupls5_pkg::MICROOPS_PER_INSTR;
@@ -217,6 +218,7 @@ rob_ndx_t nonNop;		// ROB index of the next non-NOP instruction.
 // rf_reg is an alias.
 pregno_t [NREG_RPORTS-1:0] prn;		// ports from the rename stage / reservation station request
 pregno_t [NREG_RPORTS+2:0] prn2;	// ports from the rename stage / reservation station request
+pregno_t [NRENAME-1:0] prn_ren;		// physical register numbers output from rename
 
 pregno_t [63:0] pRs = {10*128{1'b0}};
 reg [63:0] pRsv;
@@ -2786,7 +2788,7 @@ always_comb
 assign nq = !(branchmiss) && advance_pipeline && room_for_que && (!stomp_que || stomp_quem);
 
 reg signed [$clog2(Qupls5_pkg::ROB_ENTRIES):0] cmtlen;			// Will always be >= 0
-reg signed [$clog2(Qupls5_pkg::ROB_ENTRIES):0] group_len;		// Commit group length
+//reg signed [$clog2(Qupls5_pkg::ROB_ENTRIES):0] group_len;		// Commit group length
 
 reg [MWIDTH-1:0] cmttlb;
 wire htcolls;		// head <-> tail collision
@@ -3006,7 +3008,8 @@ Qupls5_pipeline_ren #(.MWIDTH(MWIDTH)) uren1
 	.miss_cp(miss_cp),
 	
 	.pwr00(pwr00),
-	.pwrra0(pwrra0)
+	.pwrra0(pwrra0),
+	.prn(prn_ren)
 );
 
 wire pgh_setcp;
@@ -6727,9 +6730,10 @@ else begin
 			// occupy slots in the ROB. It takes extra logic to pack the ROB and
 			// the logic budget is tight, so we do not bother. There should be
 			// little impact on performance.
-			foreach (pg_ren.pr[n39]) begin
-				tEnque((8'h80|n39)-MWIDTH,groupno,pg_ren.pr[n39],pt_q[n39],tails[n39],pg_ren.flush,
-					stomps[n39], ornops[n39], cndx_ren[n39], pcndx_ren, grplen[n39], last[n39]);
+			// Important: use forward ordering on enqueue!
+			for (n39 = 0; n39 < MWIDTH; n39 = n39 + 1) begin
+				tEnque(n39,(8'h80|n39)-MWIDTH,groupno,pg_ren.pr[n39],pt_q[n39],tails[n39],pg_ren.flush,
+					stomps[n39], ornops[n39], cndx_ren[n39], pcndx_ren, grplen[n39], last[n39], prn_ren);
 
 				if (pg_ren.pr[n39].op.decbus.sync) begin
 					sync_ndx = tails[n39];
@@ -7511,10 +7515,10 @@ else begin
 		commit3_idv <= cmttlb[3];
 	end
 	if (do_commit) begin
-		commit_pc0 <= rob[head[0]].ip;
-		commit_pc1 <= rob[head[1]].ip;
-		commit_pc2 <= rob[head[2]].ip;
-		commit_pc3 <= rob[head[3]].ip;
+		commit_pc0 <= rob[head[0]].op.uop.ip;
+		commit_pc1 <= rob[head[1]].op.uop.ip;
+		commit_pc2 <= rob[head[2]].op.uop.ip;
+		commit_pc3 <= rob[head[3]].op.uop.ip;
 		commit_brtgt0 <= rob[head[0]].brtgt;
 		commit_brtgt1 <= rob[head[1]].brtgt;
 		commit_brtgt2 <= rob[head[2]].brtgt;
@@ -7544,7 +7548,7 @@ else begin
 		commit_grp2 = rob[head[2]].wh;
 		commit_grp3 = rob[head[3]].wh;
 
-		group_len <= group_len - 1;
+//		group_len <= group_len - 1;
 		tCommits(8, head[0]);
 		if (rob[head[0]].flush) begin
 			cp_stall <= 1'b1;
@@ -7552,26 +7556,26 @@ else begin
 		end
 		if (cmtcnt > 3'd1) begin
 			tCommits(9, head[1]);
-			group_len <= group_len - 2;
+//			group_len <= group_len - 2;
 		end
 		if (cmtcnt > 3'd2) begin
 			tCommits(10, head[2]);
-			group_len <= group_len - 3;
+//			group_len <= group_len - 3;
 		end
 		if (cmtcnt > 3'd3) begin
 			tCommits(11, head[3]);
-			group_len <= group_len - 4;
+//			group_len <= group_len - 4;
 		end
 		if (cmtcnt > 3'd4) begin
 			tCommits(12, head[4]);
-			group_len <= group_len - 5;
+//			group_len <= group_len - 5;
 		end
 		if (cmtcnt > 3'd5) begin
 			tCommits(13, head[5]);
-			group_len <= group_len - 6;
+//			group_len <= group_len - 6;
 		end
-		if (group_len <= 0)
-			group_len <= rob[head[0]].group_len;
+//		if (group_len <= 0)
+//			group_len <= rob[head[0]].group_len;
 		// Commit oddball instructions
 		if ((rob[head[0]].op.decbus.oddball && !rob[head[0]].excv) || rob[head[0]].op.hwi)
 			tOddballCommit(rob[head[0]].v, head[0]);
@@ -7585,16 +7589,16 @@ else begin
 		if (rob[head[0]].excv && rob[head[0]].v)
 //			err_mask[head[0]] <= 1'b1;
 //			if (rob[head[0]].last)
-			tProcessExc(head[0],rob[head[0]].ip,rob[head[0]].op.uop.num);
+			tProcessExc(head[0],rob[head[0]].op.uop.ip,rob[head[0]].op.uop.num);
 		else if (rob[head[1]].excv && cmtcnt > 3'd1 && rob[head[1]].v)
-			tProcessExc(head[1],rob[head[1]].ip,rob[head[1]].op.uop.num);
+			tProcessExc(head[1],rob[head[1]].op.uop.ip,rob[head[1]].op.uop.num);
 		else if (rob[head[2]].excv && cmtcnt > 3'd2 && rob[head[2]].v)
-			tProcessExc(head[2],rob[head[2]].ip,rob[head[2]].op.uop.num);
+			tProcessExc(head[2],rob[head[2]].op.uop.ip,rob[head[2]].op.uop.num);
 		else if (rob[head[3]].excv && cmtcnt > 3'd3 && rob[head[3]].v)
-			tProcessExc(head[3],rob[head[3]].ip,rob[head[3]].op.uop.num);
+			tProcessExc(head[3],rob[head[3]].op.uop.ip,rob[head[3]].op.uop.num);
 			
 		if (rob[head[0]].op.ssm)
-			tProcessExc(head[0],Qupls5_pkg::SSM_DEBUG ? rob[head[0]].ip : rob[head[0]].op.hwipc,rob[head[0]].op.uop.num);
+			tProcessExc(head[0],Qupls5_pkg::SSM_DEBUG ? rob[head[0]].op.uop.ip : rob[head[0]].op.hwipc,rob[head[0]].op.uop.num);
 
 		/*
 		if (FALSE) begin
@@ -8256,9 +8260,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 	$display("pc3: %h.%h ins3: %h", uiext1.pg_ext.pr[3].pc.pc[23:0], uiext1.pg_ext.pr[3].mcip, uiext1.pg_ext.pr[3].uop[47:0]);
 	*/
 	if (p_override)
-		$display("BSR %h  pc0_fet=%h", new_address_ext, {uiext1.pg_ext.pr[0].ip});
+		$display("BSR %h  pc0_fet=%h", new_address_ext, {uiext1.pg_ext.pr[0].op.uop.ip});
 	$display("   ");
-	$display("TPR   %h.%h  0:%h  1:%h  2:%h  3:%h", "-",pg_dec.hdr.ip.stream,pg_dec.hdr.ip.cap.offset,udecstg1.tpr[0].op.uop, udecstg1.tpr[1].op.uop, udecstg1.tpr[2].op.uop, udecstg1.tpr[3].op.uop);
 	/*
 	$display("pc0: %h.%h ins0: %h", pg_dec.pr[0].pc.pc[23:0], pg_dec.pr[0].mcip, pg_dec.pr[0].uop[47:0]);
 	$display("pc1: %h.%h ins1: %h", pg_dec.pr[1].pc.pc[23:0], pg_dec.pr[1].mcip, pg_dec.pr[1].uop[47:0]);
@@ -8307,6 +8310,41 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 	$display("----- Rename ----- %s", stomp_ren ? stompstr : no_stompstr);
 	$display("ip:%h.%h", pg_ren.hdr.ip.stream.stream,pg_ren.hdr.ip.cap.offset);
 	$display("REN: 0:%h  1:%h  2:%h  3:%h", pg_ren.pr[0].op.uop, pg_ren.pr[1].op.uop, pg_ren.pr[2].op.uop, pg_ren.pr[3].op.uop);
+	for (i = 0; i < MWIDTH; i = i + 1)
+		$write("pRs1[%d]=%b ", i, pg_ren.pr[i].op.pRs1);
+	$display(" ");
+	$display("currentMap=%h ", uren1.gRAT.genblk1.urat1.currentMap.regmap);
+	for (i=0; i < NRENAME; i = i + 1) begin
+		$write("rn[%d]=%b ", i[4:0], uren1.gRAT.genblk1.urat1.rn[i]);
+	end
+	$display("  ");
+	for (i=0; i < NRENAME; i = i + 1) begin
+		$write("next_prn[%d]=%b ", i[4:0], uren1.gRAT.genblk1.urat1.next_prn[i]);
+	end
+	$display("  ");
+	for (i=0; i < NRENAME; i = i + 1) begin
+		$write("prn[%d]=%b ", i[4:0], uren1.gRAT.genblk1.urat1.prn[i]);
+	end
+	$display("  ");
+	for (i=0; i < NRENAME; i = i + 1) begin
+		$write("prn[%d]=%b ", i[4:0], uren1.prn[i]);
+	end
+	$display("  ");
+	for (i=0; i < NRENAME; i = i + 1) begin
+		$write("prn[%d]=%b ", i[4:0], prn_ren[i]);
+	end
+	$display("  ");
+	/*
+	for (i = 0; i < 4; i = i + 1) begin
+		$display("%d: Rd=%d/%d Rs1=%d/%d Rs2=%d/%d Rs3=%d/%d  Rs=%d/%d", i,
+			uren1.aRd_dec[i], uren1.pRd_dec[i],
+			uren1.pg_ren.pr[i].op.decbus.Rs1, uren1.gRAT.genblk1.urat1.prn[i*6+0],
+			uren1.pg_ren.pr[i].op.decbus.Rs2, uren1.gRAT.genblk1.urat1.prn[i*6+1],
+			uren1.pg_ren.pr[i].op.decbus.Rs3, uren1.gRAT.genblk1.urat1.prn[i*6+2],
+			uren1.pg_ren.pr[i].op.decbus.Rd, uren1.gRAT.genblk1.urat1.prn[i*6+5]
+		);
+	end
+	*/
 	/*
 	$display("pc0: %x.%x ins0: %x  Rt: %d->%d%c  Rs: %d->%d%c  Ra: %d->%d%c  Rb: %d->%d%c  Rc: %d->%d%c",
 		pg_ren.pr[0].pc.pc[23:0], pg_ren.pr[0].mcip, pg_ren.pr[0].uop[63:0],
@@ -8337,7 +8375,7 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 //	$display("----- Queue Time ----- %s", (stomp_que && !stomp_quem) ? stompstr : no_stompstr);
 	$display("----- Queue ----- ");
 	for (i = 0; i < Qupls5_pkg::ROB_ENTRIES; i = i + 1) begin
-    $display("%c%c%c sn:%h %d: %c%c%c%c%c%c %c lsq:%c %c %c%d Rd%d/%d %h Rs%d/%d %h%c Rs1%d/%d=%h %c Rs2%d/%d=%h %c Rs3%d/%d=%h %c I=%h %h.%h cp:%h ins=%h #",
+    $write("%c%c%c sn:%h %d: %c%c%c%c%c%c %c lsq:%c %c %c%d Rd%d/%d %h ",
 			(i[4:0]==head[0])?67:46,
 			(i[4:0]==tails[0])?81:46,
 			rob[i].rstp ? "r" : " ",
@@ -8354,7 +8392,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			rob[i].stomped ? "S" : robentry_stomp[i]?"s":"-",
 			(rob[i].op.decbus.cpytgt ? "c" : rob[i].op.decbus.fc ? "b" : rob[i].op.decbus.mem ? "m" : "a"),
 			rob[i].op.uop.opcode, 
-			rob[i].op.decbus.Rd, rob[i].op.nRd, rob[i].exc,
+			rob[i].op.decbus.Rd, rob[i].op.nRd, rob[i].exc);
+		$display("Rs%d/%d %h%c Rs1%b/%b=%h %c Rs2%d/%d=%h %c Rs3%d/%d=%h %c I=%h %h.%h cp:%h ins=%h #",
 			rob[i].op.decbus.Rd, rob[i].op.pRd, fnArchRegVal(rob[i].op.decbus.Rd), rob[i].argT_v?"v":" ",
 			rob[i].op.decbus.Rs1, rob[i].op.pRs1, fnArchRegVal(rob[i].op.decbus.Rs1), rob[i].argA_v?"v":" ",
 			rob[i].op.decbus.Rs2, rob[i].op.pRs2, fnArchRegVal(rob[i].op.decbus.Rs2), rob[i].argB_v?"v":" ",
@@ -9167,7 +9206,7 @@ begin
 	grplen[1] <= 6'd0;
 	grplen[2] <= 6'd0;
 	grplen[3] <= 6'd0;
-	group_len <= 6'd0;
+//	group_len <= 6'd0;
 	last[0] <= 1'b1;
 	last[1] <= 1'b1;
 	last[2] <= 1'b1;
@@ -9291,6 +9330,7 @@ endtask
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 task tEnque;
+input integer which;
 input seqnum_t sn;
 input seqnum_t grp;
 input Qupls5_pkg::rob_entry_t robe;
@@ -9303,10 +9343,12 @@ input checkpt_ndx_t cndxq;
 input checkpt_ndx_t pndxq;
 input rob_ndx_t grplen;
 input last;
+input pregno_t [NRENAME-1:0] prn_ren;
+
 integer n12;
 integer n13;
+integer i;
 Qupls5_pkg::decode_bus_t db;
-Qupls5_pkg::rob_entry_t next_robe;
 reg [5:0] next_sync_no;
 reg [5:0] next_fc_no;
 reg [2:0] dtail;
@@ -9337,66 +9379,65 @@ begin
 	end
 	*/
 	// Drop the in-order pipeline register onto the queue.
-	next_robe = robe;
-	next_robe.op = robe.op;
-	next_robe.this_ndx = tail;
-	next_robe.pghn = tail/MWIDTH;
-	next_robe.pghn_irq = tail/MWIDTH;
-	next_robe.flush = flush;
-	next_robe.sync_dep = sync_ndx;
-	next_robe.sync_depv = sync_ndxv;
-	next_robe.fc_dep = TRUE;
+	rob[tail].op <= robe.op;
+	rob[tail].this_ndx <= tail;
+	rob[tail].pghn <= tail/MWIDTH;
+	rob[tail].pghn_irq <= tail/MWIDTH;
+	rob[tail].flush <= flush;
+	rob[tail].sync_dep <= sync_ndx;
+	rob[tail].sync_depv <= sync_ndxv;
+	rob[tail].fc_dep <= TRUE;
 
 	// "dynamic" fields, these fields may change after enqueue
-	next_robe.sn = sn;
-	next_robe.pred_tf = 2'b00;	// unknown
-//	next_robe.pred_shadow_size = db.pred_shadow_size;
+	rob[tail].sn <= sn;
+	rob[tail].pred_tf <= 2'b00;	// unknown
+//	rob[tail].pred_shadow_size <= db.pred_shadow_size;
 	// NOPs are valid regardless of predicate status
-	next_robe.pred_bitv = db.nop;
-	next_robe.pred_bit = db.nop;
+	rob[tail].pred_bitv <= db.nop;
+	rob[tail].pred_bit <= db.nop;
 //	if (db.pred)
-//		pred_tf[db.pred_no] <= 2'b00;
+//		pred_tf[db.pred_no] <<= 2'b00;
 	
-	next_robe.orid = mc_orid;
-	next_robe.br_cndx = cndxq;
+//	rob[tail].orid <= mc_orid;
+//	rob[tail].br_cndx <= cndxq;
 
 //		else
-//			next_robe.done = {VAL,INV};
-	next_robe.out = {INV,INV};
-	next_robe.lsq = INV;
-	next_robe.takb = 1'b0;
-	next_robe.op.bt <= pt;
+//			rob[tail].done <= {VAL,INV};
+	rob[tail].out <= {INV,INV};
+	rob[tail].lsq <= INV;
+	rob[tail].takb <= 1'b0;
+	rob[tail].op.bt <<= pt;
 
 	// Check for decode exception, but not if it is being stomped on.
 	// If it is stomped on, we do not care.
 	if (!(ornop|stomp)) begin
-		next_robe.exc = db.cause;
-		next_robe.excv = db.cause != Qupls5_pkg::FLT_NONE;
+		rob[tail].exc <= db.cause;
+		rob[tail].excv <= db.cause != Qupls5_pkg::FLT_NONE;
 	end
 	else begin
-		next_robe.exc = Qupls5_pkg::FLT_NONE;
-		next_robe.excv = FALSE;
+		rob[tail].exc <= Qupls5_pkg::FLT_NONE;
+		rob[tail].excv <= FALSE;
 	end
 	if (db.has_imma)
-		next_robe.op.uop.src[0] = 1'b0;
-	next_robe.argA_v = Qupls5_pkg::fnSourceRs1v(robe.op.uop) | db.has_imma;
-	next_robe.argB_v = Qupls5_pkg::fnSourceRs2v(robe.op.uop) | (db.has_Rs2 ? 1'b0 : db.has_immb);
-	next_robe.argC_v = Qupls5_pkg::fnSourceRs3v(robe.op.uop) | db.has_immc;
-	next_robe.argD_v = Qupls5_pkg::fnSourceRs4v(robe.op.uop);
-	next_robe.argDRM_v = Qupls5_pkg::fnSourceArgSv(robe.op.uop);
-	next_robe.argT_v = Qupls5_pkg::fnSourceRdv(robe.op.uop);
-	next_robe.argFPCSR_v = Qupls5_pkg::fnSourceArgSv(robe.op.uop);
-	next_robe.argFPCSR_vv = FALSE;
+		rob[tail].op.uop.src[0] <= 1'b0;
+	rob[tail].argA_v <= Qupls5_pkg::fnSourceRs1v(robe.op.uop) | db.has_imma;
+	rob[tail].argB_v <= Qupls5_pkg::fnSourceRs2v(robe.op.uop) | (db.has_Rs2 ? 1'b0 : db.has_immb);
+	rob[tail].argC_v <= Qupls5_pkg::fnSourceRs3v(robe.op.uop) | db.has_immc;
+	rob[tail].argD_v <= Qupls5_pkg::fnSourceRs4v(robe.op.uop);
+	rob[tail].argDRM_v <= Qupls5_pkg::fnSourceArgSv(robe.op.uop);
+	rob[tail].argT_v <= Qupls5_pkg::fnSourceRdv(robe.op.uop);
+	rob[tail].argFPCSR_v <= Qupls5_pkg::fnSourceArgSv(robe.op.uop);
+	rob[tail].argFPCSR_vv <= FALSE;
 	/*
 	if (db.Rs2z)
-		next_robe.argB_v = VAL;
+		rob[tail].argB_v <= VAL;
 	if (db.Rs3z)
-		next_robe.argC_v = VAL;
+		rob[tail].argC_v <= VAL;
 	*/
 	// In some cases all the register values are essentially valid already, so
 	// indicate that the register read is done. This lets dispatch dispatch the
 	// instruction sooner.
-	next_robe.reg_read_done = RL_STRATEGY == 1 ? TRUE : 
+	rob[tail].reg_read_done <=
 		(Qupls5_pkg::fnSourceRs1v(robe.op) | db.has_imma | db.Rs1z) && 
 		(Qupls5_pkg::fnSourceRs2v(robe.op) | (db.has_Rs2 ? 1'b0 : db.has_immb)) && 
 		(Qupls5_pkg::fnSourceRs3v(robe.op) | db.has_immc) &&
@@ -9404,7 +9445,7 @@ begin
 		Qupls5_pkg::fnSourceArgSv(robe.op) &&
 		Qupls5_pkg::fnSourceRdv(robe.op)
 		;
-	next_robe.all_args_valid = RL_STRATEGY == 1 ? TRUE : 
+	rob[tail].all_args_valid <=
 		(Qupls5_pkg::fnSourceRs1v(robe.op) | db.has_imma | db.Rs1z) && 
 		(Qupls5_pkg::fnSourceRs2v(robe.op) | (db.has_Rs2 ? 1'b0 : db.has_immb)) && 
 		(Qupls5_pkg::fnSourceRs3v(robe.op) | db.has_immc) &&
@@ -9420,38 +9461,35 @@ begin
 		(fnSourceCiv(ins))
 		;
 	*/
-	next_robe.could_issue = FALSE;
-	next_robe.could_issue_nm = FALSE;
+	rob[tail].could_issue <= FALSE;
+	rob[tail].could_issue_nm <= FALSE;
 	// "static" fields, these fields remain constant after enqueue
-	next_robe.grp = grp;
-	next_robe.brtgt = Qupls5_pkg::fnTargetIP(robe.ip,db.immc);
+	rob[tail].grp <= grp;
+	rob[tail].brtgt <= Qupls5_pkg::fnTargetIP(robe.op.uop.ip,db.immc);
 	// Set the interrupt return address to this instruction.
-	next_robe.eip_offs = robe.eip_offs;
-	next_robe.om = cr0.om;
-	next_robe.rm = db.rm==3'd7 ? fpcsr.rm : db.rm;
+	rob[tail].eip_offs <= robe.eip_offs;
+	rob[tail].om <= cr0.om;
+	rob[tail].rm <= db.rm==3'd7 ? fpcsr.rm : db.rm;
 `ifndef SYNTHESIS
-	next_robe.argI = db.immb;
+	rob[tail].argI <= db.immb;
 `endif	
-//	next_robe.rmd = fpscr.rmd;
-//	next_robe.op = ins;
-	next_robe.cndx = cndxq;//db.br ? pndxq : cndxq;
-	// Architectural register zero is not renamed, physical register zero is
-	// used which will always read as zero. The renamer will not assign
-	// physical register zero when registers are being renamed.
-//	next_robe.op.nRt = nRt;//db.Rtz ? 10'd0 : nRt;
-	next_robe.group_len = grplen;
-	next_robe.last = last;
-//	next_robe.v = Qupls5_pkg::SUPPORT_BACKOUT ? (robe.op.v ? robe.ip_stream : 5'd0): (robe.op.v ? robe.ip_stream & ~{8{stomp}} : 5'd0);
-	next_robe.v = robe.v;
+//	rob[tail].rmd <= fpscr.rmd;
+//	rob[tail].op <= ins;
+//	rob[tail].cndx <= cndxq;//db.br ? pndxq : cndxq;
+//	rob[tail].op.nRt <= nRt;//db.Rtz ? 10'd0 : nRt;
+//	rob[tail].group_len <= grplen;
+	rob[tail].last <= last;
+//	rob[tail].v <= Qupls5_pkg::SUPPORT_BACKOUT ? (robe.op.v ? robe.ip_stream : 5'd0): (robe.op.v ? robe.ip_stream & ~{8{stomp}} : 5'd0);
+	rob[tail].v <= robe.v;
 	if (robe.v)
-		next_robe.cmt = 2'b00;
+		rob[tail].cmt <= 2'b00;
 	else
-		next_robe.cmt = 2'b01;
-//	next_robe.v = 5'd1;
+		rob[tail].cmt <= 2'b01;
+//	rob[tail].v <= 5'd1;
 	if (!stomp && db.v && !brtgtv) begin
 		if (db.br & pt) begin
-			next_brtgt = Qupls5_pkg::fnTargetIP(robe.ip,db.immc);
-			next_brtgtv = VAL;	// ToDo: Fix
+			next_brtgt <= Qupls5_pkg::fnTargetIP(robe.op.uop.ip,db.immc);
+			next_brtgtv <= VAL;	// ToDo: Fix
 		end
 	end
 	// Vector instructions are treated as NOPs as they expand into scalar ops.
@@ -9460,52 +9498,62 @@ begin
 	// Propagate the target register to the new target by turning the instruction
 	// into a copy-target.
 	if (db.nop) begin
-		next_robe.op.decbus.sau = FALSE;
-		next_robe.op.decbus.fpu = FALSE;
-		next_robe.op.decbus.fc = FALSE;
-		next_robe.op.decbus.load = FALSE;
-		next_robe.op.decbus.vload = FALSE;
-		next_robe.op.decbus.vload_ndx = FALSE;
-		next_robe.op.decbus.store = FALSE;
-		next_robe.op.decbus.vstore = FALSE;
-		next_robe.op.decbus.vstore_ndx = FALSE;
-		next_robe.op.decbus.mem = FALSE;
+		rob[tail].op.decbus.sau <= FALSE;
+		rob[tail].op.decbus.fpu <= FALSE;
+		rob[tail].op.decbus.fc <= FALSE;
+		rob[tail].op.decbus.load <= FALSE;
+		rob[tail].op.decbus.vload <= FALSE;
+		rob[tail].op.decbus.vload_ndx <= FALSE;
+		rob[tail].op.decbus.store <= FALSE;
+		rob[tail].op.decbus.vstore <= FALSE;
+		rob[tail].op.decbus.vstore_ndx <= FALSE;
+		rob[tail].op.decbus.mem <= FALSE;
 		// Instructions with NOP semantics are already done, they do not need to be
 		// processed further.
-		next_robe.done = {VAL,VAL};
+		rob[tail].done <= {VAL,VAL};
 	end
 
 	if (ornop|(Qupls5_pkg::SUPPORT_BACKOUT ? 1'b0 : stomp)) begin
-		next_robe.op.decbus.cpytgt = TRUE;
-		next_robe.op.decbus.sau = TRUE;
-		next_robe.op.decbus.fpu = FALSE;
-		next_robe.op.decbus.fc = FALSE;
-		next_robe.op.decbus.load = FALSE;
-		next_robe.op.decbus.vload = FALSE;
-		next_robe.op.decbus.vload_ndx = FALSE;
-		next_robe.op.decbus.store = FALSE;
-		next_robe.op.decbus.vstore = FALSE;
-		next_robe.op.decbus.vstore_ndx = FALSE;
-		next_robe.op.decbus.mem = FALSE;
-//		next_robe.op.ins = {57'd0,OP_NOP};
-//		next_robe.argA_v = VAL;
-		next_robe.argB_v = VAL;
-		next_robe.argC_v = VAL;
-		next_robe.argD_v = VAL;
-		next_robe.argT_v = VAL;
-//		next_robe.argD_v = VAL;
-//		next_robe.argM_v = VAL;
-//		next_robe.done = {TRUE,TRUE};
+		rob[tail].op.decbus.cpytgt <= TRUE;
+		rob[tail].op.decbus.sau <= TRUE;
+		rob[tail].op.decbus.fpu <= FALSE;
+		rob[tail].op.decbus.fc <= FALSE;
+		rob[tail].op.decbus.load <= FALSE;
+		rob[tail].op.decbus.vload <= FALSE;
+		rob[tail].op.decbus.vload_ndx <= FALSE;
+		rob[tail].op.decbus.store <= FALSE;
+		rob[tail].op.decbus.vstore <= FALSE;
+		rob[tail].op.decbus.vstore_ndx <= FALSE;
+		rob[tail].op.decbus.mem <= FALSE;
+//		rob[tail].op.ins <= {57'd0,OP_NOP};
+//		rob[tail].argA_v <= VAL;
+		rob[tail].argB_v <= VAL;
+		rob[tail].argC_v <= VAL;
+		rob[tail].argD_v <= VAL;
+		rob[tail].argT_v <= VAL;
+//		next_robe.argD_v <= VAL;
+//		next_robe.argM_v <= VAL;
+//		next_robe.done <= {TRUE,TRUE};
 	end
-	
+
 	// In the shadow of a BSR a target register may be assigned by the renamer.
 	// There is not an easy way to undo this assignment, so we keep it and modify
 	// the instruction to be a NOP operation.
 //	else if (stomp)
-//		next_robe.op.decbus.cpytgt = TRUE;
-	next_robe.rat_v = INV;
-	rob[tail] <= next_robe;
-	rob[tail].op <= next_robe.op;
+//		next_robe.op.decbus.cpytgt <= TRUE;
+	begin
+		rob[tail].op.pRs1 <= prn_ren[6*which+0];
+		rob[tail].op.pRs2 <= prn_ren[6*which+1];
+		rob[tail].op.pRs3 <= prn_ren[6*which+2];
+		rob[tail].op.pRs4 <= prn_ren[6*which+3];
+		rob[tail].op.pRd <= prn_ren[6*which+4];
+		rob[tail].op.pDRM <= prn_ren[6*which+5];
+	end	
+	for (i=0; i < NRENAME; i = i + 1) begin
+		$write("prn_renx[%d]=%b ", i[4:0], prn_ren[i]);
+	end
+	$display("  ");
+//	rob[tail].op <= next_robe.op;
 	brtgt <= next_brtgt;
 	brtgtv <= next_brtgtv;
 	// under construction
@@ -9628,9 +9676,9 @@ begin
 			else if (rob[head].op.decbus.irq)
 				tProcessHwi(head,rob[head].op.uop.num,{rob[head].op.uop.Rs2[0],rob[head].op.uop.Rs1}==6'd63 ? 4'b0001 : 4'b0010);
 			else if (rob[head].op.decbus.brk)
-				tProcessExc(head,rob[head].ip+32'd4,rob[head].op.uop.num);
+				tProcessExc(head,rob[head].op.uop.ip+32'd4,rob[head].op.uop.num);
 			else if (rob[head].op.decbus.sys)
-				tProcessExc(head,rob[head].ip+32'd4,rob[head].op.uop.num);
+				tProcessExc(head,rob[head].op.uop.ip+32'd4,rob[head].op.uop.num);
 			else if (rob[head].op.decbus.eret)
 				tProcessEret(rob[head].op[22:19]==5'd2,rob[head].op[23]==1'b1);
 			else if (rob[head].op.decbus.rex)
@@ -9980,7 +10028,7 @@ begin
 				cr0.ssm <= FALSE;
 				ssm_flag <= FALSE;
 				irq_resolved <= TRUE;
-				if (rob[id].ip != kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}]) begin
+				if (rob[id].op.uop.ip != kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}]) begin
 					excmiss <= TRUE;
 					excmisspc.cap.offset <= kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}];//[$bits(pc_address_t)-1:8] + 4'd11,8'h0};
 					excmisspc.stream <= new_stream[rob[id].ip_stream.thread].stream;
@@ -9992,7 +10040,7 @@ begin
 				cr0.ssm <= FALSE;
 				ssm_flag <= FALSE;
 				irq_resolved <= TRUE;
-				if (rob[id].ip != kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}]) begin
+				if (rob[id].op.uop.ip != kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}]) begin
 					excmiss <= TRUE;
 					excmisspc.cap.offset <= kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}];//[$bits(pc_address_t)-1:8] + 4'd11,8'h0};
 					excmisspc.stream <= new_stream[rob[id].ip_stream.thread].stream;
@@ -10317,17 +10365,17 @@ begin
 	m6 = (ndx + Qupls5_pkg::ROB_ENTRIES + 6) % Qupls5_pkg::ROB_ENTRIES;
 	m7 = (ndx + Qupls5_pkg::ROB_ENTRIES + 7) % Qupls5_pkg::ROB_ENTRIES;
 	dst <= p1;	// the last ROB entry it could be
-	if (rob[m1].sn > rob[ndx].sn && rob[m1].ip_stream==rob[ndx].ip_stream && rob[m1].ip == rob[ndx].brtgt && rob[m1].ip_stream==rob[ndx].ip_stream)
+	if (rob[m1].sn > rob[ndx].sn && rob[m1].ip_stream==rob[ndx].ip_stream && rob[m1].op.uop.ip == rob[ndx].brtgt && rob[m1].ip_stream==rob[ndx].ip_stream)
 		found = 3'd1;
-	else if (rob[m2].sn > rob[ndx].sn && rob[m2].ip_stream==rob[ndx].ip_stream && rob[m2].ip == rob[ndx].brtgt && rob[m2].ip_stream==rob[ndx].ip_stream)
+	else if (rob[m2].sn > rob[ndx].sn && rob[m2].ip_stream==rob[ndx].ip_stream && rob[m2].op.uop.ip == rob[ndx].brtgt && rob[m2].ip_stream==rob[ndx].ip_stream)
 		found = 3'd2;
-	else if (rob[m3].sn > rob[ndx].sn && rob[m3].ip_stream==rob[ndx].ip_stream && rob[m3].ip == rob[ndx].brtgt && rob[m3].ip_stream==rob[ndx].ip_stream)
+	else if (rob[m3].sn > rob[ndx].sn && rob[m3].ip_stream==rob[ndx].ip_stream && rob[m3].op.uop.ip == rob[ndx].brtgt && rob[m3].ip_stream==rob[ndx].ip_stream)
 		found = 3'd3;
-	else if (rob[m4].sn > rob[ndx].sn && rob[m4].ip_stream==rob[ndx].ip_stream && rob[m4].ip == rob[ndx].brtgt && rob[m4].ip_stream==rob[ndx].ip_stream)
+	else if (rob[m4].sn > rob[ndx].sn && rob[m4].ip_stream==rob[ndx].ip_stream && rob[m4].op.uop.ip == rob[ndx].brtgt && rob[m4].ip_stream==rob[ndx].ip_stream)
 		found = 3'd4;
-	else if (rob[m5].sn > rob[ndx].sn && rob[m5].ip_stream==rob[ndx].ip_stream && rob[m5].ip == rob[ndx].brtgt && rob[m5].ip_stream==rob[ndx].ip_stream)
+	else if (rob[m5].sn > rob[ndx].sn && rob[m5].ip_stream==rob[ndx].ip_stream && rob[m5].op.uop.ip == rob[ndx].brtgt && rob[m5].ip_stream==rob[ndx].ip_stream)
 		found = 3'd5;
-	else if (rob[m6].sn > rob[ndx].sn && rob[m6].ip_stream==rob[ndx].ip_stream && rob[m6].ip == rob[ndx].brtgt && rob[m6].ip_stream==rob[ndx].ip_stream)
+	else if (rob[m6].sn > rob[ndx].sn && rob[m6].ip_stream==rob[ndx].ip_stream && rob[m6].op.uop.ip == rob[ndx].brtgt && rob[m6].ip_stream==rob[ndx].ip_stream)
 		found = 3'd6;
 
 	case(found)
@@ -10446,7 +10494,7 @@ begin
 	cmtaiv[cmtrel] <= rob[n46].v==INV;
 	cmtaa[cmtrel] <= rob[n46].op.decbus.Rd;
 	cmtap[cmtrel] <= rob[n46].op.nRd;
-	cmta_cp[cmtrel] <= rob[n46].cndx;
+	cmta_cp[cmtrel] <= rob[n46].op.uop.checkpoint;
 	cmtaval[cmtrel] <= 64'd0;
 	// Advance state machine.
 	rob[n46].cmt <= 2'b11;

@@ -213,8 +213,6 @@ begin
 	rse[kk].bcc = rob[nn].op.decbus.br;
 	rse[kk].bcc_reg = rob[nn].op.decbus.br & rob[nn].op.decbus.br_reg;
 	rse[kk].mbcc = rob[nn].op.decbus.br & rob[nn].op.uop.opcode==Qupls5_pkg::OP_MBCC;
-	rse[kk].ibcc = rob[nn].op.decbus.ibr;
-	rse[kk].dbcc = rob[nn].op.decbus.dbr;
 	rse[kk].cjb = rob[nn].op.decbus.cjb;
 	rse[kk].bsr = rob[nn].op.decbus.bsr;
 	rse[kk].jsr = rob[nn].op.decbus.jsr;

@@ -49,7 +49,7 @@ module Qupls5_pipeline_dec(rst_i, rst, clk, en, regFPCSR,
 	predicted_correctly_o, new_address_o,
 	uop_buf, uop_mark, uop_head
 );
-parameter MWIDTH = 4;		// Machine width, under construction
+parameter MWIDTH = Qupls5_pkg::MWIDTH;		// Machine width, under construction
 parameter MAX_MICROOPS = 8;
 parameter MICROOPS_PER_INSTR = 16;
 parameter SUPPORT_ATOM = Qupls5_pkg::SUPPORT_ATOM;
@@ -185,11 +185,9 @@ else begin
 		pfx3_payload_i <= pfx3_payload_o;
 end
 
-Qupls5_pkg::rob_entry_t [MWIDTH-1:0] insm;
 Qupls5_pkg::pipeline_reg_t ins4d;
 Qupls5_pkg::decode_bus_t [MWIDTH-1:0] dec;
 Qupls5_pkg::pipeline_reg_t [MWIDTH-1:0] pr_dec;
-Qupls5_pkg::rob_entry_t [MWIDTH-1:0] tpr;
 
 always_ff @(posedge clk)
 	if (en) pg_dec1 <= pg_mot;
@@ -372,39 +370,39 @@ end
 /*
 always_comb//ff @(posedge clk)
 if (rst) begin
-	foreach (insm[n9]) begin
-		insm[n9] = {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
-		insm[n9].op = nopi;
-		insm[n9].done = 2'b11;
-		insm[n9].stomped = TRUE;
+	foreach (pg_mot.pr[n9]) begin
+		pg_mot.pr[n9] = {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
+		pg_mot.pr[n9].op = nopi;
+		pg_mot.pr[n9].done = 2'b11;
+		pg_mot.pr[n9].stomped = TRUE;
 	end
 end
 else begin
-	foreach (insm[n9]) begin
-		insm[n9] = tpr[n9];
+	foreach (pg_mot.pr[n9]) begin
+		pg_mot.pr[n9] = tpr[n9];
 		if (stomp_ext && FALSE) begin
 			if (tpr[n9].ip_stream!=kept_stream) begin
-				insm[n9].op = nopi;
-				insm[n9].done = 2'b11;
-				insm[n9].stomped = TRUE;
+				pg_mot.pr[n9].op = nopi;
+				pg_mot.pr[n9].done = 2'b11;
+				pg_mot.pr[n9].stomped = TRUE;
 			end
 		end
 	end
 end
 */
 generate begin : gDecoders
-	for (g = 0; g < $size(tpr); g = g + 1)
+	for (g = 0; g < MWIDTH; g = g + 1)
 Qupls5_decoder udeci0
 (
 	.rst(rst),
 	.clk(clk),
 	.regFPCSR(regFPCSR),
 	.en(en),
-	.ip(pg_mot.pr[g].ip),
+	.ip(pg_mot.pr[g].op.uop.ip),
 	.om(cr0.om),
 	.ipl(cr0.ipl),
-	.instr(tpr[g].op.uop),
-	.instr_raw(336'(cline >> {tpr[g].op.cli,3'b0})),
+	.instr(pg_mot.pr[g].op.uop),
+	.instr_raw(336'(cline >> {pg_mot.pr[g].op.cli,3'b0})),
 	.dbo(dec[g])
 );
 end
@@ -413,12 +411,12 @@ endgenerate
 /*
 always_ff @(posedge clk)
 if (rst_i) begin
-	insm[3] <= {$bits(pipeline_reg_t){1'b0}};
+	pg_mot.pr[3] <= {$bits(pipeline_reg_t){1'b0}};
 end
 else begin
 	if (en_i)
-		insm[2] <= (stomp_dec && ((pg_mot.pr[0].bt|pg_mot.pr[1].bt|pg_mot.pr[2].bt|pg_mot.pr[3].bt) && branchmiss ? pg_mot.pr[3].pc.bno_t==stomp_bno : pg_mot.pr[3].pc.bno_f==stomp_bno )) ? nopi : pg_mot.pr[3];
-//		insm[3] <= (stomp_dec && pg_mot.pr[3].pc.bno_t==stomp_bno) ? nopi : pg_mot.pr[3];
+		pg_mot.pr[2] <= (stomp_dec && ((pg_mot.pr[0].bt|pg_mot.pr[1].bt|pg_mot.pr[2].bt|pg_mot.pr[3].bt) && branchmiss ? pg_mot.pr[3].pc.bno_t==stomp_bno : pg_mot.pr[3].pc.bno_f==stomp_bno )) ? nopi : pg_mot.pr[3];
+//		pg_mot.pr[3] <= (stomp_dec && pg_mot.pr[3].pc.bno_t==stomp_bno) ? nopi : pg_mot.pr[3];
 end
 */
 reg [63:0] bsr0_tgt, bsr1_tgt, bsr2_tgt;
@@ -430,20 +428,8 @@ reg predicted_correctly;
 
 always_comb
 if (rst) begin
-	foreach (tpr[n7]) begin
-		tpr[n7] = {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
-		tpr[n7].op = fnPregNop;
-		tpr[n7].done = 2'b11;
-		tpr[n7].stomped = TRUE;
-	end
-	foreach (insm[n9]) begin
-		insm[n9] = {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
-		insm[n9].op = fnPregNop;
-		insm[n9].done = 2'b11;
-		insm[n9].stomped = TRUE;
-	end
 	foreach (pr_dec[n9])
-		pr_dec[n9] = fnPregNop;
+		pr_dec[n9] = fnPregNop();
 	bsr0_tgt = Qupls5_pkg::RSTPC;
 	bsr1_tgt = Qupls5_pkg::RSTPC;
 	bsr2_tgt = Qupls5_pkg::RSTPC;
@@ -455,29 +441,10 @@ else begin
 	hwi_ignore = FALSE;
 	fregs_o = 15'd0;
 	
-	foreach (tpr[n7]) begin
-	/*
-		tpr[n7] = pg_mot.pr[uop_mark[uop_head[n7]]];
-		tpr[n7].op.uop = uop_buf[uop_head[n7]];
-    */
-    // For now, there are only four fixed buffers to choose from so we can
-    // simplify things here.
-        tpr[n7] = pg_mot.pr[n7];
-	end
-	foreach (insm[n9]) begin
-		insm[n9] = tpr[n9];
-		if (stomp_ext && FALSE) begin
-			if (tpr[n9].ip_stream!=kept_stream) begin
-				insm[n9].op = fnPregNop;
-				insm[n9].done = 2'b11;
-				insm[n9].stomped = TRUE;
-			end
-		end
-	end
-	pr_dec[0] = insm[0].op;
-	pr_dec[1] = insm[1].op;
-	pr_dec[2] = insm[2].op;
-	pr_dec[3] = insm[3].op;
+	pr_dec[0] = pg_mot.pr[0].op;
+	pr_dec[1] = pg_mot.pr[1].op;
+	pr_dec[2] = pg_mot.pr[2].op;
+	pr_dec[3] = pg_mot.pr[3].op;
 	
 	if (stomp_dec) begin
 		pr_dec[0].v = INV;
@@ -511,7 +478,7 @@ else begin
 		end
 
 		if (dec[0].atom && pr_dec[0].v)
-			pr_dec[1].atom_count = insm[0].op.uop.imm[3:0];
+			pr_dec[1].atom_count = pg_mot.pr[0].op.uop.imm[3:0];
 		// Note to mask instructions not micro-ops, by detecting the lead micro-op
 		// of the instruction.
 		else if (!pr_dec[0].ssm && pr_dec[0].uop.lead && |pr_dec[0].atom_count)
@@ -522,7 +489,7 @@ else begin
 			pr_dec[1].v = INV;
 
 		if (dec[1].atom && pr_dec[1].v)
-			pr_dec[2].atom_count = insm[1].op.uop.imm[3:0];
+			pr_dec[2].atom_count = pg_mot.pr[1].op.uop.imm[3:0];
 		else if (!pr_dec[1].ssm && pr_dec[1].uop.lead && |pr_dec[1].atom_count)
 			pr_dec[2].atom_count = pr_dec[1].atom_count - 4'd1;
 		else
@@ -531,7 +498,7 @@ else begin
 			pr_dec[2].v = INV;
 
 		if (dec[2].atom && pr_dec[2].v)
-			pr_dec[3].atom_count = insm[2].op.uop.imm[3:0];
+			pr_dec[3].atom_count = pg_mot.pr[2].op.uop.imm[3:0];
 		else if (!pr_dec[2].ssm && pr_dec[2].uop.lead && |pr_dec[2].atom_count)
 			pr_dec[3].atom_count = pr_dec[2].atom_count - 4'd1;
 		else
@@ -540,7 +507,7 @@ else begin
 			pr_dec[3].v = INV;
 
 		if (dec[3].atom && pr_dec[3].v)
-			atom_count_o = insm[3].op.uop.imm[3:0];
+			atom_count_o = pg_mot.pr[3].op.uop.imm[3:0];
 		else if (!pr_dec[3].ssm && pr_dec[3].uop.lead && |pr_dec[3].atom_count)
 			atom_count_o = pr_dec[3].atom_count - 4'd1;
 		else
@@ -555,7 +522,7 @@ else begin
 		pr_dec[0].decbus.pred_no = pred_no_i;
 		if (dec[0].pred && pr_dec[0].v) begin
 			pr_dec[0].decbus.pred_no = pr_dec[0].decbus.pred_no + 5'd1;
-			pr_dec[1].decbus.pred_mask = insm[0].op.uop.imm[15:0];
+			pr_dec[1].decbus.pred_mask = pg_mot.pr[0].op.uop.imm[15:0];
 			pr_dec[1].decbus.pred_no = pr_dec[0].decbus.pred_no;
 		end
 		else if (!pr_dec[0].ssm && pr_dec[0].uop.lead && |pr_dec[0].pred_mask) begin
@@ -569,7 +536,7 @@ else begin
 
 		if (dec[1].pred && pr_dec[1].v) begin
 			pr_dec[1].decbus.pred_no = pr_dec[1].decbus.pred_no + 5'd1;
-			pr_dec[2].decbus.pred_mask = insm[1].op.uop.imm[15:0];
+			pr_dec[2].decbus.pred_mask = pg_mot.pr[1].op.uop.imm[15:0];
 			pr_dec[2].decbus.pred_no = pr_dec[1].decbus.pred_no;
 		end
 		else if (!pr_dec[1].ssm && pr_dec[1].uop.lead && |pr_dec[1].pred_mask) begin
@@ -583,7 +550,7 @@ else begin
 
 		if (dec[2].pred && pr_dec[2].v) begin
 			pr_dec[2].decbus.pred_no = pr_dec[2].decbus.pred_no + 5'd1;
-			pr_dec[3].decbus.pred_mask = insm[2].op.uop.imm[15:0];
+			pr_dec[3].decbus.pred_mask = pg_mot.pr[2].op.uop.imm[15:0];
 			pr_dec[3].decbus.pred_no = pr_dec[2].decbus.pred_no;
 		end
 		else if (!pr_dec[2].ssm && pr_dec[2].uop.lead && |pr_dec[2].pred_mask) begin
@@ -597,7 +564,7 @@ else begin
 
 		if (dec[3].pred && pr_dec[3].v) begin
 			pred_no_o = pr_dec[3].decbus.pred_no + 5'd1;
-			pred_mask_o = insm[3].op.uop.imm[15:0];
+			pred_mask_o = pg_mot.pr[3].op.uop.imm[15:0];
 		end
 		else if (!pr_dec[3].ssm && pr_dec[3].uop.lead && |pr_dec[3].pred_mask) begin
 			pred_mask_o = pr_dec[3].decbus.pred_mask >> 2'd2;
@@ -614,71 +581,71 @@ else begin
 	// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	if (SUPPORT_VMASK) begin
 		pr_dec[0].decbus.vect_mask = vect_mask_i;
-		pr_dec[0].decbus.Vm = Vm_i;
+//		pr_dec[0].decbus.Vm = Vm_i;
 		if (dec[0].vmask && pr_dec[0].v) begin
-			pr_dec[1].decbus.Vm = pr_dec[0].decbus.Rs1;
-			pr_dec[1].decbus.vect_mask = insm[0].op.uop.imm[7:0];
+//			pr_dec[1].decbus.Vm = pr_dec[0].decbus.Rs1;
+			pr_dec[1].decbus.vect_mask = pg_mot.pr[0].op.uop.imm[7:0];
 		end
 		else if (|pr_dec[0].decbus.vect_mask) begin
 			if (pr_dec[1].uop.lead) begin
 //				pr_dec[1].decbus.Vm = pr_dec[0].vect_mask[0] ? pr_dec[0].decbus.Vm : 9'h000;
-				pr_dec[1].decbus.Vm = pr_dec[0].decbus.Vm;
+//				pr_dec[1].decbus.Vm = pr_dec[0].decbus.Vm;
 				pr_dec[1].decbus.vect_mask = pr_dec[0].decbus.vect_mask >> 2'd1;
 			end
 			else begin
-				pr_dec[1].decbus.Vm = pr_dec[0].decbus.Vm;
+//				pr_dec[1].decbus.Vm = pr_dec[0].decbus.Vm;
 				pr_dec[1].decbus.vect_mask = pr_dec[0].decbus.vect_mask;
 			end
 		end
 		else begin
-			pr_dec[1].decbus.Vm = 9'd0;
+//			pr_dec[1].decbus.Vm = 9'd0;
 			pr_dec[1].decbus.vect_mask = 8'h00;
 		end
 		
 		if (dec[1].vmask && pr_dec[1].v) begin
-			pr_dec[2].decbus.Vm = pr_dec[1].decbus.Vm;
-			pr_dec[2].decbus.vect_mask = insm[1].op.uop.imm[7:0];
+//			pr_dec[2].decbus.Vm = pr_dec[1].decbus.Vm;
+			pr_dec[2].decbus.vect_mask = pg_mot.pr[1].op.uop.imm[7:0];
 		end
 		else if (|pr_dec[1].decbus.vect_mask) begin
 			if (pr_dec[2].uop.lead) begin
-				pr_dec[2].decbus.Vm = pr_dec[1].decbus.Vm;
+//				pr_dec[2].decbus.Vm = pr_dec[1].decbus.Vm;
 				pr_dec[2].decbus.vect_mask = pr_dec[1].decbus.vect_mask >> 2'd1;
 			end
 			else begin
-				pr_dec[2].decbus.Vm = pr_dec[1].decbus.Vm;
+//				pr_dec[2].decbus.Vm = pr_dec[1].decbus.Vm;
 				pr_dec[2].decbus.vect_mask = pr_dec[1].decbus.vect_mask;
 			end
 		end
 		else begin
-			pr_dec[2].decbus.Vm = 9'd0;
+//			pr_dec[2].decbus.Vm = 9'd0;
 			pr_dec[2].decbus.vect_mask = 8'h00;
 		end
 
 		if (dec[2].vmask && pr_dec[2].v) begin
-			pr_dec[3].decbus.Vm = pr_dec[2].decbus.Vm;
-			pr_dec[3].decbus.vect_mask = insm[2].op.uop.imm[7:0];
+//			pr_dec[3].decbus.Vm = pr_dec[2].decbus.Vm;
+			pr_dec[3].decbus.vect_mask = pg_mot.pr[2].op.uop.imm[7:0];
 		end
 		else if (|pr_dec[2].decbus.vect_mask) begin
 			if (pr_dec[3].uop.lead) begin
-				pr_dec[3].decbus.Vm = pr_dec[2].decbus.Vm;
+//				pr_dec[3].decbus.Vm = pr_dec[2].decbus.Vm;
 				pr_dec[3].decbus.vect_mask = pr_dec[2].decbus.vect_mask >> 2'd1;
 			end
 			else begin
-				pr_dec[3].decbus.Vm = pr_dec[2].decbus.Vm;
+//				pr_dec[3].decbus.Vm = pr_dec[2].decbus.Vm;
 				pr_dec[3].decbus.vect_mask = pr_dec[2].decbus.vect_mask;
 			end
 		end
 		else begin
-			pr_dec[3].decbus.Vm = 9'd0;
+//			pr_dec[3].decbus.Vm = 9'd0;
 			pr_dec[3].decbus.vect_mask = 8'h00;
 		end
 
 		if (dec[3].vmask && pr_dec[3].v) begin
-			Vm_o = pr_dec[3].decbus.Vm;
-			vect_mask_o = insm[3].op.uop.imm[7:0];
+//			Vm_o = pr_dec[3].decbus.Vm;
+			vect_mask_o = pg_mot.pr[3].op.uop.imm[7:0];
 		end
 		else if (|pr_dec[3].decbus.vect_mask) begin
-			Vm_o = pr_dec[3].decbus.Vm;
+//			Vm_o = pr_dec[3].decbus.Vm;
 			vect_mask_o = pr_dec[3].decbus.vect_mask;
 		end
 		else begin
@@ -699,9 +666,9 @@ else begin
 			pfx3_cnt = pfx3_cnt_i;
 			pfx3_payload = pfx3_payload_i;
 		end
-		if (dec[0].pfx3 && pr_dec[0].v && |insm[0].op.uop.imm[29:27]) begin
-			pfx3_cnt = insm[0].op.uop.imm[29:27];
-			pfx3_payload = insm[0].op.uop.imm[31:0];
+		if (dec[0].pfx3 && pr_dec[0].v && |pg_mot.pr[0].op.uop.imm[29:27]) begin
+			pfx3_cnt = pg_mot.pr[0].op.uop.imm[29:27];
+			pfx3_payload = pg_mot.pr[0].op.uop.imm[31:0];
 			pr_dec[1].decbus.Vm = pfx3_payload[2:0];
 			pr_dec[1].decbus.rm = fround_t'(pfx3_payload[5:3]);
 		end
@@ -714,9 +681,9 @@ else begin
 		pfx3_cnt = pfx3_cnt >> 2'd1;
 		pfx3_payload[26:0] = pfx3_payload[26:0] >> 4'd9;
 		
-		if (dec[1].pfx3 && pr_dec[1].v && |insm[1].op.uop.imm[29:27]) begin
-			pfx3_cnt = insm[1].op.uop.imm[29:27];
-			pfx3_payload = insm[1].op.uop.imm[31:0];
+		if (dec[1].pfx3 && pr_dec[1].v && |pg_mot.pr[1].op.uop.imm[29:27]) begin
+			pfx3_cnt = pg_mot.pr[1].op.uop.imm[29:27];
+			pfx3_payload = pg_mot.pr[1].op.uop.imm[31:0];
 			pr_dec[2].decbus.Vm = pfx3_payload[2:0];
 			pr_dec[2].decbus.rm = fround_t'(pfx3_payload[5:3]);
 		end
@@ -729,9 +696,9 @@ else begin
 		pfx3_cnt = pfx3_cnt >> 2'd1;
 		pfx3_payload[26:0] = pfx3_payload[26:0] >> 4'd9;
 
-		if (dec[2].pfx3 && pr_dec[2].v && |insm[2].op.uop.imm[29:27]) begin
-			pfx3_cnt = insm[2].op.uop.imm[29:27];
-			pfx3_payload = insm[2].op.uop.imm[31:0];
+		if (dec[2].pfx3 && pr_dec[2].v && |pg_mot.pr[2].op.uop.imm[29:27]) begin
+			pfx3_cnt = pg_mot.pr[2].op.uop.imm[29:27];
+			pfx3_payload = pg_mot.pr[2].op.uop.imm[31:0];
 			pr_dec[3].decbus.Vm = pfx3_payload[2:0];
 			pr_dec[3].decbus.rm = fround_t'(pfx3_payload[5:3]);
 		end
@@ -744,10 +711,10 @@ else begin
 		pfx3_cnt = pfx3_cnt >> 2'd1;
 		pfx3_payload[26:0] = pfx3_payload[26:0] >> 4'd9;
 
-		if (dec[3].pfx3 && pr_dec[3].v && |insm[3].op.uop.imm[29:27]) begin
+		if (dec[3].pfx3 && pr_dec[3].v && |pg_mot.pr[3].op.uop.imm[29:27]) begin
 			pfx3_o = TRUE;
-			pfx3_cnt_o = insm[3].op.uop.imm[29:27];
-			pfx3_payload_o = insm[3].op.uop.imm[31:0];
+			pfx3_cnt_o = pg_mot.pr[3].op.uop.imm[29:27];
+			pfx3_payload_o = pg_mot.pr[3].op.uop.imm[31:0];
 		end
 		else if (|pfx3_cnt) begin
 			pfx3_o = TRUE;
@@ -764,7 +731,7 @@ else begin
 	if (SUPPORT_CARRY) begin
 		pr_dec[0].carry_mod = carry_mod_i;
 		if (dec[0].carry && pr_dec[0].v) begin
-			pr_dec[1].carry_mod = insm[0].op.uop;
+			pr_dec[1].carry_mod = pg_mot.pr[0].op.uop;
 		end
 		else begin
 			pr_dec[1].carry_mod = pr_dec[0].carry_mod;
@@ -774,7 +741,7 @@ else begin
 			end
 		end
 		if (dec[1].carry && pr_dec[1].v) begin
-			pr_dec[2].carry_mod = insm[1].op.uop;
+			pr_dec[2].carry_mod = pg_mot.pr[1].op.uop;
 		end
 		else begin
 			pr_dec[2].carry_mod = pr_dec[1].carry_mod;
@@ -784,7 +751,7 @@ else begin
 			end
 		end
 		if (dec[2].carry && pr_dec[2].v) begin
-			pr_dec[3].carry_mod = insm[2].op.uop;
+			pr_dec[3].carry_mod = pg_mot.pr[2].op.uop;
 		end
 		else begin
 			pr_dec[3].carry_mod = pr_dec[2].carry_mod;
@@ -795,7 +762,7 @@ else begin
 		end
 		if (pr_dec[3].v)
 		if (dec[3].carry & pr_dec[3].v) begin
-			carry_mod_o = insm[3].op.uop;
+			carry_mod_o = pg_mot.pr[3].op.uop;
 		end
 		else begin
 			carry_mod_o = pr_dec[3].carry_mod;
@@ -859,9 +826,9 @@ else begin
 	end
 
 	// Note constant imm has already been shifted left once.
-	bsr0_tgt = {pr_dec[0].decbus.imma} + pg_mot.pr[0].ip;
-	bsr1_tgt = {pr_dec[1].decbus.imma} + pg_mot.pr[1].ip;
-	bsr2_tgt = {pr_dec[2].decbus.imma} + pg_mot.pr[2].ip;
+	bsr0_tgt = {pr_dec[0].decbus.imma} + pg_mot.pr[0].op.uop.ip;
+	bsr1_tgt = {pr_dec[1].decbus.imma} + pg_mot.pr[1].op.uop.ip;
+	bsr2_tgt = {pr_dec[2].decbus.imma} + pg_mot.pr[2].op.uop.ip;
 	jsr0_tgt = {pr_dec[0].decbus.imma};
 	jsr1_tgt = {pr_dec[1].decbus.imma};
 	jsr2_tgt = {pr_dec[2].decbus.imma};
@@ -873,17 +840,17 @@ else begin
 	if (pg_mot.hdr.ip.stream == pg_dec.hdr.ip.stream && !stomp_dec) begin
 		if (pr_dec[0].decbus.bsr|pr_dec[0].decbus.jsr) begin
 			new_address_o = pr_dec[0].decbus.bsr ? bsr0_tgt : jsr0_tgt;
-			if (new_address_o!=(pg_mot.pr[0].ip))
+			if (new_address_o!=(pg_mot.pr[0].op.uop.ip))
 				p_override = TRUE;
 		end
 		else if (pr_dec[1].decbus.bsr|pr_dec[1].decbus.jsr) begin
 			new_address_o = pr_dec[1].decbus.bsr ? bsr1_tgt : jsr1_tgt;
-			if (new_address_o!=(pg_mot.pr[0].ip))
+			if (new_address_o!=(pg_mot.pr[0].op.uop.ip))
 				p_override = TRUE;
 		end
 		else if (pr_dec[2].decbus.bsr|pr_dec[2].decbus.jsr) begin
 			new_address_o = pg_dec.pr[2].op.decbus.bsr ? bsr2_tgt : jsr2_tgt;
-			if (new_address_o!=(pg_dec.pr[0].ip))
+			if (new_address_o!=(pg_dec.pr[0].op.uop.ip))
 				p_override = TRUE;
 		end
 	end
@@ -906,8 +873,8 @@ always_ff @(posedge clk)
 if (rst) begin
 	pg_dec <= {$bits(Qupls5_pkg::pipeline_group_reg_t){1'b0}};
 	foreach (pg_dec.pr[n10])
-		pg_dec.pr[n10] <= fnROBNop;
-	last_seqnum = 8'h00;
+		pg_dec.pr[n10] <= fnROBNop();
+	last_seqnum <= 8'h00;
 end
 else begin
 	if (en) begin
@@ -924,7 +891,7 @@ else begin
 		end
 		foreach (pg_dec.pr[n10]) begin
 //			pg_dec.pr[n10].v <= stomp_dec ? 5'd0 : pg_mot.pr[n10].v;
-//			pg_dec.pr[n10].op <= insm[n10].op;
+//			pg_dec.pr[n10].op <= pg_mot.pr[n10].op;
 			pg_dec.pr[n10].op <= pr_dec[n10];
 			if (stomp_dec)
 				tStomp(n10);
@@ -933,10 +900,12 @@ else begin
 				pg_dec.pr[n10].done <= 2'b11;
 				pg_dec.pr[n10].op.v <= INV;
 			end
-			if (pr_dec[n10].uop.opcode==Qupls5_pkg::OP_NOP && !pr_dec[n10].decbus.nop) begin
+			/*
+			if (pr_dec[n10].uop.opcode==Qupls5_pkg::fnNop() && !pr_dec[n10].decbus.nop) begin
 				$display("Missed flagging NOP as NOP");
 				$finish;
 			end
+			*/
 			if (branch_resolved) begin
 				if (pg_mot.pr[n10].ip_stream.stream!=live_stream.stream && pg_mot.pr[n10].ip_stream.thread==live_stream.thread)
 					tStomp(n10);

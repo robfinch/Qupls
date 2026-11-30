@@ -60,7 +60,7 @@ output Qupls5_pkg::pc_address_ex_t bsr_tgt;
 output Qupls5_pkg::pc_address_ex_t jsr_tgt;
 output Qupls5_pkg::pc_address_ex_t bcc_tgt;
 
-always_comb nop = instr[31:26]==Qupls5_pkg::OP_PPC_ORI && instr[25:0]==26'd0;
+always_comb nop = instr[31:26]==Qupls5_pkg::fnNop() && instr[25:0]==26'd0;
 always_comb bsr = instr[31:26]==Qupls5_pkg::OP_PPC_B && !instr[1] && instr[0];
 always_comb bra = instr[31:26]==Qupls5_pkg::OP_PPC_B && !instr[1] && !instr[0];
 always_comb jsr = instr[31:26]==Qupls5_pkg::OP_PPC_B && instr[1] && instr[0];
