@@ -390,8 +390,8 @@ wire [3:0] mc_regx0;
 wire [3:0] mc_regx1;
 wire [3:0] mc_regx2;
 wire [3:0] mc_regx3;
-wire [15:0] rs_busy;
-wire cap_rs_busy;
+wire [15:0] rs_busy [0:5];
+wire [15:0] cap_rs_busy;
 Qupls5_pkg::reservation_station_entry_t [DISPATCH_WIDTH-1:0] rse;
 Qupls5_pkg::cap_reservation_station_entry_t [0:0] cap_rse;
 Qupls5_pkg::rob_bitmask_t [6:0] lfa;
@@ -2490,7 +2490,6 @@ wire [MWIDTH-1:0] stomps;
 Qupls5_pkg::operand_t [NREG_RPORTS-1:0] rf_oper;
 Qupls5_pkg::cap_operand_t [NREG_RPORTS-1:0] cap_rf_oper;
 pregno_t [NREG_RPORTS+2:0] prn1,prnd;
-checkpt_ndx_t [NREG_RPORTS-1:0] rn_cp;
 wire [NREG_RPORTS+2:0] prnv;
 wire [NREG_RPORTS-1:0] rf_regvo;
 wire [NREG_RPORTS-1:0] cap_rf_regvo;
@@ -2968,10 +2967,7 @@ Qupls5_pipeline_ren #(.MWIDTH(MWIDTH)) uren1
 	.live_stream(live_stream),
 	.avail_reg(ns_avail),
 	.branch_resolved(fcu_branch_resolved),
-//	.arn(arn),
-//	.arng(arng),
-//	.arnv(arnv),
-	.rn_cp(rn_cp),
+
 	.prn_i(prn),
 	.prnv(prnv),
 	.Rt0_ren(Rt0_ren),
@@ -4406,11 +4402,6 @@ Qupls5_mem_sched umems1
 	.ndx1v(mem1_lsndxv)
 );
 
-assign rs_busy[6] = FALSE;
-assign rs_busy[10] = FALSE;
-assign rs_busy[11] = FALSE;
-assign rs_busy[15:14] = 2'b00;
-
 // Out-of-order dispatch takes input from the ROB and dispatches to the 
 // reservation stations.
 Qupls5_instruction_dispatcher #(.MWIDTH(MWIDTH), .DISPATCH_COUNT(DISPATCH_WIDTH)) uid1
@@ -4420,7 +4411,7 @@ Qupls5_instruction_dispatcher #(.MWIDTH(MWIDTH), .DISPATCH_COUNT(DISPATCH_WIDTH)
 	.stomp(robentry_stomp),
 	.pgh(pgh),
 	.rob(rob),
-	.busy(rs_busy),
+	.rse_busy(rs_busy),
 	.rse_o(rse),
 	.rob_dispatched_o(rob_dispatched),
 	.rob_unimplemented_o(rob_unimplemented)
@@ -5829,6 +5820,7 @@ uxpipe0st
 );
 	end
 	else begin
+		assign rs_busy[0] = 16'd0;
 		assign bRs[0] = 36'd0;
 		assign bRsv[0] = 4'b0;
 		assign lfa[0] = 64'd0;
@@ -5951,7 +5943,7 @@ generate begin : gXpipe1Station
 		);
 	end
 	else begin
-		assign rs_busy[1] = 1'b0;
+		assign rs_busy[1] = 16'b0;
 		assign bRs[1] = 36'd0;
 		assign bRsv[1] = 4'b0;
 		assign lfa[1] = 64'd0;
@@ -6000,7 +5992,7 @@ generate begin : gXpipe2Station
 		);
 	end
 	else begin
-		assign rs_busy[2] = 1'b0;
+		assign rs_busy[2] = 16'b0;
 		assign bRs[2] = 36'd0;
 		assign bRsv[2] = 4'b0;
 		assign lfa[2] = 64'd0;
@@ -6049,7 +6041,7 @@ generate begin : gXpipe3Station
 		);
 	end
 	else begin
-		assign rs_busy[3] = 1'b0;
+		assign rs_busy[3] = 16'b0;
 		assign bRs[3] = 36'd0;
 		assign bRsv[3] = 4'b0;
 		assign lfa[3] = 64'd0;
@@ -6346,7 +6338,7 @@ uxpipe4st
 	.rob(rob)
 );
 else begin
-	assign rs_busy[4] = 1'b0;
+	assign rs_busy[4] = 16'b0;
 	assign xpipe_rse[4] = {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
 	assign bRs[4] = 36'd0;
 	assign bRsv[4] = 4'b0;
@@ -6396,7 +6388,7 @@ uxpipe5st
 	.rob(rob)
 );
 else begin
-	assign rs_busy[5] = 1'b0;
+	assign rs_busy[5] = 16'b0;
 	assign xpipe_rse[5] = {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
 	assign bRs[5] = 36'd0;
 	assign bRsv[5] = 4'b0;
@@ -6443,7 +6435,7 @@ ucapxpipest
 //	.lfa(lfa[6])
 );
 else begin
-	assign cap_rs_busy = 1'b0;
+	assign cap_rs_busy = 16'b0;
 	assign xpipe_rse[6] = {$bits(Qupls5_pkg::cap_reservation_station_entry_t){1'b0}};
 //	assign cap_bRs = 36'd0;
 //	assign cap_bRsv = 4'b0;
@@ -8313,7 +8305,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 	for (i = 0; i < MWIDTH; i = i + 1)
 		$write("pRs1[%d]=%b ", i, pg_ren.pr[i].op.pRs1);
 	$display(" ");
-	$display("currentMap=%h ", uren1.gRAT.genblk1.urat1.currentMap.regmap);
+	$display("next_current_map=%h ", uren1.gRAT.genblk1.urat1.uscm1.next_current_map.regmap);
+	$display("current_map=%h ", uren1.gRAT.genblk1.urat1.uscm1.current_map.regmap);
 	for (i=0; i < NRENAME; i = i + 1) begin
 		$write("rn[%d]=%b ", i[4:0], uren1.gRAT.genblk1.urat1.rn[i]);
 	end
@@ -8328,10 +8321,6 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 	$display("  ");
 	for (i=0; i < NRENAME; i = i + 1) begin
 		$write("prn[%d]=%b ", i[4:0], uren1.prn[i]);
-	end
-	$display("  ");
-	for (i=0; i < NRENAME; i = i + 1) begin
-		$write("prn[%d]=%b ", i[4:0], prn_ren[i]);
 	end
 	$display("  ");
 	/*
@@ -8393,7 +8382,7 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			(rob[i].op.decbus.cpytgt ? "c" : rob[i].op.decbus.fc ? "b" : rob[i].op.decbus.mem ? "m" : "a"),
 			rob[i].op.uop.opcode, 
 			rob[i].op.decbus.Rd, rob[i].op.nRd, rob[i].exc);
-		$display("Rs%d/%d %h%c Rs1%b/%b=%h %c Rs2%d/%d=%h %c Rs3%d/%d=%h %c I=%h %h.%h cp:%h ins=%h #",
+		$display("Rs%d/%d %h%c Rs1%d/%d=%h %c Rs2%d/%d=%h %c Rs3%d/%d=%h %c I=%h %h.%h cp:%h ins=%h #",
 			rob[i].op.decbus.Rd, rob[i].op.pRd, fnArchRegVal(rob[i].op.decbus.Rd), rob[i].argT_v?"v":" ",
 			rob[i].op.decbus.Rs1, rob[i].op.pRs1, fnArchRegVal(rob[i].op.decbus.Rs1), rob[i].argA_v?"v":" ",
 			rob[i].op.decbus.Rs2, rob[i].op.pRs2, fnArchRegVal(rob[i].op.decbus.Rs2), rob[i].argB_v?"v":" ",
@@ -8425,8 +8414,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			1:
 				begin
 					for (j = 0; j < NRSE_XPIPE1; j = j + 1)
-					$display("%d%c%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
-						rs_busy[1]?"b":" ",gXpipe1Station.genblk1.uxpipe1st.rse[j].busy?"b":" ",gXpipe1Station.genblk1.uxpipe1st.rse[j].rndx,
+					$display("%db%b%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
+						rs_busy[1],gXpipe1Station.genblk1.uxpipe1st.rse[j].busy?"b":" ",gXpipe1Station.genblk1.uxpipe1st.rse[j].rndx,
 						gXpipe1Station.genblk1.uxpipe1st.rse[j].arg[0].pRn,gXpipe1Station.genblk1.uxpipe1st.rse[0].arg[0].val,
 						gXpipe1Station.genblk1.uxpipe1st.rse[j].arg[0].v?"v":"-",
 						gXpipe1Station.genblk1.uxpipe1st.rse[j].arg[1].pRn,gXpipe1Station.genblk1.uxpipe1st.rse[0].arg[1].val,
@@ -8438,8 +8427,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			2:
 				begin
 					for (j = 0; j < NRSE_XPIPE2; j = j + 1)
-					$display("%d%c%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
-						rs_busy[2]?"b":" ",gXpipe2Station.genblk1.uxpipe2st.rse[j].busy?"b":" ",gXpipe2Station.genblk1.uxpipe2st.rse[j].rndx,
+					$display("%db%b%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
+						rs_busy[2],gXpipe2Station.genblk1.uxpipe2st.rse[j].busy?"b":" ",gXpipe2Station.genblk1.uxpipe2st.rse[j].rndx,
 						gXpipe2Station.genblk1.uxpipe2st.rse[j].arg[0].pRn,gXpipe2Station.genblk1.uxpipe2st.rse[0].arg[0].val,
 						gXpipe2Station.genblk1.uxpipe2st.rse[j].arg[0].v?"v":"-",
 						gXpipe2Station.genblk1.uxpipe2st.rse[j].arg[1].pRn,gXpipe2Station.genblk1.uxpipe2st.rse[0].arg[1].val,
@@ -8450,8 +8439,8 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			4:
 				begin
 					for (j = 0; j < NRSE_XPIPE4; j = j + 1)
-					$display("%d%c%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
-						rs_busy[4]?"b":" ",gXpipe4RS.genblk1.uxpipe4st.rse[j].busy?"b":" ",gXpipe4RS.genblk1.uxpipe4st.rse[j].rndx,
+					$display("%db%b%c: rndx: %d  arg[0]: r%d %h %c  arg[1]: r%d %h %c  argI: %h ", i,
+						rs_busy[4],gXpipe4RS.genblk1.uxpipe4st.rse[j].busy?"b":" ",gXpipe4RS.genblk1.uxpipe4st.rse[j].rndx,
 						gXpipe4RS.genblk1.uxpipe4st.rse[j].arg[0].pRn,gXpipe4RS.genblk1.uxpipe4st.rse[0].arg[0].val,
 						gXpipe4RS.genblk1.uxpipe4st.rse[j].arg[0].v?"v":"-",
 						gXpipe4RS.genblk1.uxpipe4st.rse[j].arg[1].pRn,gXpipe4RS.genblk1.uxpipe4st.rse[0].arg[1].val,

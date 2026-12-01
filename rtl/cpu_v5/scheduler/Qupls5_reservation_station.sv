@@ -85,7 +85,7 @@ input Qupls5_pkg::cap_operand_t [NREG_RPORTS-1:0] cap_rf_oper_i;
 input Qupls5_pkg::operand_t [NBPI-1:0] bypass_i;
 input Qupls5_pkg::operand_t [NREG_WPORTS-1:0] wp_oper_tap_i [0:4];
 input Qupls5_pkg::cap_operand_t [0:0] cap_wp_oper_tap_i [0:4];
-output reg busy;	// 1=The station is busy, all entries in progress.
+output reg [15:0] busy;	// 1=the entry is busy
 output reg issue;	// 1=An entry has been issued to a pipeline
 output Qupls5_pkg::reservation_station_entry_t rse_o;
 // The following are to support register request logic for RL_STRATEGY 1
@@ -169,19 +169,14 @@ end
 
 always_comb
 begin
-	busy_count = 4'd0;
+	busy = 16'hFFFF;
 	foreach (rse[n2])
-		busy_count = busy_count + rse[n2].busy;
+		busy[n2] = rse[n2].busy;
 end
 
-// If all but one of the entries are busy, then the station is busy.
-// The station is busy because there may be an output from the dispatcher
-// ready to be latched.
-always_comb
-	busy = busy_count >= NRSE;
 // Opposite of busy.
 always_comb
-	idle = !busy;
+	idle = busy!=16'hFFFF;
 
 //always_comb
 //	next_cptgt <= {8{cpytgt|rob.decbus.cpytgt}} | ~{8{rob.pred_bit}};

@@ -60,7 +60,6 @@ module Qupls5_rat2(rst, clk,
 
 	// Which instructions being queued are branches
 	nq, 
-	qbr,
 	
 	// From decode read requests: 
 	rn,				// architectural register number
@@ -120,7 +119,6 @@ input checkpt_ndx_t miss_cp;
 output reg stall;
 input rob_ndx_t tail;
 input Qupls5_pkg::rob_entry_t [Qupls5_pkg::ROB_ENTRIES-1:0] rob;
-input [MWIDTH-1:0] qbr;		// enqueue branch, slot 0
 input [Qupls5_pkg::PREGS-1:0] avail_i;				// list of available registers from renamer
 input restore;										// checkpoint restore
 
@@ -228,8 +226,6 @@ pregno_t [MWIDTH-1:0] pwrra1,p2wrra1;
 checkpt_ndx_t [MWIDTH-1:0] pwra_cp,p2wra_cp;
 
 integer n,m,n1,n2,n3,n4,n5,n6,n7,n8,n9,n10,n11,n12,n13,kk,n14,n15,n16,n17;
-reg [MWIDTH-1:0] br;
-always_comb br = qbr;
 reg cpram_en;
 reg cpram_en1;
 reg new_chkpt1;
@@ -386,55 +382,23 @@ begin
 end
 
 reg stall_same_reg = 1'b0;	// same register marked valid and invalid at same time.
-reg ival;
 
-always_ff @(posedge clk)
-if (rst) begin
-	currentRegvalid <= {Qupls5_pkg::PREGS{1'b1}};
-	ival <= 1'b0;
-end
-else begin
 
-	if (restore)
-		currentRegvalid <= regvalid_ram_o;
-	else
-	begin
-		if (bo_wr)
-			currentRegvalid[bo_nreg] <= VAL;
-
-		// If there is a ready result from the execute stage, the register file is
-		// updated, so mark the register valid.
-		foreach (wrport_v[n14])
-			if (wrport_v[n14])
-				currentRegvalid[wrport_Rt[n14]] <= VAL;
-
-		// I think this should not be needed. The register is marked valid already
-		// at the execute stage.
-		/*
-		foreach (cmtap[n14])
-			if (cmtaiv[n14])
-				currentRegvalid[cmtap[n14]] <= VAL;
-		*/
-
-		// If detected at the rename stage that the destination register will be
-		// updated, then mark it invalid.
-		/*
-		if (en2) begin
-			foreach (pwr00[n14]) begin
-				if (pwr00[n14])
-					currentRegvalid[pwrra0[n14]] <= INV;
-			end
-		end
-		*/
-		if (en2) begin
-			foreach (wr[n14]) begin
-				if (wr[n14])
-					currentRegvalid[wrra[n14]] <= INV;
-			end
-		end
-		
-	end
-end
+Qupls5_set_reg_valid usrv1
+(
+	.rst(rst),
+	.clk(clk),
+	.en(en2),
+	.restore(restore),
+	.bo_wr(bo_wr),
+	.bo_nreg(bo_nreg),
+	.wrport_v(wrport_v),
+	.wrport_Rt(wrport_Rt),
+	.wr(wr),
+	.prn(wrra),
+	.regvalid_ram(regvalid_ram_o),
+	.reg_valid(currentRegvalid)
+);
 
 Qupls5_regvalid_ram urvram1
 (
@@ -452,9 +416,6 @@ Qupls5_regvalid_ram urvram1
 genvar g;
 integer mndx,nn;
 
-// number of outstanding branches
-reg [5:0] nob;
-wire qbr_ok = nq && |qbr && nob < 6'd15;
 wire bypass_en = !pbackout;
 reg [NRENAME-1:0] bypass_pwrra00 [0:MWIDTH-1];
 reg [NRENAME-1:0] bypass_pwrra01 [0:MWIDTH-1];
@@ -471,7 +432,7 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 				next_prn[g] = 10'd0;
 			// If there is a pipeline bubble.
 			else begin
-//				next_prn[g] = 10'd0;
+				next_prn[g] = 10'd0;
 				begin
 `ifdef BYPASS1					
 					// Do we need the checkpoint to match?
@@ -942,19 +903,6 @@ end
 endgenerate
 
 
-// Adjust the checkpoint index. The index decreases by the number of committed
-// branches. The index increases if a branch is queued. Only one branch is
-// allowed to queue per cycle.
-
-always_ff @(posedge clk)
-if (rst)
-	nob <= 'd0;
-else
-	nob <= nob + qbr_ok - cmtbr;
-
-// Set checkpoint for each instruction in the group. The machine will stall
-// for checkpoint assignments.
-
 
 // Backout state machine. For backing out RAT changes when a mispredict
 // occurs. We go backwards to the mispredicted branch, updating the RAT with
@@ -981,11 +929,10 @@ Qupls5_backout_machine ubomac1
 	.stall(backout_stall)
 );
 
-// Stall the enqueue of instructions if there are too many outstanding branches.
 // Also stall for a new checkpoint or a lack of available checkpoints.
 // Stall the CPU pipeline for amt+1 cycles to allow checkpoint copying.
 always_comb
-	stall = chkpt_stall||backout_stall||stall_same_reg;//||(qbr && nob==NCHECK-1);
+	stall = chkpt_stall||backout_stall||stall_same_reg;
 
 
 // Committing and queuing target physical register cannot be the same.

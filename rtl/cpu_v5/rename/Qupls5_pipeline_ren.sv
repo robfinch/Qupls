@@ -32,6 +32,9 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
+// The rename stage outputs the renamed registers in the register 'prn'
+// rather than in the pipeline.
+//
 // 55900 LUTs / 11500 FFs / 0 BRAMs / 160 MHz
 // 45100 LUTs / 11300 FFs / 0 BRAMS / 100 MHz (1312 phys. regs)
 // 5200 LUTs / 8100 FFs / 0 BRAMS / 120 MHZ (160 phys. regs)
@@ -48,8 +51,7 @@ module Qupls5_pipeline_ren(
 	unavail_list,
 	chkpt_amt, tail0, rob, avail_reg, branch_resolved,
 	stomp_ren, live_stream, flush_dec, flush_ren,
-//	arn, arng, arnv,
-	rn_cp, prn_i, prnv,
+	prn_i, prnv,
 	Rt0_ren, Rt0_renv, 
 	pg_dec, pg_ren,
 
@@ -94,10 +96,6 @@ input [Qupls5_pkg::PREGS-1:0] avail_reg;
 input branch_resolved;
 input stomp_ren;
 input pc_stream_t live_stream;
-//input aregno_t [NPORT-1:0] arn;
-//input [2:0] arng [0:NPORT-1];
-//input [NPORT-1:0] arnv;
-input checkpt_ndx_t [NRENAME-1:0] rn_cp;
 input pregno_t [NRENAME-1:0] prn_i;
 output [NRENAME-1:0] prnv;
 input Qupls5_pkg::pipeline_group_reg_t pg_dec;
@@ -135,6 +133,13 @@ output pregno_t [NRENAME-1:0] prn;
 
 genvar g;
 integer jj,n1,n2,n3,n5,n6,n7,n8,n9,nn,n10;
+
+// Wiring rename for convenience, comes from decode pipeline register.
+reg [NRENAME-1:0] arnv;
+reg [2:0] arng [0:NRENAME-1];
+aregno_t [NRENAME-1:0] arn;
+checkpt_ndx_t [NRENAME-1:0] rn_cp;
+
 checkpt_ndx_t [MWIDTH-1:0] rcndx;
 aregno_t [MWIDTH-1:0] aRd_dec;
 pregno_t [MWIDTH-1:0] pRd_dec;
@@ -143,14 +148,14 @@ reg [MWIDTH-1:0] aRd_decv;
 reg [MWIDTH-1:0] is_move;
 wire rat_stallq1;
 wire ns_stall;
-reg [MWIDTH-1:0] wr;
 assign rat_stallq = rat_stallq1|ns_stall;
 
-
+// Wiring.
 always_comb
 	foreach (pg_dec.pr[n1])
 		aRd_dec[n1] = pg_dec.pr[n1].op.decbus.Rd;
 
+// Wiring.
 always_comb
 	foreach (pg_dec.pr[n1])
 		rcndx[n1] = pg_dec.pr[n1].op.uop.checkpoint;
@@ -162,6 +167,7 @@ always_comb
 	foreach (pg_dec.pr[n1])
 		aRd_decv[n1] = pg_dec.pr[n1].op.decbus.Rdv & ~pg_dec.pr[n1].stomped;
 
+// Instruction has move semantics. Determined at decode.
 always_comb
 	foreach (pg_dec.pr[n1])
 		is_move[n1] = pg_dec.pr[n1].op.decbus.move;
@@ -192,13 +198,12 @@ generate begin : gRt_ren
 end
 endgenerate
 
-reg [NRENAME-1:0] arnv;
-reg [2:0] arng [0:NRENAME-1];
-aregno_t [NRENAME-1:0] arn;
+// Wiring
+always_comb
+	arnv = {NRENAME{1'b1}};
 
 always_comb
 begin
-	arnv = {NRENAME{1'b1}};
 	foreach (pg_dec.pr[n8]) begin
 		arn[n8*6+0] = pg_dec.pr[n8].op.decbus.Rs1;
 		arn[n8*6+1] = pg_dec.pr[n8].op.decbus.Rs2;
@@ -212,13 +217,15 @@ begin
 		arng[n8*6+3] = n8;
 		arng[n8*6+4] = n8;
 		arng[n8*6+5] = n8;
+		rn_cp[n8*6+0] = pg_dec.pr[n8].op.uop.checkpoint;
+		rn_cp[n8*6+1] = pg_dec.pr[n8].op.uop.checkpoint;
+		rn_cp[n8*6+2] = pg_dec.pr[n8].op.uop.checkpoint;
+		rn_cp[n8*6+3] = pg_dec.pr[n8].op.uop.checkpoint;
+		rn_cp[n8*6+4] = pg_dec.pr[n8].op.uop.checkpoint;
+		rn_cp[n8*6+5] = pg_dec.pr[n8].op.uop.checkpoint;
 	end
 end
 
-reg [MWIDTH-1:0] qbr;
-always_comb
-foreach (qbr[n6])
-	qbr[n6] = pg_dec.pr[n6].op.decbus.br|pg_dec.pr[n6].op.decbus.cjb;
 
 generate begin : gRAT
 	if (SUPPORT_RAT) begin
@@ -259,7 +266,6 @@ urat1
 	.rob(rob),
 	.avail_i(avail_reg),
 	.restore(restore),
-	.qbr(qbr),
 	.rn(arn),
 	.rng(arng),
 	.rnv(arnv),
@@ -370,6 +376,7 @@ else begin
 			tStomp(0);
 		// Even if stomped on, we want to retain the destination register for
 		// copy purposes.
+		// Registers are available as prn variable.
 		pg_ren.pr[0].op.nRd <= pRd_dec[0];
 		pg_ren.pr[0].op.pRs1 <= 10'd0;
 		pg_ren.pr[0].op.pRs2 <= 10'd0;
@@ -500,6 +507,22 @@ else begin
 		end
 
 end
+
+/* Register names are available from 'prn' register output.
+always_comb
+begin
+	foreach(pg_ren.pr[n1]) begin
+		if (n1 < MWIDTH) begin
+			pg_ren.pr[n1].op.pRs1 = prn[n1*6+0];
+			pg_ren.pr[n1].op.pRs2 = prn[n1*6+1];
+			pg_ren.pr[n1].op.pRs3 = prn[n1*6+2];
+			pg_ren.pr[n1].op.pRs4 = prn[n1*6+3];
+			pg_ren.pr[n1].op.pRd = prn[n1*6+4];
+			pg_ren.pr[n1].op.pDRM = prn[n1*6+5];
+		end
+	end
+end
+*/
 
 // fet/mux/dec stages can be invalidated by turning the instruction in the
 // pipeline into a NOP operation. That is handled in the pipeline_seg1

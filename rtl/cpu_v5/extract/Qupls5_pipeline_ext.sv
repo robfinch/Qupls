@@ -514,7 +514,7 @@ end
 always_comb
 	xop_v = prev_xop_addr==pc_fet[0].cap.offset-4'd4 && prev_xop.prefix;
 
-reg [5:0] rstreg;
+reg [5:0] rstreg,resetreg;
 always_ff @(posedge clk)
 if (rst_i)
 	rstreg <= 6'd00;
@@ -523,6 +523,13 @@ else begin
 		rstreg <= 6'd1;
 	else if (en)
 		rstreg <= {rstreg,1'b0};
+end
+always_ff @(posedge clk)
+if (rst_i)
+	resetreg <= 6'h3f;
+else begin
+	if (en)
+		resetreg <= {resetreg,1'b0};
 end
 
 // Set the pipeline register.
@@ -557,15 +564,19 @@ else begin
 		seq_num <= seq_num + 2'd1;
 		// Fill in the pipeline slots.
 		foreach (pg_ext.pr[n2]) begin
-			pg_ext.pr[n2] <= pr_ext[n2];	
-			pg_ext.pr[n2].ip_stream <= pc0_fet.stream;
-			if (stomp_ext || (branch_resolved && (pc0_fet.stream.thread == live_stream.thread && pc0_fet.stream.stream != live_stream.stream))) begin
-				pg_ext.pr[n2].done <= 2'b11;
-				pg_ext.pr[n2].op.v <= INV;
-			end
+			if (resetreg[1])
+				pg_ext.pr[n2] <= fnROBNop();
 			else begin
-				pg_ext.pr[n2].done <= 2'b00;
-				pg_ext.pr[n2].op.v <= VAL;
+				pg_ext.pr[n2] <= pr_ext[n2];	
+				pg_ext.pr[n2].ip_stream <= pc0_fet.stream;
+				if (stomp_ext || (branch_resolved && (pc0_fet.stream.thread == live_stream.thread && pc0_fet.stream.stream != live_stream.stream))) begin
+					pg_ext.pr[n2].done <= 2'b11;
+					pg_ext.pr[n2].op.v <= INV;
+				end
+				else begin
+					pg_ext.pr[n2].done <= 2'b00;
+					pg_ext.pr[n2].op.v <= VAL;
+				end
 			end
 			pg_ext.hdr.bt[n2] <= takb_fet[n2];
 			pg_ext.pr[n2].op.bt <= takb_fet[n2];

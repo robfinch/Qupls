@@ -2557,7 +2557,7 @@ begin
 	fnRstIP.cap.otype = 24'hffffff;
 	fnRstIP.cap.top = 65'h10000000000000000;
 	fnRstIP.cap.base = 64'd0;
-	fnRstIP.cap.offset = 65'(Qupls5_pkg::RSTPC);
+	fnRstIP.cap.offset = 64'(Qupls5_pkg::RSTPC);
 	fnRstIP.stream.stream = 5'd1;
 	fnRstIP.stream.thread = 3'd0;
 end
@@ -2597,6 +2597,7 @@ begin
 	fnPregNop.decbus.nop = 1'b1;
 	fnPregNop.decbus.sau = 1'b1;
 	fnPregNop.decbus.cause = Qupls5_pkg::FLT_NONE;
+	fnPregNop.decbus.expipe = 7'b0111111;
 	fnPregNop.exc = Qupls5_pkg::FLT_NONE;
 	fnPregNop.excv = 1'b0;
 end

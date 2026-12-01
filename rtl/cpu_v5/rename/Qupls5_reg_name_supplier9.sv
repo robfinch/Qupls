@@ -197,12 +197,12 @@ default:
 
 		always_comb//ff @(posedge clk)
 		foreach (ns_dstreg[n1])
-		if (en) begin
-			ns_dstregv[n1] <= INV;
-			ns_dstreg[n1] <= 9'd0;
+		begin
+			ns_dstregv[n1] = INV;
+			ns_dstreg[n1] = 9'd0;
 			if (ns_alloc_req[n1]) begin
-				ns_dstreg[n1] <= o[n1];
-				ns_dstregv[n1] <= ov[n1];
+				ns_dstreg[n1] = o[n1];
+				ns_dstregv[n1] = ov[n1];
 			end
 		end
 	end

@@ -49,99 +49,123 @@ import const_pkg::*;
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_instruction_dispatcher(rst, clk, regFPCSR, pgh, rob, stomp, busy, rse_o,
-	rob_dispatched_o, rob_unimplemented_o);
+module Qupls5_instruction_dispatcher(rst, clk, regFPCSR, pgh, rob, stomp,
+	rse_busy, rse_o, rob_dispatched_o, rob_unimplemented_o);
 parameter DISPATCH_COUNT=6;
 parameter MWIDTH=Qupls5_pkg::MWIDTH;
 parameter SUPPORT_XPIPE = {Qupls5_pkg::SUPPORT_XPIPE5,Qupls5_pkg::SUPPORT_XPIPE4,Qupls5_pkg::SUPPORT_XPIPE3,
 	Qupls5_pkg::SUPPORT_XPIPE2,Qupls5_pkg::SUPPORT_XPIPE1,Qupls5_pkg::SUPPORT_XPIPE0};
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
 parameter SUPPORT_VECTOR = Qupls5_pkg::SUPPORT_VECTOR;
+parameter ROB_ENTRIES = Qupls5_pkg::ROB_ENTRIES;
 input rst;
 input clk;
 input aregno_t regFPCSR;
-input Qupls5_pkg::pipeline_group_hdr_t [Qupls5_pkg::ROB_ENTRIES/MWIDTH-1:0] pgh;
-input Qupls5_pkg::rob_entry_t [Qupls5_pkg::ROB_ENTRIES-1:0] rob;
+input Qupls5_pkg::pipeline_group_hdr_t [ROB_ENTRIES/MWIDTH-1:0] pgh;
+input Qupls5_pkg::rob_entry_t [ROB_ENTRIES-1:0] rob;
 input [Qupls5_pkg::ROB_ENTRIES-1:0] stomp;
-input [15:0] busy;
+input [15:0] rse_busy [0:5];
 output Qupls5_pkg::reservation_station_entry_t [DISPATCH_COUNT-1:0] rse_o;
 output Qupls5_pkg::rob_bitmask_t rob_dispatched_o;
 output Qupls5_pkg::rob_bitmask_t rob_unimplemented_o;
 
 typedef struct packed
 {
+	reg occupied;
 	reg [7:0] rob;
 	reg [2:0] rse;
 	reg [2:0] fu;
 } cpy_t;
 
-integer nn,mm;
+genvar g;
+integer nn,mm,pipe;
 Qupls5_pkg::reservation_station_entry_t [Qupls5_pkg::ROB_ENTRIES:0] rse;
 Qupls5_pkg::rob_bitmask_t rob_dispatched, rob_dispatched2, rob_unimplemented;
 cpy_t [DISPATCH_COUNT-1:0] cpy;
 reg [5:0] branchno;
-reg [6:0] pipe_in_use;
-
-task tSetCpy;
-input integer nn;
-input integer pipe;
-begin
-	if ((rob[nn].op.decbus.expipe[pipe] & SUPPORT_XPIPE[pipe]) && !busy[pipe] &&
-		!rob_dispatched[nn]) begin
-		if (cpy[pipe].fu==3'd7) begin
-			cpy[pipe].rob = nn;
-			cpy[pipe].rse = pipe;
-			cpy[pipe].fu = pipe;
-			rob_dispatched[nn] = VAL;
-		end
-	end
-end
-endtask
+Qupls5_pkg::rob_bitmask_t [DISPATCH_COUNT-1:0] pipe_select;
+reg [5:0] rob_sel [0:DISPATCH_COUNT-1];
+reg [5:0] rob_sel2 [0:DISPATCH_COUNT-1];
+reg [15:0] rse_busy2 [0:5];
+reg [15:0] rse_busy3 [0:5];
+reg [15:0] rse_busy4 [0:5];
 
 always_comb
 begin
 	rob_dispatched = {$bits(Qupls5_pkg::rob_bitmask_t){1'b0}};
 	rob_unimplemented = {$bits(Qupls5_pkg::rob_bitmask_t){1'b0}};
-	pipe_in_use = 7'd0;
 	foreach (rse[nn])
 		rse[nn] = {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
 
 	foreach (cpy[nn]) begin
+		cpy[nn].occupied = FALSE;
 		cpy[nn].rse = 3'd7;
 		cpy[nn].rob = rob_ndx_t'(8'd63);
 		cpy[nn].fu = 3'd7;
 	end
 
-	for (nn = 0; nn < $size(rob); nn = nn + 1) begin
-		begin
-			// If valid ...
-			if (rob[nn].dispatchable &&
-				// and was not dispatched in the last cycle
-				// It takes a clock cycle to set flags.
-				!rob_dispatched[nn] &&
-				!rob_dispatched_o[nn] &&
-				!rob_dispatched2[nn]
-			) begin
-				tSetCpy(nn,0);
-				tSetCpy(nn,1);
-				tSetCpy(nn,2);
-				tSetCpy(nn,3);
-				tSetCpy(nn,4);
-				tSetCpy(nn,5);
-				// Ensure instruction is supported in a pipe somewhere.
-				// Mark the instruction as unimplemented if not supported in any pipe.
-				if ((rob[nn].op.decbus.expipe & SUPPORT_XPIPE)==6'd0)	begin	// Is it supported?
-					rob_unimplemented[nn] = TRUE;
-					rob_dispatched[nn] = VAL;
-				end
-			end
-			
-			foreach (rob[nn])
-				tLoadRse(nn,nn);
-		end
-	end
+	foreach(rob_sel[nn])
+		rob_sel[nn] = 8'd63;
+	foreach(pipe_select[nn])
+		pipe_select[nn] = {$bits(Qupls5_pkg::rob_bitmask_t){1'b0}};
+	rse_busy2 = rse_busy;
 
+	for (nn = 0; nn < $size(rob); nn = nn + 1) begin
+		// If valid ...
+		if (rob[nn].dispatchable &&
+			// and was not dispatched in the last cycle
+			// It takes a clock cycle to set flags.
+			!rob_dispatched_o[nn] &&
+			!rob_dispatched2[nn]
+		) begin
+			for (mm = 0; mm < 16; mm = mm + 1)
+				for (pipe = 0; pipe < $size(pipe_select); pipe = pipe + 1)
+					if ((rob[nn].op.decbus.expipe[pipe] & SUPPORT_XPIPE[pipe]) &&
+						!rob_dispatched[nn] &&
+					 	!rse_busy2[pipe][mm] &&
+					 	!rse_busy3[pipe][mm] &&
+					 	!rse_busy4[pipe][mm] &&
+						pipe_select[pipe]=={$bits(Qupls5_pkg::rob_bitmask_t){1'b0}}) begin
+						pipe_select[pipe][nn] = TRUE;
+						rse_busy2[pipe][mm] = TRUE;
+						if (!cpy[pipe].occupied) begin
+							cpy[pipe].occupied = TRUE;
+							cpy[pipe].rob = nn;
+							cpy[pipe].rse = pipe;
+							cpy[pipe].fu = pipe;
+							rob_dispatched[nn] = TRUE;
+							break;
+						end
+					end
+			// Ensure instruction is supported in a pipe somewhere.
+			// Mark the instruction as unimplemented if not supported in any pipe.
+			if ((rob[nn].op.decbus.expipe & SUPPORT_XPIPE)==6'd0)	begin	// Is it supported?
+				rob_unimplemented[nn] = TRUE;
+				rob_dispatched[nn] = VAL;
+			end
+		end
+		else
+			for (pipe = 0; pipe < $size(pipe_select); pipe = pipe + 1)
+				pipe_select[pipe][nn] = FALSE;
+		
+		foreach (rob[nn])
+			tLoadRse(nn,nn);
+	end
 end
+
+always_ff @(posedge clk)
+if (rst)
+	foreach(rse_busy3[mm])
+		rse_busy3[mm] <= 16'h0;
+else
+	rse_busy3 <= rse_busy2;
+
+always_ff @(posedge clk)
+if (rst)
+	foreach(rse_busy4[mm])
+		rse_busy4[mm] <= 16'h0;
+else
+	rse_busy4 <= rse_busy3;
 
 always_ff @(posedge clk)
 if (rst)
