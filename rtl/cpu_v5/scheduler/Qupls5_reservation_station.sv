@@ -395,8 +395,9 @@ else begin
 		rse[last_issued].arg[3].v <= INV;
 		rse[last_issued].arg[4].v <= INV;
 		rse[last_issued].arg[5].v <= INV;
-		last_issued <= 4'd15;
 	end
+	if (last_issued != 4'd15)
+		last_issued <= 4'd15;
 	if (available && dispatch && idle & rsei.v) begin
 		// Load up the selected reservation station.
 		if (qq >= 0) begin
@@ -484,7 +485,7 @@ else begin
 			// All the bits are set in rdy if there are no ready rses.
 			// Otherwise rdy holds the index of the selected ready rse.
 			// The number of rses supported is limited to 2^n-1
-			if (~&rdy) begin
+			if (~&rdy && rdy!=last_issued) begin
 				last_issued <= rdy;
 				if (!(fp_sync && rse[rdy].fclass==3'd2)) begin
 					// For a vector load / store only issue for when mask indicates so.

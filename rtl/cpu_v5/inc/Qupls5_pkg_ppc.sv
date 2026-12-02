@@ -2619,6 +2619,19 @@ begin
 end
 endfunction
 
+// Detect if a micro-op is a NOP.
+function fnIsNop;
+input Qupls5_pkg::micro_op_t ir;
+begin
+	if (ir.opcode==OP_PPC_ORI && ir.Rs1==8'd0 && ir.Rd==8'd0 && ir.imm==34'd0)
+		fnIsNop = 1'b1;
+	else if (ir.opcode==OP_PPC_NOP)
+		fnIsNop = 1'b1;
+	else
+		fnIsNop = 1'b0;
+end
+endfunction
+
 function Qupls5_pkg::operating_mode_t fnNextOm;
 input Qupls5_pkg::operating_mode_t om;
 begin

@@ -368,9 +368,13 @@ else begin
 		// copy-targets to preserve the register values. That means we still 
 		// want to dispatch and execute the instruction. Therefore, the
 		// instruction is not marked invalid.
+		// However, if loading a NOP from before the rename stage, it does
+		// not need to be marked a copy-target.
 		if (stomp_ren) begin
-			pg_ren.pr[0].stomped <= TRUE;
-			pg_ren.pr[0].op.decbus.cpytgt <= TRUE;
+			if (!fnIsNop(pg_dec.pr[0].op.uop)) begin
+				pg_ren.pr[0].stomped <= TRUE;
+				pg_ren.pr[0].op.decbus.cpytgt <= TRUE;
+			end
 		end
 		if (~pg_dec.pr[0].v)
 			tStomp(0);
@@ -399,8 +403,10 @@ else begin
 		if (MWIDTH > 1) begin
 			pg_ren.pr[1] <= pg_dec.pr[1];
 			if (stomp_ren) begin
-				pg_ren.pr[1].stomped <= TRUE;
-				pg_ren.pr[1].op.decbus.cpytgt <= TRUE;
+				if (!fnIsNop(pg_dec.pr[1].op.uop)) begin
+					pg_ren.pr[1].stomped <= TRUE;
+					pg_ren.pr[1].op.decbus.cpytgt <= TRUE;
+				end
 			end
 			if (~pg_dec.pr[1].v)
 				tStomp(1);
@@ -424,8 +430,10 @@ else begin
 		if (MWIDTH > 2) begin
 			pg_ren.pr[2] <= pg_dec.pr[2];
 			if (stomp_ren) begin
-				pg_ren.pr[2].stomped <= TRUE;
-				pg_ren.pr[2].op.decbus.cpytgt <= TRUE;
+				if (!fnIsNop(pg_dec.pr[2].op.uop)) begin
+					pg_ren.pr[2].stomped <= TRUE;
+					pg_ren.pr[2].op.decbus.cpytgt <= TRUE;
+				end
 			end
 			if (~pg_dec.pr[2].v)
 				tStomp(2);
@@ -449,8 +457,10 @@ else begin
 		if (MWIDTH > 3) begin
 			pg_ren.pr[3] <= pg_dec.pr[3];
 			if (stomp_ren) begin
-				pg_ren.pr[3].stomped <= TRUE;
-				pg_ren.pr[3].op.decbus.cpytgt <= TRUE;
+				if (!fnIsNop(pg_dec.pr[3].op.uop)) begin
+					pg_ren.pr[3].stomped <= TRUE;
+					pg_ren.pr[3].op.decbus.cpytgt <= TRUE;
+				end
 			end
 			if (~pg_dec.pr[3].v)
 				tStomp(3);

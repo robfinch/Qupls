@@ -91,7 +91,7 @@ reg [WID-1:0] s;
 reg [WID-1:0] i;
 aregno_t aRd_i;
 reg [1:0] stomp_con;	// stomp conveyor
-reg [WID/8:0] we,we1,we2;
+reg [WID/8:0] we1,we2;
 wire [WID-1:0] alu_o64, alu_o64d, fma_o64;
 wire [127:0] alu_o;
 wire [WID/8:0] alu_we;
@@ -212,7 +212,7 @@ always_comb
 generate begin : gCptgt
 	for (mm = 0; mm < WID/8; mm = mm + 1) begin
     always_comb
-    	if (stomp_con[1]||rse2.uop.opcode==Qupls5_pkg::OP_NOP)
+    	if (stomp_con[0]||Qupls5_pkg::fnIsNop(rse_o.uop))
         o[mm*8+7:mm*8] = t[mm*8+7:mm*8];
 //      else if (cptgt[mm])
 //        o[mm*8+7:mm*8] = z ? 8'h00 : t[mm*8+7:mm*8];
@@ -224,12 +224,13 @@ endgenerate
 
 delay1 #(.WID($bits(Qupls5_pkg::reservation_station_entry_t))) udly4 (.clk(clk), .ce(1'b1), .i(rse_i), .o(rse_o));
 
+// DO not allow exceptioned lanes to update the register file.
 always_comb
-	we = {9{rse_o.we}};
+	we_o = rse_o.v ? ({9{rse_o.we}}|fcu_we) & {1'b1,exc_mask} : 9'h000;
 
 always_ff @(posedge clk)
 begin
-	if (~|aRd_i || stomp[rse_i.rndx])
+	if (stomp[rse_i.rndx])
 		stomp_con[0] <= 1'b1;
 	else
 		stomp_con[0] <= 1'b0;
@@ -239,10 +240,6 @@ begin
 		stomp_con[1] <= stomp_con[0];
 end
 
-// DO not allow exceptioned lanes to update the register file.
-always_comb
-	we_o = rse_o.v ? (we|fcu_we) & {1'b1,exc_mask} : 9'h000;
-
 // Detect the first exception from the ALU.
 always_comb
 begin
@@ -251,7 +248,7 @@ begin
 	for (n = WID-8; n >= 0; n = n - 8)
 		if (Qupls5_pkg::cause_code_t'(alu_exc >> n) != Qupls5_pkg::FLT_NONE) begin
 			exc = Qupls5_pkg::cause_code_t'(alu_exc >> n);
-			exc_mask = ~((32'd2 << (n >> 3)) - 32'd1);
+			exc_mask = ~((32'd1 << (n >> 3)) - 32'd1);
 		end
 end
 

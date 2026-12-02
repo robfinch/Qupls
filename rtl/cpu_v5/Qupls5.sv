@@ -4103,7 +4103,7 @@ always_comb
 Qupls5_branchmiss_pc umisspc1
 (
 	.clk(clk),
-	.rse(fcu_rse),
+	.rse(fcu_rser),
 	.pc_stack(pc_stack),
 	.current_pc(pc),
 	.takb(takb),
@@ -4215,7 +4215,7 @@ else begin
 	if (branchmiss|branchmissd) begin
 		case(1'b1)
 		excmiss: misspc <= excmisspc;
-		fcu_branchmiss:	misspc <= fcu_misspc1;
+		default:	misspc <= fcu_misspc1;
 		endcase
 		$display("Qupls5: fcu_misspc=%h",fcu_misspc1);
 		// For now, until stream is fixed.
@@ -4577,6 +4577,7 @@ else begin
 	assign xpipe_res[0] = 64'd0;
 	assign fcu_rse0 = {$bits(reservation_station_entry_t){1'b0}};
 	assign fcu_res0 = 64'd0;
+	assign takb0 = 1'b0;
 end
 end
 endgenerate
@@ -4620,6 +4621,7 @@ else begin
 	assign xpipe_res[1] = 64'd0;
 	assign fcu_rse1 = {$bits(reservation_station_entry_t){1'b0}};
 	assign fcu_res1 = 64'd0;
+	assign takb1 = 1'b0;
 end
 end
 endgenerate
@@ -8307,22 +8309,6 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 	$display(" ");
 	$display("next_current_map=%h ", uren1.gRAT.genblk1.urat1.uscm1.next_current_map.regmap);
 	$display("current_map=%h ", uren1.gRAT.genblk1.urat1.uscm1.current_map.regmap);
-	for (i=0; i < NRENAME; i = i + 1) begin
-		$write("rn[%d]=%b ", i[4:0], uren1.gRAT.genblk1.urat1.rn[i]);
-	end
-	$display("  ");
-	for (i=0; i < NRENAME; i = i + 1) begin
-		$write("next_prn[%d]=%b ", i[4:0], uren1.gRAT.genblk1.urat1.next_prn[i]);
-	end
-	$display("  ");
-	for (i=0; i < NRENAME; i = i + 1) begin
-		$write("prn[%d]=%b ", i[4:0], uren1.gRAT.genblk1.urat1.prn[i]);
-	end
-	$display("  ");
-	for (i=0; i < NRENAME; i = i + 1) begin
-		$write("prn[%d]=%b ", i[4:0], uren1.prn[i]);
-	end
-	$display("  ");
 	/*
 	for (i = 0; i < 4; i = i + 1) begin
 		$display("%d: Rd=%d/%d Rs1=%d/%d Rs2=%d/%d Rs3=%d/%d  Rs=%d/%d", i,
