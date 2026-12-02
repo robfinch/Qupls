@@ -53,7 +53,7 @@ import cpu_types_pkg::pc_address_t;
 module Qupls5_read_port_select(rst, clk, advance,
 	pReg_i, pRegv_i, pReg_o, pRegv_o, regAck_o);
 parameter FIXED_PORTS=0;
-parameter NPORTI=64;
+parameter NPORTI=32;
 parameter NPORTO=16;
 input rst;
 input clk;
@@ -72,6 +72,10 @@ reg [NPORTI-1:0] regAck1_o;
 reg [NPORTI/NPORTO-1:0] bank_req;
 wire [NPORTI/NPORTO-1:0] bank_grant_oh;
 
+always_comb
+	bank_req <= {|pRegv_i[31:16],|pRegv_i[15:0]};
+
+/*
 generate begin : gBankReq
 for (g = 0; g < NPORTI/NPORTO; g = g + 1)
 	always_comb
@@ -81,6 +85,7 @@ for (g = 0; g < NPORTI/NPORTO; g = g + 1)
 			bank_req[g] = 1'b0;
 end
 endgenerate
+*/
 
 RoundRobinArbiter #(.NumRequests(NPORTI/NPORTO))
 urr1

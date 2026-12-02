@@ -64,7 +64,7 @@ Qupls5_pkg::rob_bitmask_t memready;		// mask of ready to go instructions.
 Qupls5_pkg::lsq_ndx_t [Qupls5_pkg::LSQ_ENTRIES-1:0] lsq_heads;
 reg [7:0] issued;											// which data port instruction issued on.
 reg [7:0] stores;											// counts the number of stores issued.
-rob_ndx_t rn;
+rob_ndx_t rn = 8'd0;
 wire is_fenced_out;
 wire has_previous_memop;
 wire has_previous_fc;

@@ -322,13 +322,14 @@ localparam PREGS = AREGS * 4;
 // (obvious) and may increase performance. However, most instructions will
 // have two or fewer arguments, and allowing for four instructions at once
 // means an average of eight ports per cycle.
-localparam NREG_RPORTS = 12;
+// Currently should be 16.
+localparam NREG_RPORTS = 16;
 
 // Number of register write ports. Mort ports allows more simultabeous writes
 // and may increase performance. The default is set to the machine width.
 // Note: not all instruction write the register file so it may be possible
 // to use fewer write ports without losing too much performance.
-localparam NREG_WPORTS = 6;//MWIDTH;
+localparam NREG_WPORTS = 4;//MWIDTH;
 localparam NREG_FP_WPORTS = 2;//MWIDTH;
 localparam NREG_EXT_WPORTS = 1;//MWIDTH;
 

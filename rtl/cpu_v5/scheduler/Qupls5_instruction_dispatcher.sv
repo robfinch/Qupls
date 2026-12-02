@@ -245,11 +245,12 @@ begin
 	rse[kk].sys = rob[nn].op.decbus.sys;
 	if (rob[nn].op.decbus.cpytgt|stomp[nn]) begin
 		rse[kk].copydst = 8'hFF;
-		rse[kk].uop = {41'd0,Qupls5_pkg::OP_NOP};
+		rse[kk].uop = fnUopNop();
 		rse[kk].store = FALSE;
-		for (xx = 0; xx < 4; xx = xx + 1) begin
+		for (xx = 0; xx < 6; xx = xx + 1) begin
 			rse[kk].arg[xx].v = VAL;
 			rse[kk].arg[xx].aRnv = INV;
+			rse[kk].arg[xx].pRn = 10'd0;
 //					rse[kk].argH[xx].v = VAL;
 		end
 		if (SUPPORT_CAPABILITIES) begin
@@ -340,6 +341,10 @@ begin
 	if (rob[nn].op.decbus.fclass==3'd3)
 		rse[kk].laneno = branchno;
 //	rse[kk].funcunit = 4'd15;???
+	rse[kk].arg[3].z = FALSE;
+	rse[kk].arg[3].aRn = 8'd0;
+	rse[kk].arg[3].is_const = TRUE;
+	rse[kk].arg[3].val = value_zero;
 end
 endtask
 

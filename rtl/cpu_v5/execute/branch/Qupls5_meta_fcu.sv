@@ -54,15 +54,15 @@ output takb;
 output cpu_types_pkg::value_t res;
 output reg [8:0] we_o;
 
-reg [WID-1+8:0] a;
-reg [WID-1:0] b;
+reg [WID-1+8:0] a,a2;
+reg [WID-1:0] b,b2;
 reg [WID-1:0] c;
-reg [WID-1:0] d;
+reg [WID-1:0] d,d2;
 reg [WID-1:0] i;
 reg [WID-1:0] t;
 cpu_types_pkg::capability_high64_t ch, dh;
 cpu_types_pkg::pc_address_t pc;
-Qupls5_pkg::micro_op_t ir;
+Qupls5_pkg::micro_op_t ir,ir2;
 cpu_types_pkg::flags_t c_flags, d_flags;
 reg [5:0] last_branchno;
 
@@ -79,14 +79,20 @@ always_comb pc = rse_i.pc.cap.offset;
 always_comb ch = cpu_types_pkg::capability_high64_t'(c);
 always_comb dh = cpu_types_pkg::capability_high64_t'(d);
 
+// takb signal generation needs to be delayed a cycle.
+always_ff @(posedge clk) ir2 <= ir;
+always_ff @(posedge clk) a2 <= a;
+always_ff @(posedge clk) b2 <= b;
+always_ff @(posedge clk) d2 <= d;
+
 Qupls5_meta_branch_eval ube1
 (
 	.rst(rst),
 	.clk(clk),
-	.instr(ir),
-	.a(a),
-	.b(b),
-	.c(d),
+	.instr(ir2),
+	.a(a2),
+	.b(b2),
+	.c(d2),
 	.takb(takb)
 );
 

@@ -219,11 +219,12 @@ rob_ndx_t nonNop;		// ROB index of the next non-NOP instruction.
 pregno_t [NREG_RPORTS-1:0] prn;		// ports from the rename stage / reservation station request
 pregno_t [NREG_RPORTS+2:0] prn2;	// ports from the rename stage / reservation station request
 pregno_t [NRENAME-1:0] prn_ren;		// physical register numbers output from rename
+pregno_t [16-NREG_RPORTS-1:0] dummy_prn;
 
-pregno_t [63:0] pRs = {10*128{1'b0}};
-reg [63:0] pRsv;
-pregno_t [3:0] bRs [0:15];// = {8*52{1'b0}};
-wire [3:0] bRsv [0:15];
+pregno_t [32-1:0] pRs = {10*32{1'b0}};
+reg [32-1:0] pRsv = {32{1'b0}};
+pregno_t [3:0] bRs [0:7];// = {8*52{1'b0}};
+wire [3:0] bRsv [0:7];
 
 pregno_t [63:0] cap_pRs = {10*128{1'b0}};
 reg [63:0] cap_pRsv;
@@ -2490,10 +2491,10 @@ wire [MWIDTH-1:0] stomps;
 Qupls5_pkg::operand_t [NREG_RPORTS-1:0] rf_oper;
 Qupls5_pkg::cap_operand_t [NREG_RPORTS-1:0] cap_rf_oper;
 pregno_t [NREG_RPORTS+2:0] prn1,prnd;
-wire [NREG_RPORTS+2:0] prnv;
+wire [NREG_RPORTS-1:0] prnv;
 wire [NREG_RPORTS-1:0] rf_regvo;
 wire [NREG_RPORTS-1:0] cap_rf_regvo;
-reg [NREG_RPORTS+2:0] prnvd;
+reg [NREG_RPORTS-1:0] prnvd;
 wire [0:0] arnbank [NREG_RPORTS-1:0];
 checkpt_ndx_t [3:0] cndx_ren;
 checkpt_ndx_t pcndx_ren;
@@ -2646,17 +2647,17 @@ endgenerate
 // A bit under construction here.
 always_comb
 begin
-	pRs = {64*10{1'b0}};
-	pRsv = 64'd0;
-	for (jj = 0; jj < 64; jj = jj + 1) begin
+	pRs = {32*10{1'b0}};
+	pRsv = {32{1'd0}};
+	for (jj = 0; jj < 32; jj = jj + 1) begin
 		if (FALSE && jj < 8) begin
 			pRs[jj] = cap_bRs[0][jj[1:0]];
 			pRsv[jj] = cap_bRsv[0][jj[1:0]];
 		end
 		else begin
 			// -2 comes from 8/4, first 8 ports are for caps
-			pRs[jj] = bRs[jj[5:2]-2][jj[1:0]];
-			pRsv[jj] = bRsv[jj[5:2]-2][jj[1:0]];
+			pRs[jj] = bRs[jj[4:2]][jj[1:0]];
+			pRsv[jj] = bRsv[jj[4:2]][jj[1:0]];
 		end
 	end
 end
@@ -2673,7 +2674,7 @@ generate begin : gDRP
 		// Dynamic port selection.
 		// The dynamic port selector uses groups of eight registers. The minimum number
 		// of fixed ports is then eight, but we only need three.
-		Qupls5_read_port_select #(.FIXED_PORTS(0), .NPORTO(NREG_RPORTS), .NPORTI(NREG_RPORTS*4)) urps1
+		Qupls5_read_port_select #(.FIXED_PORTS(0), .NPORTO(16), .NPORTI(32)) urps1
 		(
 			.rst(irst),
 			.clk(clk),
@@ -4436,6 +4437,7 @@ Qupls5_cap_instruction_dispatcher #(.MWIDTH(MWIDTH), .DISPATCH_COUNT(1)) uid1
 end
 endgenerate
 
+/*
 generate begin : gDispatcher
 	if (DISPATCH_STRATEGY==0) begin
 // In-order dispatch takes input from the pipeline and dispatches to the
@@ -4459,7 +4461,7 @@ udps1
 end
 end
 endgenerate
-
+*/
 /*
 assign aRs[0] = rob[sau0_rndx].op.decbus.Rs1;
 assign aRs[7] = rob[sau0_rndx].op.decbus.Rs2;
@@ -4724,7 +4726,7 @@ Qupls5_expipe45 #(.PIPE(3'd4)) uxpipe4
 	.adrv(agen0_adrv),
 	.agen_rse(agen0_rse),
 	.mem_rse_i(dram0_rse),
-	.mem_done_i(dram0_oper.oper.v && dram0_oper.state==2'b11),
+	.mem_done_i(dram0_done),
 	.mem_res_i(dram0_oper.oper.val),
 	.mem_flags_i(dram0_oper.oper.flags)
 );
@@ -4767,7 +4769,7 @@ Qupls5_expipe45 #(.PIPE(3'd5)) uxpipe5
 	.adrv(agen1_adrv),
 	.agen_rse(agen1_rse),
 	.mem_rse_i(dram1_rse),
-	.mem_done_i(dram1_oper.oper.v && dram1_oper.state==2'b11),
+	.mem_done_i(dram1_done),
 	.mem_res_i(dram1_oper.oper.val),
 	.mem_flags_i(dram1_oper.oper.flags)
 );
@@ -5803,7 +5805,7 @@ uxpipe0st
 	.stall(xpipe0_full),
 	.stomp(robentry_stomp),
 	.issue(),//sau0_issue),//robentry_issue[sau0_rndx]),
-	.rse_i(rse[0]),
+	.rse_i(rse),
 	.rse_o(xpipe_rse[0]),
 	.rf_oper_i(rf_oper),
 	.bypass_i(),
@@ -5823,7 +5825,7 @@ uxpipe0st
 	end
 	else begin
 		assign rs_busy[0] = 16'd0;
-		assign bRs[0] = 36'd0;
+		assign bRs[0] = 40'd0;
 		assign bRsv[0] = 4'b0;
 		assign lfa[0] = 64'd0;
 	end
@@ -5926,7 +5928,7 @@ generate begin : gXpipe1Station
 			.stall(xpipe1_full),
 			.stomp(robentry_stomp),
 			.issue(),//robentry_issue[sau0_rndx]),
-			.rse_i(rse[1]),
+			.rse_i(rse),
 			.rse_o(xpipe_rse[1]),
 			.rf_oper_i(rf_oper),
 			.bypass_i(),
@@ -5946,7 +5948,7 @@ generate begin : gXpipe1Station
 	end
 	else begin
 		assign rs_busy[1] = 16'b0;
-		assign bRs[1] = 36'd0;
+		assign bRs[1] = 40'd0;
 		assign bRsv[1] = 4'b0;
 		assign lfa[1] = 64'd0;
 	end
@@ -5975,7 +5977,7 @@ generate begin : gXpipe2Station
 			.stall(xpipe2_full),
 			.stomp(robentry_stomp),
 			.issue(),//robentry_issue[sau0_rndx]),
-			.rse_i(rse[2]),
+			.rse_i(rse),
 			.rse_o(xpipe_rse[2]),
 			.rf_oper_i(rf_oper),
 			.bypass_i(),
@@ -5995,7 +5997,7 @@ generate begin : gXpipe2Station
 	end
 	else begin
 		assign rs_busy[2] = 16'b0;
-		assign bRs[2] = 36'd0;
+		assign bRs[2] = 40'd0;
 		assign bRsv[2] = 4'b0;
 		assign lfa[2] = 64'd0;
 	end
@@ -6024,7 +6026,7 @@ generate begin : gXpipe3Station
 			.stall(xpipe3_full),
 			.stomp(robentry_stomp),
 			.issue(),//robentry_issue[sau0_rndx]),
-			.rse_i(rse[3]),
+			.rse_i(rse),
 			.rse_o(xpipe_rse[3]),
 			.rf_oper_i(rf_oper),
 			.bypass_i(),
@@ -6044,7 +6046,7 @@ generate begin : gXpipe3Station
 	end
 	else begin
 		assign rs_busy[3] = 16'b0;
-		assign bRs[3] = 36'd0;
+		assign bRs[3] = 40'd0;
 		assign bRsv[3] = 4'b0;
 		assign lfa[3] = 64'd0;
 	end
@@ -6322,7 +6324,7 @@ uxpipe4st
 	.stall(!agen0_idle||xpipe4_stall),
 	.stomp(robentry_stomp),
 	.issue(),//robentry_issue[sau0_rndx]),
-	.rse_i(rse[4]),
+	.rse_i(rse),
 	.rse_o(xpipe_rse[4]),
 	.rf_oper_i(rf_oper),
 	.bypass_i(),
@@ -6342,7 +6344,7 @@ uxpipe4st
 else begin
 	assign rs_busy[4] = 16'b0;
 	assign xpipe_rse[4] = {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
-	assign bRs[4] = 36'd0;
+	assign bRs[4] = 40'd0;
 	assign bRsv[4] = 4'b0;
 	assign lfa[4] = 64'd0;
 end
@@ -6372,7 +6374,7 @@ uxpipe5st
 	.stall(!agen1_idle||xpipe5_stall),
 	.stomp(robentry_stomp),
 	.issue(),//robentry_issue[sau0_rndx]),
-	.rse_i(rse[5]),
+	.rse_i(rse),
 	.rse_o(xpipe_rse[5]),
 	.rf_oper_i(rf_oper),
 	.bypass_i(),
@@ -6392,7 +6394,7 @@ uxpipe5st
 else begin
 	assign rs_busy[5] = 16'b0;
 	assign xpipe_rse[5] = {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
-	assign bRs[5] = 36'd0;
+	assign bRs[5] = 40'd0;
 	assign bRsv[5] = 4'b0;
 	assign lfa[5] = 64'd0;
 end
@@ -6439,6 +6441,7 @@ ucapxpipest
 else begin
 	assign cap_rs_busy = 16'b0;
 	assign xpipe_rse[6] = {$bits(Qupls5_pkg::cap_reservation_station_entry_t){1'b0}};
+	assign bRs[6] = 40'd0;
 //	assign cap_bRs = 36'd0;
 //	assign cap_bRsv = 4'b0;
 end
@@ -6488,8 +6491,8 @@ Qupls5_lsq_reg_read_req ulrrr1
 	.lsqe(lsq[lsq_head.row][lsq_head.col]),
 	.id(store_argC_id),
 	.id1(store_argC_id1),
-	.bRs(bRs[11]),
-	.bRsv(bRsv[11])
+	.bRs(bRs[7]),
+	.bRsv(bRsv[7])
 );
 
 Qupls5_validate_operand #(
@@ -6988,7 +6991,7 @@ else begin
 			if (!fnIsInLSQ(agen0_id)) begin
 				rob[agen0_id].lsq <= VAL;
 				rob[agen0_id].lsqndx <= lsq_tail0;
-				tEnqueLSE(lsq_tail0, agen0_id, 4'd0, agen0_adr, agen0_rse.arg[2]);
+				tEnqueLSE(lsq_tail0, agen0_id, 4'd0, agen0_adr, agen0_rse.arg[2], agen0_rse.arg[2].v);
 			end
 		end
 		// It is allowed to queue two
@@ -7017,7 +7020,7 @@ else begin
 			if (!fnIsInLSQ(agen1_id)) begin
 				rob[agen1_id].lsq <= VAL;
 				rob[agen1_id].lsqndx <= {lsq_tail0.row,1'b1};
-				tEnqueLSE({lsq_tail0.row,lsq_tail0.col|1}, agen1_id, 4'd1, agen1_adr, agen1_rse.arg[2]);
+				tEnqueLSE({lsq_tail0.row,lsq_tail0.col|1}, agen1_id, 4'd1, agen1_adr, agen1_rse.arg[2], agen1_rse.arg[2].v);
 //				lsq[lsq_tail0.row][0].sn <= 7'h7E;
 			end
 		end
@@ -9576,6 +9579,7 @@ input rob_ndx_t id;
 input [3:0] n;
 input cpu_types_pkg::virtual_address_t vadr;
 input cpu_types_pkg::value_t mask;
+input datav;
 integer n1;
 begin
 	lsq_cmd[n].cmd <= Qupls5_pkg::LSQ_CMD_ENQ;
@@ -9583,7 +9587,11 @@ begin
 	lsq_cmd[n].rndx <= id;
 	lsq_cmd[n].n <= n;
 	lsq_cmd[n].data <= vadr;
+	lsq_cmd[n].datav <= datav;
 	lsq_cmd[n].mask <= mask;
+	lsq_cmd[n].can <= FALSE;
+	lsq_cmd[n].cmt <= FALSE;
+	lsq_cmd[n].flags <= 8'h00;
 end
 endtask
 

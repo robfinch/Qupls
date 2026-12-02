@@ -61,7 +61,7 @@ parameter NBPI = 4;			// number of bypasssing inputs
 // It is assumed there is always at least one operand.
 parameter NSARG = 3;
 parameter RL_STRATEGY = 1;	// register lookup strategy
-parameter NREG_RPORTS = RL_STRATEGY==0 ? Qupls5_pkg::NREG_RPORTS: 12;
+parameter NREG_RPORTS = RL_STRATEGY==0 ? Qupls5_pkg::NREG_RPORTS: 16;
 parameter NREG_WPORTS = 13;
 parameter RC = 1'b0;
 parameter DISPATCH_COUNT=6;	// number of lanes of dispatching
@@ -116,11 +116,14 @@ Qupls5_pkg::operand_t [NRSE-1:0] arg [0:5];
 Qupls5_pkg::cap_operand_t [NRSE-1:0] cap_arg;
 pregno_t [3:0] req_pRnu;
 reg [3:0] req_pRnuv;
+reg [3:0] rot_rse;
+reg [2:0] rot_arg;
 
 // In case we need some randomness.
 wire [16:0] lfsro;
 // The reservation station entry registers.
-Qupls5_pkg::reservation_station_entry_t [NRSE-1:0] rse, rse_r;
+Qupls5_pkg::reservation_station_entry_t [NRSE-1:0] rse;
+Qupls5_pkg::reservation_station_entry_t [NRSE-1:0] rse_r;
 Qupls5_pkg::operand_t [NRSE-1:0] rse_argA;
 Qupls5_pkg::operand_t [NRSE-1:0] rse_argB;
 Qupls5_pkg::operand_t [NRSE-1:0] rse_argC;
@@ -130,6 +133,7 @@ Qupls5_pkg::operand_t [NRSE-1:0] rse_argS;		// status (for round mode)
 Qupls5_pkg::reservation_station_entry_t rsei;
 Qupls5_pkg::operand_t [NREG_RPORTS-1:0] rf_fpcsr_i;
 Qupls5_pkg::cap_operand_t [NRSE-1:0] rse_cap_arg;
+Qupls5_pkg::operand_t empty_oper;
 reg [3:0] last_issued;	// last issued RSE
 
 always_comb
@@ -145,6 +149,17 @@ begin
 	if (RL_STRATEGY < 0 || RL_STRATEGY > 1)
 		$display("WARNING Qupls5: Bad register lookup strategy. Strategy zero assumed.");
 end
+
+assign empty_oper.v = VAL;
+assign empty_oper.z = FALSE;
+assign empty_oper.is_const = TRUE;
+assign empty_oper.aRnv = FALSE;
+assign empty_oper.aRn = 8'd0;
+assign empty_oper.pRn = 8'd0;
+assign empty_oper.val = value_zero;
+assign empty_oper.from_fu = FALSE;
+assign empty_oper.fpcsr = FALSE;
+assign empty_oper.flags = 8'd0;
 
 // Not used anymore.
 always_comb
@@ -242,9 +257,7 @@ Qupls5_validate_operand #(
 );
 else begin
 	for (g = 0; g < NRSE; g = g + 1) begin
-		assign arg[1][g].v = VAL;
-		assign arg[1][g].val = value_zero;
-		assign arg[1][g].flags = 8'd0;
+		assign arg[1][g] = empty_oper;
 	end
 end
 
@@ -263,9 +276,7 @@ Qupls5_validate_operand #(
 );
 else begin
 	for (g = 0; g < NRSE; g = g + 1) begin
-		assign arg[2][g].v = VAL;
-		assign arg[2][g].val = value_zero;
-		assign arg[2][g].flags = 8'd0;
+		assign arg[2][g] = empty_oper;
 	end
 end
 
@@ -285,9 +296,7 @@ Qupls5_validate_operand #(
 );
 else begin
 	for (g = 0; g < NRSE; g = g + 1) begin
-		assign arg[3][g].v = VAL;
-		assign arg[3][g].val = value_zero;
-		assign arg[3][g].flags = 8'd0;
+		assign arg[3][g] = empty_oper;
 	end
 end
 
@@ -327,6 +336,11 @@ Qupls5_validate_operand #(
 	.operh_o(),
 	.bypass_i(bypass_i)
 );
+else begin
+	for (g = 0; g < NRSE; g = g + 1) begin
+		assign arg[5][g] = empty_oper;
+	end
+end
 end
 endgenerate
 
@@ -553,76 +567,16 @@ else begin
 	endcase
 end
 
-// rse is heavily loaded and the timing of the register read request is on the
-// critical path. rse is registered here as an aid to timing. It adds a clock 
-// cycle to register lookup.
+Qupls5_rs_reg_req #(.NRSE(NRSE)) urrr1
+(
+	.rst(rst),
+	.clk(clk),
+	.en(lfsro[0]),
+	.rse(rse),
+	.req_pRn(req_pRn),
+	.req_pRnv(req_pRnv)
+);
 
-always_ff @(posedge clk)
-	rse_r <= rse;
-
-// Request register reads for missing arguments.
-// For RL_STRATEGY=0 register reads do not need to be requested. The requests
-// are tracked according to the ROB argument valid flags in the mainline RTL
-// code. That means the request logic can be removed from every reservation
-// station. But, then there is request logic in the mainline. TBD which is
-// smaller and which is faster.
-
-always_comb
-begin
-	kk = 0;
-	req_pRnu[0] = 8'd0;
-	req_pRnu[1] = 8'd0;
-	req_pRnu[2] = 8'd0;
-	req_pRnu[3] = 8'd0;
-	req_pRnuv = 4'd0;
-	req_FPCSRv = INV;
-//	if (RL_STRATEGY==1)
-	begin
-		for (jj = 0; jj < NRSE; jj = jj + 1) begin
-			for (pp = 0; pp < 7; pp = pp + 1) begin
-				if (fnSrc(rse_r[jj].uop,pp)) begin
-					if (rse_r[jj].busy && !rse_r[jj].arg[pp].v) begin
-						if(kk < 4) begin
-							req_pRnu[kk] = rse_r[jj].arg[pp].pRn;
-							req_pRnuv[kk] = VAL;
-							kk = kk + 1;
-						end
-						/* Dead code: 
-							From when the FP status register was updated in the ROB.
-						if (pp==5) begin
-							req_FPCSRndx = rse[jj].rndx;
-							req_FPCSRv = VAL;
-						end
-						*/
-					end
-				end
-			end
-		end
-	end
-end
-
-// Register the request signals.
-always_ff @(posedge clk)
-	req_pRn <= req_pRnu;
-always_ff @(posedge clk)
-	req_pRnv <= req_pRnuv;
-
-// Helper function, determine if a source is needed.
-function fnSrc;
-input Qupls5_pkg::micro_op_t op;
-input [2:0] n;
-begin
-	case(n)
-	3'd0:	fnSrc = op.src[0];
-	3'd1:	fnSrc = op.src[1];
-	3'd2:	fnSrc = op.src[2];
-	3'd3:	fnSrc = op.src[4];
-	3'd4:	fnSrc = op.src[3];
-	3'd5:	fnSrc = op.src[5];
-	default:	fnSrc = 1'b0;
-	endcase
-end
-endfunction
 
 Qupls5_choose_ready_rse #(.NRSE(NRSE)) uchrdy1
 (

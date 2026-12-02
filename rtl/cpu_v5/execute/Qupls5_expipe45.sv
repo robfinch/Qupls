@@ -131,6 +131,11 @@ else begin
 			done <= TRUE;
 			state <= 5'd7;
 		end
+		// Prevent lock-up on mem exception.
+		else if (rse_o.mem & agen_rse.excv) begin
+			done <= TRUE;
+			state <= 5'd7;
+		end
 	// Wait a couple of clock cycles after done asserted for rse to clear.
 	5'd7:	state <= 5'd8;
 	5'd8:
@@ -263,23 +268,25 @@ else begin
 		excv <= INV;
 		exc <= Qupls5_pkg::FLT_NONE;
 		// If Rs1 is not a capability, or if Rs2 is)
-		if (tags_bad) begin
-			excv <= VAL;
-			exc <= Qupls5_pkg::FLT_CTAG;
-			agen_rse.excv <= VAL;
-			agen_rse.exc <= Qupls5_pkg::FLT_CTAG;
-		end
-		else if (res1 < base || res1 >= top) begin
-			excv <= VAL;
-			exc <= Qupls5_pkg::FLT_CBOUNDS;
-			agen_rse.excv <= VAL;
-			agen_rse.exc <= Qupls5_pkg::FLT_CBOUNDS;
-		end
-		else if ((rse_o.load && !perms[2]) || (rse_o.store && !perms[3])) begin	// permit load(2) or store(3)
-			excv <= VAL;
-			exc <= Qupls5_pkg::FLT_CPERMS;
-			agen_rse.excv <= VAL;
-			agen_rse.exc <= Qupls5_pkg::FLT_CPERMS;
+		if (SUPPORT_CAPABILITIES) begin
+			if (tags_bad) begin
+				excv <= VAL;
+				exc <= Qupls5_pkg::FLT_CTAG;
+				agen_rse.excv <= VAL;
+				agen_rse.exc <= Qupls5_pkg::FLT_CTAG;
+			end
+			else if (res1 < base || res1 >= top) begin
+				excv <= VAL;
+				exc <= Qupls5_pkg::FLT_CBOUNDS;
+				agen_rse.excv <= VAL;
+				agen_rse.exc <= Qupls5_pkg::FLT_CBOUNDS;
+			end
+			else if ((rse_o.load && !perms[2]) || (rse_o.store && !perms[3])) begin	// permit load(2) or store(3)
+				excv <= VAL;
+				exc <= Qupls5_pkg::FLT_CPERMS;
+				agen_rse.excv <= VAL;
+				agen_rse.exc <= Qupls5_pkg::FLT_CPERMS;
+			end
 		end
 	end
 end

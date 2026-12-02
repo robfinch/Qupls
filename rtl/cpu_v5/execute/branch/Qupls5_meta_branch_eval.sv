@@ -63,7 +63,7 @@ else begin
 		Qupls5_pkg::FN19_BCLR,
 		Qupls5_pkg::FN19_BCCTR,
 		Qupls5_pkg::FN19_BCTAR:
-			takb = takb64;
+			takb <= takb64;
 		default:	takb <= FALSE;
 		endcase
 	default:	takb <= FALSE;
