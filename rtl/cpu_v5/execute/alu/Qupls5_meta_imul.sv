@@ -55,7 +55,7 @@ input z;
 output reg [WID-1:0] o;
 output reg [WID/8:0] we_o;
 output reg mul_done;
-output Qupls5_pkg::flags_t flags_o;
+output flags_t flags_o;
 
 Qupls5_pkg::reservation_station_entry_t rse1,rse2,rse3,rse4;
 Qupls5_pkg::memsz_t prc;
@@ -84,7 +84,7 @@ wire o64_tag, o128_tag;
 reg [WID-1:0] o1;
 reg o1_tag;
 wire [WID-1:0] exc16,exc32,exc64,exc128;
-Qupls5_pkg::flags_t flags16,flags32,flags64,flags128;
+flags_t flags16,flags32,flags64,flags128;
 integer n;
 genvar g,mm,xx;
 

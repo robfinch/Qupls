@@ -47,6 +47,8 @@ begin
 	fnIsAlu = 1'b0;
 	case(ir.opcode)
 	Qupls5_pkg::OP_PPC_ADDI:		fnIsAlu = 1'b1;
+	Qupls5_pkg::OP_PPC_ADDIC:		fnIsAlu = 1'b1;
+	Qupls5_pkg::OP_PPC_ADDICR:	fnIsAlu = 1'b1;
 	Qupls5_pkg::OP_PPC_ADDIS:		fnIsAlu = 1'b1;
 	Qupls5_pkg::OP_PPC_SUBFIC:	fnIsAlu = 1'b1;
 	Qupls5_pkg::OP_PPC_CMPI:		fnIsAlu = 1'b1;

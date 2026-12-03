@@ -58,7 +58,7 @@ input [WID-1:0] c;
 input [WID-1:0] i;
 input [WID-1:0] t;
 output reg [WID-1:0] o;
-output Qupls5_pkg::flags_t flags_o;
+output flags_t flags_o;
 output reg mul_done;
 
 wire [WID:0] zero = {WID+1{1'b0}};
@@ -71,7 +71,7 @@ reg [WID-1:0] prod32u, prod321u, prod322u;
 (* retiming_forward=4 *)
 reg [WID:0] bus;
 reg [WID:0] o2, o3, o4;
-Qupls5_pkg::flags_t flags,flags4;
+flags_t flags,flags4;
 
 Qupls5_pkg::micro_op_t ir1;
 always_ff @(posedge clk)
@@ -92,14 +92,14 @@ end
 
 always_ff @(posedge clk)
 begin
-	prod322 <= $signed({32{a[31]}},a[31:0]}) * $signed({{32{bi[31]}},bi[31:0]});
+	prod322 <= $signed({{32{a[31]}},a[31:0]}) * $signed({{32{bi[31]}},bi[31:0]});
 	prod321 <= prod322;
 	prod32 <= prod321;
 end
 
 always_ff @(posedge clk)
 begin
-	prod322u <= {32{a[31]}},a[31:0]} * {{32{bi[31]}},bi[31:0]};
+	prod322u <= {{32{a[31]}},a[31:0]} * {{32{bi[31]}},bi[31:0]};
 	prod321u <= prod322u;
 	prod32u <= prod321u;
 end
@@ -128,11 +128,11 @@ begin
 		Qupls5_pkg::FN31_MULLW:
 			begin
 				bus = prod32;
-				flags.ov = prod32[63:32] != {32{prod32[31]}};
+				flags.ovf = prod32[63:32] != {32{prod32[31]}};
 			end
-		Qupls5_pkg::FN31_MULLHW:
+		Qupls5_pkg::FN31_MULHW:
 			bus = prod32[31:0];
-		Qupls5_pkg::FN31_MULLHWU:
+		Qupls5_pkg::FN31_MULHWU:
 			bus = prod32u[31:0];
 		default:	bus = zero;
 		endcase
