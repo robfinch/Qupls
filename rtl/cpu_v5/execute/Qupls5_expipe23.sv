@@ -368,7 +368,7 @@ begin
 			end
 		default:
 			begin
-				o1 = alu_o;
+				o1 = alu_od;
 				flags_o = alu_flags;
 			end
 		endcase
