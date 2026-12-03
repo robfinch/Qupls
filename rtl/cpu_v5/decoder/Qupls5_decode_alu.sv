@@ -62,6 +62,13 @@ begin
 	Qupls5_pkg::OP_PPC_RLWIMI,
 	Qupls5_pkg::OP_PPC_RLDIC:
 		fnIsAlu = 1'b1;
+	Qupls5_pkg::OP_19:
+		casez(ir.func)
+		10'b?????00010:
+			fnIsAlu = 1'b1;
+		default:
+			fnIsAlu = 1'b0;
+		endcase
 	Qupls5_pkg::OP_31:
 		fnIsAlu = 1'b1;
 	default:

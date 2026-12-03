@@ -217,6 +217,7 @@ end
 // Register the request signals.
 always_ff @(posedge clk)
 	req_pRn <= req_pRnu;
+
 always_ff @(posedge clk)
 	req_pRnv <= req_pRnuv;
 

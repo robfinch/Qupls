@@ -903,7 +903,7 @@ begin
 			end
 		end
 	Qupls5_pkg::OP_19:
-		case(ir.func)
+		casez(ir.func)
 		Qupls5_pkg::FN19_BCLR,
 		Qupls5_pkg::FN19_BCCTR,
 		Qupls5_pkg::FN19_BCTAR:
@@ -928,6 +928,12 @@ begin
 					next_uop[0] = uop0;
 					next_uop[0].last = TRUE;
 				end
+			end
+		10'b?????00010:	// ADDIPCS
+			begin
+				next_count = 5'd1;
+				next_uop[0] = uop0;
+				next_uop[0].last = TRUE;
 			end
 		default:
 			begin

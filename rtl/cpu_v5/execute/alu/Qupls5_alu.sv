@@ -238,25 +238,25 @@ generate begin : gBlfd
 				case(ir.func[3:1])
 				3'd0:
 					begin
-						bfst = ir.func[10:4];
+						bfst = ir.func[9:4];
 						bfnd = 6'd63;
 						sh = {ir.Rs2,ir.func[0]};
 					end
 				3'd1:	
 					begin
-						bfnd = ir.func[10:4];
+						bfnd = ir.func[9:4];
 						bfst = 6'd0;
 						sh = {ir.Rs2,ir.func[0]};
 					end
 				3'd2:
 					begin
-						bfst = ir.func[10:4];
+						bfst = ir.func[9:4];
 						bfnd = 7'd63 - {ir.Rs2,ir.func[0]};
 						sh = {ir.Rs2,ir.func[0]};
 					end
 				3'd3:
 					begin
-						bfst = ir.func[10:4];
+						bfst = ir.func[9:4];
 						bfnd = 7'd63 - {ir.Rs2,ir.func[0]};
 						sh = {ir.Rs2,ir.func[0]};
 					end
@@ -264,24 +264,24 @@ generate begin : gBlfd
 					begin
 						if (ir.func[0]) begin
 							bfst = 7'd0;
-							bfnd = ir.func[10:4];
+							bfnd = ir.func[9:4];
 							sh = b[5:0];
 						end
 						else begin
-							bfst = ir.func[10:4];
+							bfst = ir.func[9:4];
 							bfnd = 7'd63;
 							sh = b[5:0];
 						end
 					end
 				default:
 					begin
-						bfst = ir.func[10:4];
+						bfst = ir.func[9:4];
 						bfnd = 6'd63;
 					end
 				endcase
 			end
 			else begin
-				bfst = ir.func[10:5];
+				bfst = ir.func[9:5];
 				bfnd = ir.func[ 4:0];
 			end
 			bmask = 64'd0;
@@ -743,6 +743,14 @@ begin
 			bus = bfldo;
 			did_op = TRUE;
 		end
+	Qupls5_pkg::OP_19:
+		casez(ir.func)
+		10'b?????00010:	// ADDIPCS
+			begin
+				bus = ir.ip + {{30{ir.imm[33]}},ir.imm[33:0],16'd0};
+				did_op = TRUE;
+			end
+		endcase
 	Qupls5_pkg::OP_31:
 		casez(ir.func)
 		Qupls5_pkg::FN31_MTSPR:
@@ -767,6 +775,288 @@ begin
 					ov = fnAddOverflow(aa + bb,aa,bb);
 				else
 					ov = fnAddOverflow(aa + bb,aa[31:0],bb[31:0]);
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (ov)
+						bus[31] = 1'b1;
+					bus[30] = ov;
+					bus[20] = bus[31];	// 32-bit overflow flag
+					bus[19] = bus[30];	
+				end
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_ADDC,Qupls5_pkg::FN31_ADDCO:
+			begin
+				if (ir.l) begin
+					aa = a;
+					bb = b;
+					bus = a + b;
+				end
+				else begin
+					aa = {{32{a[31]}},a[31:0]};
+					bb = {{32{b[31]}},b[31:0]};
+				end
+				bus = aa + bb;
+				cy = bus[WID];
+				if (ir.l)
+					ov = fnAddOverflow(aa + bb,aa,bb);
+				else
+					ov = fnAddOverflow(aa + bb,aa[31:0],bb[31:0]);
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (ov)
+						bus[31] = 1'b1;
+					bus[30] = ov;
+					bus[29] = cy;
+					bus[20] = bus[31];	// 32-bit overflow flag
+					bus[19] = bus[30];	
+					bus[18] = cy;				// 32-bit carry flag
+				end
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_ADDE,Qupls5_pkg::FN31_ADDEO:
+			begin
+				if (ir.l) begin
+					aa = a;
+					bb = b;
+					bus = a + b;
+					bus = aa + bb + c[29];
+				end
+				else begin
+					aa = {{32{a[31]}},a[31:0]};
+					bb = {{32{b[31]}},b[31:0]};
+					bus = aa + bb + c[18];
+				end
+				cy = bus[WID];
+				if (ir.l)
+					ov = fnAddOverflow(aa + bb + c[29],aa,bb);
+				else
+					ov = fnAddOverflow(aa + bb + c[18],aa[31:0],bb[31:0]);
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (ov)
+						bus[31] = 1'b1;
+					bus[30] = ov;
+					bus[29] = cy;
+					bus[20] = bus[31];	// 32-bit overflow flag
+					bus[19] = bus[30];	
+					bus[18] = cy;				// 32-bit carry flag
+				end
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_ADDME,Qupls5_pkg::FN31_ADDMEO:
+			begin
+				if (ir.l) begin
+					aa = a;
+					bb = b;
+					bus = aa - 64'd1 + c[29];
+				end
+				else begin
+					aa = {{32{a[31]}},a[31:0]};
+					bb = {{32{b[31]}},b[31:0]};
+					bus = aa - 64'd1 + c[18];
+				end
+				cy = bus[WID];
+				if (ir.l)
+					ov = fnAddOverflow(aa - 64'd1 + c[29],aa,bb);
+				else
+					ov = fnAddOverflow(aa - 64'd1 + c[18],aa[31:0],bb[31:0]);
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (ov)
+						bus[31] = 1'b1;
+					bus[30] = ov;
+					bus[29] = cy;
+					bus[20] = bus[31];	// 32-bit overflow flag
+					bus[19] = bus[30];	
+					bus[18] = cy;				// 32-bit carry flag
+				end
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_ADDZE,Qupls5_pkg::FN31_ADDZEO:
+			begin
+				if (ir.l) begin
+					aa = a;
+					bb = b;
+					bus = aa + c[29];
+				end
+				else begin
+					aa = {{32{a[31]}},a[31:0]};
+					bb = {{32{b[31]}},b[31:0]};
+					bus = aa + c[18];
+				end
+				cy = bus[WID];
+				if (ir.l)
+					ov = fnAddOverflow(aa + c[29],aa,bb);
+				else
+					ov = fnAddOverflow(aa + c[18],aa[31:0],bb[31:0]);
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (ov)
+						bus[31] = 1'b1;
+					bus[30] = ov;
+					bus[29] = cy;
+					bus[20] = bus[31];	// 32-bit overflow flag
+					bus[19] = bus[30];	
+					bus[18] = cy;				// 32-bit carry flag
+				end
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_ADDEX:
+			begin
+				if (ir.l) begin
+					aa = a;
+					bb = b;
+					bus = aa + bb + c[30];
+				end
+				else begin
+					aa = {{32{a[31]}},a[31:0]};
+					bb = {{32{b[31]}},b[31:0]};
+					bus = aa + bb + c[20];
+				end
+				cy = bus[WID];
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (~ir.func[9]) begin
+						bus[30] = cy;
+						bus[20] = cy;	// 32-bit overflow flag
+					end
+					else
+						bus[20] = cy;
+				end
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_SUBF,Qupls5_pkg::FN31_SUBFO:
+			begin
+				if (ir.l) begin
+					aa = a;
+					bb = b;
+					bus = b - a;
+				end
+				else begin
+					aa = {{32{a[31]}},a[31:0]};
+					bb = {{32{b[31]}},b[31:0]};
+				end
+				bus = bb - aa;
+				cy = bus[WID];
+				if (ir.l)
+					ov = fnSubOverflow(bb-aa,bb,aa);
+				else
+					ov = fnSubOverflow(bb-aa,bb[31:0],aa[31:0]);
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (ov)
+						bus[31] = 1'b1;
+					bus[30] = ov;
+					bus[20] = bus[31];	// 32-bit overflow flag
+					bus[19] = bus[30];	
+				end
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_SUBFC,Qupls5_pkg::FN31_SUBFCO:
+			begin
+				if (ir.l) begin
+					aa = a;
+					bb = b;
+					bus = b - a;
+				end
+				else begin
+					aa = {{32{a[31]}},a[31:0]};
+					bb = {{32{b[31]}},b[31:0]};
+				end
+				bus = bb - aa;
+				cy = bus[WID];
+				if (ir.l)
+					ov = fnSubOverflow(bb-aa,bb,aa);
+				else
+					ov = fnSubOverflow(bb-aa,bb[31:0],aa[31:0]);
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (ov)
+						bus[31] = 1'b1;
+					bus[30] = ov;
+					bus[29] = cy;
+					bus[20] = bus[31];	// 32-bit overflow flag
+					bus[19] = bus[30];	
+					bus[18] = cy;				// 32-bit carry flag
+				end
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_SUBFE,Qupls5_pkg::FN31_SUBFEO:
+			begin
+				if (ir.l) begin
+					aa = a;
+					bb = b;
+					bus = bb - aa + c[29];
+				end
+				else begin
+					aa = {{32{a[31]}},a[31:0]};
+					bb = {{32{b[31]}},b[31:0]};
+					bus = bb - aa + c[18];
+				end
+				cy = bus[WID];
+				if (ir.l)
+					ov = fnSubOverflow(bb-aa+c[29],bb,aa);
+				else
+					ov = fnSubOverflow(bb-aa+c[18],bb[31:0],aa[31:0]);
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (ov)
+						bus[31] = 1'b1;
+					bus[30] = ov;
+					bus[29] = cy;
+					bus[20] = bus[31];	// 32-bit overflow flag
+					bus[19] = bus[30];	
+					bus[18] = cy;				// 32-bit carry flag
+				end
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_SUBFME,Qupls5_pkg::FN31_SUBFMEO:
+			begin
+				if (ir.l) begin
+					aa = a;
+					bb = b;
+					bus = -64'd1 - aa + c[29];
+				end
+				else begin
+					aa = {{32{a[31]}},a[31:0]};
+					bb = {{32{b[31]}},b[31:0]};
+					bus = -64'd1 - aa + c[18];
+				end
+				cy = bus[WID];
+				if (ir.l)
+					ov = fnSubOverflow(-64'd1-aa+c[29],bb,aa);
+				else
+					ov = fnSubOverflow(-64'd1-aa+c[18],bb[31:0],aa[31:0]);
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (ov)
+						bus[31] = 1'b1;
+					bus[30] = ov;
+					bus[29] = cy;
+					bus[20] = bus[31];	// 32-bit overflow flag
+					bus[19] = bus[30];	
+					bus[18] = cy;				// 32-bit carry flag
+				end
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_SUBFZE,Qupls5_pkg::FN31_SUBFZEO:
+			begin
+				if (ir.l) begin
+					aa = a;
+					bb = b;
+					bus = -aa + c[29];
+				end
+				else begin
+					aa = {{32{a[31]}},a[31:0]};
+					bb = {{32{b[31]}},b[31:0]};
+					bus = -aa + c[18];
+				end
+				cy = bus[WID];
+				if (ir.l)
+					ov = fnSubOverflow(-aa+c[29],bb,aa);
+				else
+					ov = fnSubOverflow(-aa+c[18],bb[31:0],aa[31:0]);
 				if (ir.bo==5'd1) begin
 					bus = c;
 					if (ov)
@@ -887,7 +1177,7 @@ begin
 			end
 		10'b??????1111:	// ISEL
 			begin
-				bus = c[ir.func[10:5]] ? a : b;
+				bus = c[ir.func[9:5]] ? a : b;
 				did_op = TRUE;
 			end
 		endcase

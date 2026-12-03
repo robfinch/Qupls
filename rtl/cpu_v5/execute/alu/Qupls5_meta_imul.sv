@@ -41,7 +41,8 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_meta_imul(rst, clk, stomp, rse_i, rse_o, lane, cptgt, z, o, we_o, mul_done);
+module Qupls5_meta_imul(rst, clk, stomp, rse_i, rse_o, lane, cptgt, z,
+	o, flags_o, we_o, mul_done);
 parameter WID=$bits(cpu_types_pkg::value_t); 
 input rst;
 input clk;
@@ -54,6 +55,7 @@ input z;
 output reg [WID-1:0] o;
 output reg [WID/8:0] we_o;
 output reg mul_done;
+output Qupls5_pkg::flags_t flags_o;
 
 Qupls5_pkg::reservation_station_entry_t rse1,rse2,rse3,rse4;
 Qupls5_pkg::memsz_t prc;
@@ -82,6 +84,7 @@ wire o64_tag, o128_tag;
 reg [WID-1:0] o1;
 reg o1_tag;
 wire [WID-1:0] exc16,exc32,exc64,exc128;
+Qupls5_pkg::flags_t flags16,flags32,flags64,flags128;
 integer n;
 genvar g,mm,xx;
 
@@ -100,6 +103,7 @@ generate begin : g16
 			.i(i),
 			.t(t[g*16+15:g*16]),
 			.o(o16[g*16+15:g*16]),
+			.flags_o(flags16),
 			.mul_done()
 		);
 end
@@ -120,6 +124,7 @@ generate begin : g32
 			.i(i),
 			.t(t[g*32+31:g*32]),
 			.o(o32[g*32+31:g*32]),
+			.flags_o(flags32),
 			.mul_done()
 		);
 end
@@ -140,6 +145,7 @@ generate begin : g64
 			.i(i),
 			.t(t[g*64+63:g*64]),
 			.o(o64[g*64+63:g*64]),
+			.flags_o(flags64),
 			.mul_done()
 		);
 end
@@ -161,6 +167,7 @@ generate begin : g128
 			.i(i),
 			.t(t[g*128+127:g*128]),
 			.o(o128[g*128+127:g*128]),
+			.flags_o(flags128),
 			.mul_done()
 		);
 end
@@ -170,18 +177,20 @@ always_comb
 begin
 	if (Qupls5_pkg::SUPPORT_PREC)
 		case(prc)
-		Qupls5_pkg::wyde:		begin o1 = o16; end
-		Qupls5_pkg::tetra:	begin o1 = o32; end
-		Qupls5_pkg::octa:		begin o1 = o64; end
-		Qupls5_pkg::hexi:		begin o1 = o128; end
+		Qupls5_pkg::wyde:		begin o1 = o16; flags_o = flags16; end
+		Qupls5_pkg::tetra:	begin o1 = o32; flags_o = flags32; end
+		Qupls5_pkg::octa:		begin o1 = o64; flags_o = flags64; end
+		Qupls5_pkg::hexi:		begin o1 = o128; flags_o = flags128; end
 		default:	begin o1 = o128; end
 		endcase
 	else begin
 		if (WID==64) begin
 			o1 = o64;
+			flags_o = flags64;
 		end
 		else begin
 			o1 = o128;
+			flags_o = flags128;
 		end
 	end
 end
@@ -252,7 +261,7 @@ generate begin : gCptgt
 	for (mm = 0; mm < WID/8; mm = mm + 1) begin
     always_comb
     begin
-    	if (stomp_con[4]||rse_o.uop.opcode==Qupls5_pkg::OP_NOP)
+    	if (stomp_con[4]||Qupls5_pkg::fnIsNop(rse_o.uop))
         o[mm*8+7:mm*8] = t1[mm*8+7:mm*8];
       else if (cptgt1[mm])
         o[mm*8+7:mm*8] = z1 ? 8'h00 : t1[mm*8+7:mm*8];

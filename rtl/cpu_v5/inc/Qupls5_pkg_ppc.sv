@@ -3332,7 +3332,7 @@ begin
 			fnMapRawToUop.dst = raw[0];
 		end
 	Qupls5_pkg::OP_19:
-		case(raw[10:1])
+		casez(raw[10:1])
 		Qupls5_pkg::FN19_BCLR:
 			begin
 				fnMapRawToUop.func = raw[10:1];
@@ -3371,6 +3371,14 @@ begin
 				fnMapRawToUop.src[0] = 1'b1;
 				fnMapRawToUop.src[3] = raw[0];
 				fnMapRawToUop.dst = raw[0];
+			end	
+		10'b?????00010:
+			begin
+				fnMapRawToUop.func = raw[10:1];
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.imm = {{18{raw[15]}},raw[15:6],raw[20:16],raw[0]};
+				fnMapRawToUop.src[3] = 1'b1;
+				fnMapRawToUop.dst = 1'b1;
 			end
 		endcase
 	Qupls5_pkg::OP_31:
