@@ -44,7 +44,7 @@ import Qupls5_pkg::*;
 
 module Qupls5_alu(rst, clk, clk2x, chunk, cr0, ld, ir, div, Ra, a, b, bi, c,
 	a_flags, b_flags, c_flags, t_flags, i, t, qres, capa, capa_flags,
-	mask, cs, pc, pcc, csr, cpl, coreno, canary, velsz, o, o_flags, exc_o, did_op);
+	mask, cs, pc, pcc, csr, cpl, coreno, canary, velsz, o, flags_o, exc_o, did_op);
 parameter PIPE = 3'd0;
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
 parameter SUPPORT_SHIFT0 = Qupls5_pkg::SUPPORT_SHIFT0;
@@ -103,7 +103,7 @@ input [WID-1:0] coreno;
 input [WID-1:0] canary;
 input [63:0] velsz;
 output reg [WID-1:0] o;
-output flags_t o_flags;
+output flags_t flags_o;
 output Qupls5_pkg::cause_code_t exc_o;
 output reg did_op;
 
@@ -612,7 +612,7 @@ begin
 	exc = Qupls5_pkg::FLT_NONE;
 	bus = {(WID/16){16'h0000}};
 	bus_nan = 1'b0;
-	o_flags = t_flags;
+	flags_o = t_flags;
 	dt = 3'd0;
 	elesz = (velsz >> {dt,3'b0}) & 8'hff;
 	cr = 3'b0;
@@ -1183,14 +1183,14 @@ begin
 		endcase
 /*
 				did_op = TRUE;
-				o_flags.inx = FALSE;
-				o_flags.unf = FALSE;
-				o_flags.ovf = FALSE;
-				o_flags.dbz = FALSE;
-				o_flags.inv = FALSE;
-				o_flags.cry = FALSE;
-				o_flags.ptr = FALSE;
-				o_flags.cap = FALSE;
+				flags_o.inx = FALSE;
+				flags_o.unf = FALSE;
+				flags_o.ovf = FALSE;
+				flags_o.dbz = FALSE;
+				flags_o.inv = FALSE;
+				flags_o.cry = FALSE;
+				flags_o.ptr = FALSE;
+				flags_o.cap = FALSE;
 			end
 */			
 	default:	bus = {(WID/16){16'hDEAD}};

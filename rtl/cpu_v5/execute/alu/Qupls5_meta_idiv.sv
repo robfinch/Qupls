@@ -35,10 +35,11 @@
 // ============================================================================
 
 import const_pkg::*;
+import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_meta_idiv(rst, clk, clk2x, stomp, rse_i, rse_o, ld, lane, prc, ir,
-	cptgt, z, qres, o, we_o, div_done, div_dbz, exc,
+	cptgt, z, qres, o, flags_o, we_o, div_done, div_dbz, exc,
 		q_rst, q_trigger, q_rd, q_wr, q_addr, q_rd_data, q_wr_data);
 parameter ALU0 = 1'b0;
 parameter WID=$bits(cpu_types_pkg::value_t); 
@@ -56,6 +57,7 @@ input [7:0] cptgt;
 input z;
 input [WID-1:0] qres;
 output reg [WID-1:0] o;
+output cpu_types_pkg::flags_t flags_o;
 output [WID/8:0] we_o;
 output reg div_done;
 output div_dbz;
@@ -103,6 +105,7 @@ wire [WID/32-1:0] div_done32;
 wire [WID/64-1:0] div_done64;
 wire [WID/128-1:0] div_done128;
 wire que_done;
+wire dbz64;
 integer n;
 genvar g,mm,xx;
 
@@ -180,7 +183,7 @@ generate begin : g64
 			.t(t[g*64+63:g*64]),
 			.o(o64[g*64+63:g*64]),
 			.div_done(div_done64[g]),
-			.div_dbz(),
+			.div_dbz(dbz64),
 			.exc_o(exc64[g*8+7:g*8])
 		);
 
@@ -266,6 +269,7 @@ Qupls5_alu #(.WID(128), .ALU0(ALU0)) ualu128
 
 always_comb
 begin
+	flags_o = 8'h00;
 	if (WID==64 && ir.opcode==Qupls5_pkg::OP_R3O && ir.func >= Qupls5_pkg::FN_PEEKQ && ir.func <= Qupls5_pkg::FN_WRITEQ) begin
 		o1 = oq;
 	end
@@ -280,6 +284,8 @@ begin
 	else begin
 		if (WID==64) begin
 			o1 = o64;
+			flags_o = 8'h00;
+			flags_o.dbz = dbz64;
 		end
 		else begin
 			o1 = o128;

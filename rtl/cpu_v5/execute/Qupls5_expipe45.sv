@@ -36,10 +36,11 @@
 // ============================================================================
 
 import const_pkg::*;
+import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_expipe45(rst, clk, clk3x, idle, stomp, rse_i, rse_o, rm, ddc,
-	z, cptgt, o, sto, ust, otag, we_o, done, exc,
+	z, cptgt, o, flags_o, sto, ust, otag, we_o, done, exc,
 	tlb_v, adr, adrv, agen_rse, stall,
 	mem_rse_i, mem_done_i, mem_res_i, mem_flags_i);
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
@@ -62,6 +63,7 @@ input uc64_capability_t ddc;
 input z;
 input [WID-1:0] cptgt;
 output reg [WID-1:0] o;
+output cpu_types_pkg::flags_t flags_o;
 output reg otag;
 output reg [WID-1:0] sto;
 output reg ust;
@@ -101,6 +103,7 @@ reg [WID/8-1:0] exc_mask;
 reg idiv_ld, tex_ld;
 wire idiv_done, tex_done1;
 reg tex_done;
+cpu_types_pkg::flags_t alu_flags, idiv_flags;
 
 reg excv = INV;
 cpu_types_pkg::address_t as, bs, bsv;
@@ -336,6 +339,7 @@ Qupls5_meta_alu #(.PIPE(PIPE)) umalu1
 	.cpl(cpl),
 	.canary(canary),
 	.o(alu_o64),
+	.flags_o(alu_flags),
 	.cp_o(),
 	.we_o(alu_we),
 	.exc(alu_exc),
@@ -437,6 +441,7 @@ Qupls5_meta_idiv uidiv0
 	.cptgt(8'h00),
 	.z(1'b0),
 	.o(idiv_o),
+	.flags_o(idiv_flags),
 	.we_o(idiv_we),
 	.div_done(idiv_done),
 	.div_dbz(idiv_dbz),
@@ -454,6 +459,7 @@ Qupls5_meta_idiv uidiv0
 else begin
 	assign idiv0_done = TRUE;
 	assign idiv0_dbz = FALSE;
+	assign idiv_flags = 8'h00;
 	assign idiv0_res = value_zero;
 	assign q_rst = 16'd0;
 	assign q_trigger = 16'd0;
@@ -467,7 +473,7 @@ endgenerate
 
 generate begin : gISqrt
 if (SUPPORT_ISQRT)
-	Qupls5_meta_isqrt uimul0
+	Qupls5_meta_isqrt uisqrt0
 	(
 		.rst(irst),
 		.clk(clk),
@@ -519,6 +525,7 @@ always_comb
 begin
 	done64 = FALSE;
 	exc64 = {8{Qupls5_pkg::FLT_NONE}};
+	flags_o = 8'h00;
 	case(ir.opcode)
 	Qupls5_pkg::OP_PPC_ADDI,Qupls5_pkg::OP_PPC_ADDIS,
 	Qupls5_pkg::OP_PPC_ANDI,Qupls5_pkg::OP_PPC_ANDIS,
@@ -527,11 +534,13 @@ begin
 		begin
 			done64 = TRUE;
 			o1 = alu_o64;
+			flags_o = alu_flags;
 		end
 	Qupls5_pkg::OP_31:
 		begin
 			done64 = TRUE;
 			o1 = alu_o64;
+			flags_o = alu_flags;
 		end
 	/*
 	Qupls5_pkg::OP_DIVI,Qupls5_pkg::OP_DIVUI:
@@ -571,6 +580,7 @@ begin
 	default:
 		begin
 			o1 = alu_o64;
+			flags_o = alu_flags;
 			done64 = TRUE;
 		end
 	endcase

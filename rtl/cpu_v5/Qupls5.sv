@@ -433,6 +433,7 @@ reg sau0_bank;
 value_t sau0_cmpo;
 Qupls5_pkg::pc_address_ex_t sau0_pc;
 value_t [5:0] xpipe_res;
+cpu_types_pkg::flags_t [5:0] xpipe_flags;
 wire [255:0] cap_xpipe_res;
 cpu_types_pkg::flags_t cap_xpipe_res_flags;
 rob_ndx_t sau0_id;
@@ -3346,7 +3347,7 @@ Qupls5_func_result_queue ufrq0
 	.rd_i(fuq_rd[0]),
 	.we_i(xpipe0_we),
 	.rse_i(xpipe_rseo[0]),
-	.tag_i(xpipe_rseo[0].arg[3].flags),
+	.tag_i(xpipe_flags[0]),
 	.res_i(xpipe_res[0]),
 	.we_o(fuq_we[0]),
 	.pRt_o(fuq_pRt[0]),
@@ -3366,7 +3367,7 @@ Qupls5_func_result_queue ufrq1
 	.rd_i(fuq_rd[1]),
 	.we_i(xpipe1_we),
 	.rse_i(xpipe_rseo[1]),
-	.tag_i(xpipe_rseo[1].arg[3].flags),
+	.tag_i(xpipe_flags[1]),
 	.res_i(xpipe_res[1]),
 	.we_o(fuq_we[1]),
 	.pRt_o(fuq_pRt[1]),
@@ -3388,7 +3389,7 @@ Qupls5_func_result_queue ufrq2
 	.rd_i(fuq_rd[2]),
 	.we_i(xpipe2_we),
 	.rse_i(xpipe_rseo[2]),
-	.tag_i(xpipe_rseo[2].arg[3].flags),
+	.tag_i(xpipe_flags[2]),
 	.res_i(xpipe_res[2]),
 	.we_o(fuq_we[2]),
 	.pRt_o(fuq_pRt[2]),
@@ -3414,7 +3415,7 @@ Qupls5_func_result_queue ufrq3
 	.rd_i(fuq_rd[3]),
 	.we_i(xpipe3_we),
 	.rse_i(xpipe_rseo[3]),
-	.tag_i(xpipe_rseo[3].arg[3].flags),
+	.tag_i(xpipe_flags[3]),
 	.res_i(xpipe_res[3]),
 	.we_o(fuq_we[3]),
 	.pRt_o(fuq_pRt[3]),
@@ -3440,7 +3441,7 @@ Qupls5_func_result_queue ufrq4
 	.rd_i(fuq_rd[4]),
 	.we_i(xpipe4_we),
 	.rse_i(xpipe_rseo[4]),
-	.tag_i(xpipe_rseo[4].arg[3].flags),
+	.tag_i(xpipe_flags[4]),
 	.res_i(xpipe_res[4]),
 	.we_o(fuq_we[4]),
 	.pRt_o(fuq_pRt[4]),
@@ -3466,7 +3467,7 @@ Qupls5_func_result_queue ufrq5
 	.rd_i(fuq_rd[5]),
 	.we_i(xpipe5_we),
 	.rse_i(xpipe_rseo[5]),
-	.tag_i(xpipe_rseo[5].arg[3].flags),
+	.tag_i(xpipe_flags[5]),
 	.res_i(xpipe_res[5]),
 	.we_o(fuq_we[5]),
 	.pRt_o(fuq_pRt[5]),
@@ -3493,7 +3494,7 @@ Qupls5_cap_func_result_queue ucapfrq1
 	.rd_i(cap_fuq_rd),
 	.we_i(cap_xpipe_we),
 	.rse_i(cap_xpipe_rseo),
-	.tag_i(cap_xpipe_rseo.arg[3].flags),
+	.tag_i(cap_xpipe_flags),
 	.res_i(cap_xpipe_res),
 	.we_o(cap_fuq_we),
 	.pRt_o(cap_fuq_pRt),
@@ -4555,6 +4556,7 @@ Qupls5_expipe01 #(.PIPE(3'd0)) uxpipe0
 	.z(sau0_predz),
 	.cptgt(xpipe0_cptgt),
 	.o(xpipe_res[0]),
+	.flags_o(xpipe_flags[0]),
 	.csr(csr_res0),
 	.cpl(cr0.pl),
 	.sto(),
@@ -4574,6 +4576,7 @@ Qupls5_expipe01 #(.PIPE(3'd0)) uxpipe0
 	.fcu_adr(fcu_res0)
 );
 else begin
+	assign xpipe_flags[0] = 8'h00;
 	assign xpipe_rseo[0] = {$bits(reservation_station_entry_t){1'b0}};
 	assign xpipe0_we = 9'd0;
 	assign xpipe_res[0] = 64'd0;
@@ -4599,6 +4602,7 @@ Qupls5_expipe01 #(.PIPE(3'd1)) uxpipe1
 	.z(sau1_predz),
 	.cptgt(xpipe1_cptgt),
 	.o(xpipe_res[1]),
+	.flags_o(xpipe_flags[1]),
 	.csr(csr_res1),
 	.cpl(cr0.pl),
 	.sto(),
@@ -4618,6 +4622,7 @@ Qupls5_expipe01 #(.PIPE(3'd1)) uxpipe1
 	.fcu_adr(fcu_res1)
 );
 else begin
+	assign xpipe_flags[1] = 8'h00;
 	assign xpipe_rseo[1] = {$bits(reservation_station_entry_t){1'b0}};
 	assign xpipe1_we = 9'd0;
 	assign xpipe_res[1] = 64'd0;
@@ -4647,6 +4652,7 @@ Qupls5_expipe23 #(.PIPE(3'd2)) uxpipe2
 	.z(),
 	.cptgt(xpipe2_cptgt),
 	.o(xpipe_res[2]),
+	.flags_o(xpipe_flags[2]),
 	.sto(),
 	.ust(),
 	.otag(),
@@ -4658,6 +4664,7 @@ Qupls5_expipe23 #(.PIPE(3'd2)) uxpipe2
 	.agen_rse()
 );
 else begin
+	assign xpipe_flags[2] = 8'h00;
 	assign xpipe_rseo[2] = {$bits(reservation_station_entry_t){1'b0}};
 	assign xpipe2_we = 9'd0;
 	assign xpipe_res[2] = 64'd0;
@@ -4680,6 +4687,7 @@ Qupls5_expipe23 #(.PIPE(3'd3)) uxpipe3
 	.z(),
 	.cptgt(xpipe3_cptgt),
 	.o(xpipe_res[3]),
+	.flags_o(xpipe_flags[3]),
 	.sto(),
 	.ust(),
 	.otag(),
@@ -4691,6 +4699,7 @@ Qupls5_expipe23 #(.PIPE(3'd3)) uxpipe3
 	.agen_rse()
 );
 else begin
+	assign xpipe_flags[3] = 8'h00;
 	assign xpipe_rseo[3] = {$bits(reservation_station_entry_t){1'b0}};
 	assign xpipe3_we = 9'd0;
 	assign xpipe_res[3] = 64'd0;
@@ -4715,6 +4724,7 @@ Qupls5_expipe45 #(.PIPE(3'd4)) uxpipe4
 	.z(),
 	.cptgt(xpipe4_cptgt),
 	.o(xpipe_res[4]),
+	.flags_o(xpipe_flags[4]),
 	.sto(),
 	.ust(),
 	.otag(),
@@ -4731,6 +4741,7 @@ Qupls5_expipe45 #(.PIPE(3'd4)) uxpipe4
 	.mem_flags_i(dram0_oper.oper.flags)
 );
 else begin
+	assign xpipe_flags[4] = 8'h00;
 	assign xpipe_rseo[4] = {$bits(reservation_station_entry_t){1'b0}};
 	assign xpipe4_we = 9'd0;
 	assign xpipe_res[4] = 64'd0;
@@ -4758,6 +4769,7 @@ Qupls5_expipe45 #(.PIPE(3'd5)) uxpipe5
 	.z(),
 	.cptgt(xpipe5_cptgt),
 	.o(xpipe_res[5]),
+	.flags_o(xpipe_flags[5]),
 	.sto(),
 	.ust(),
 	.otag(),
@@ -4774,6 +4786,7 @@ Qupls5_expipe45 #(.PIPE(3'd5)) uxpipe5
 	.mem_flags_i(dram1_oper.oper.flags)
 );
 else begin
+	assign xpipe_flags[5] = 8'h00;
 	assign xpipe_rseo[5] = {$bits(reservation_station_entry_t){1'b0}};
 	assign xpipe5_we = 9'd0;
 	assign xpipe_res[5] = 64'd0;

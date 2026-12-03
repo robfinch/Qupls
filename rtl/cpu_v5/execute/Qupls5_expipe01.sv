@@ -42,7 +42,7 @@ import const_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_expipe01(rst, clk, clk3x, idle, stomp, rse_i, rse_o, rm,
-	z, cptgt, o, csr, cpl, canary, sto, ust, otag, we_o, exc,
+	z, cptgt, o, flags_o, csr, cpl, canary, sto, ust, otag, we_o, exc,
 	tlb_v, adr, adrv, agen_rse,
 	fcu_rse, cr0, ic_irq, irq_sn, takb, fcu_adr);
 parameter WID=Qupls5_pkg::SUPPORT_QUAD_PRECISION|Qupls5_pkg::SUPPORT_CAPABILITIES ? 128 : 64;
@@ -63,6 +63,7 @@ input [WID-1:0] csr;
 input [7:0] cpl;
 input [WID-1:0] canary;
 output reg [WID-1:0] o;
+output cpu_types_pkg::flags_t flags_o;
 output reg otag;
 output reg [WID-1:0] sto;
 output reg ust;
@@ -123,6 +124,7 @@ wire [0:0] ust64;
 wire [7:0] sr64, sr128;
 reg done16, done32, done64, done128;
 reg alu_did_op, alu_did_opd;
+cpu_types_pkg::flags_t alu_flags;
 wire [8:0] fcu_we;
 genvar g,mm;
 
@@ -193,6 +195,7 @@ Qupls5_meta_alu #(.PIPE(PIPE)) umalu1
 	.cpl(cpl),
 	.canary(canary),
 	.o(alu_o),
+	.flags_o(alu_flags),
 	.cp_o(),
 	.we_o(alu_we),
 	.exc(alu_exc),
@@ -206,6 +209,8 @@ Qupls5_meta_alu #(.PIPE(PIPE)) umalu1
 
 always_comb
 	o1 = alu_o;
+always_comb
+	flags_o = alu_flags;
 
 // Copy only the lanes specified in the mask to the target.
 

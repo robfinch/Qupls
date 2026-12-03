@@ -37,10 +37,11 @@
 // ============================================================================
 
 import const_pkg::*;
+import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_expipe23(rst, clk, clk3x, idle, stomp, rse_i, rse_o, rm,
-	z, cptgt, o, sto, ust, otag, we_o, done, exc,
+	z, cptgt, o, flags_o, sto, ust, otag, we_o, done, exc,
 	tlb_v, adr, adrv, agen_rse);
 parameter WID=Qupls5_pkg::SUPPORT_QUAD_PRECISION|Qupls5_pkg::SUPPORT_CAPABILITIES ? 128 : 64;
 parameter PIPE = 3'd2;
@@ -59,6 +60,7 @@ input [2:0] rm;
 input z;
 input [WID-1:0] cptgt;
 output reg [WID-1:0] o;
+output flags_t flags_o;
 output reg otag;
 output reg [WID-1:0] sto;
 output reg ust;
@@ -81,7 +83,6 @@ reg [WID-1:0] c;
 reg [WID-1:0] t;
 reg [WID-1:0] s;
 reg [WID-1:0] i;
-cpu_types_pkg::flags_t flags;
 aregno_t aRd_i;
 reg [4:0] stomp_con;	// stomp conveyor
 reg [WID/8:0] we,we1,we2;
@@ -91,6 +92,7 @@ wire [WID-1:0] alu_o;
 wire [WID/8:0] alu_we;
 wire [WID-1:0] alu_exc, alu_exc5;
 reg [WID/8-1:0] exc_mask;
+flags_t imul_flags, alu_flags;
 
 cpu_types_pkg::address_t as, bs;
 cpu_types_pkg::address_t res1;
@@ -223,6 +225,7 @@ Qupls5_meta_alu #(.PIPE(PIPE)) umalu1
 	.cpl(cpl),
 	.canary(canary),
 	.o(alu_o),
+	.flags_o(alu_flags),
 	.cp_o(),
 	.we_o(alu_we),
 	.exc(alu_exc),
@@ -323,6 +326,7 @@ if ((Qupls5_pkg::SUPPORT_IMUL2 && PIPE==3'd2) || (Qupls5_pkg::SUPPORT_IMUL3 && P
 		.cptgt(cptgt),
 		.z(imul0_predz),
 		.o(imul_res),
+		.flags_o(imul_flags),
 		.we_o(),
 		.mul_done()
 	);
@@ -330,6 +334,7 @@ else begin
 	assign imul0_res2 = {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
 	assign imul0_we = FALSE;
 	assign imul0_res = value_zero;
+	assign imul_flags = 8'h00;
 end
 end
 endgenerate
@@ -345,8 +350,28 @@ delay5 #(.WID($bits(Qupls5_pkg::reservation_station_entry_t))) udly7 (.clk(clk),
 
 always_comb
 begin
-	flags = 8'h00;
+	flags_o = 8'h00;
 	case(ir5.opcode)
+	Qupls5_pkg::OP_PPC_MULLI:
+		begin
+			o1 = imul_res;
+			flags_o = imul_flags;
+		end
+	Qupls5_pkg::OP_31:
+		case(ir5.func)
+		Qupls5_pkg::FN31_MULLW,
+		Qupls5_pkg::FN31_MULHWU,
+		Qupls5_pkg::FN31_MULHW:
+			begin
+				o1 = imul_res;
+				flags_o = imul_flags;
+			end
+		default:
+			begin
+				o1 = alu_o;
+				flags_o = alu_flags;
+			end
+		endcase
 	Qupls5_pkg::OP_63:
 		case(ir5.func)
 		FN63_FRCPA:	o1 = frcpa_od;
@@ -354,7 +379,10 @@ begin
 			o1 = alu_od;
 		endcase
 	default:
-		o1 = alu_od;
+	 begin
+			o1 = alu_od;
+			flags_o = alu_flags;
+		end
 	endcase
 end
 

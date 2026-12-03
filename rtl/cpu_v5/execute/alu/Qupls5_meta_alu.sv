@@ -40,10 +40,11 @@
 // ============================================================================
 
 import const_pkg::*;
+import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_meta_alu(rst, clk, rse_i, rse_o, lane, cptgt, z, stomp,
-	qres, cs, csr, cpl, canary, o, cp_o, we_o, exc,
+	qres, cs, csr, cpl, canary, o, flags_o, cp_o, we_o, exc,
 	fcu_rse_o, cr0, ic_irq, irq_sn, takb, adr);
 parameter PIPE = 3'd0;	
 parameter WID=$bits(cpu_types_pkg::value_t); 
@@ -62,6 +63,7 @@ input [7:0] cpl;
 input [WID-1:0] canary;
 input [WID-1:0] csr;
 output reg [WID-1:0] o;
+output flags_t flags_o;
 output checkpt_ndx_t cp_o;
 output reg [WID/8:0] we_o;			// extra bit for tag update
 output reg [WID-1:0] exc;
@@ -74,6 +76,7 @@ output cpu_types_pkg::value_t adr;
 
 reg [255:0] capa;
 cpu_types_pkg::flags_t capa_flags;
+cpu_types_pkg::flags_t flags64;
 reg [WID-1:0] a;
 reg [WID-1:0] b;
 reg [WID-1:0] bi;
@@ -296,7 +299,7 @@ reg [WID-1:0] c1;
 			.b_flags(8'h00),
 			.c_flags(8'h00),
 			.t_flags(8'h00),
-			.o_flags(),
+			.flags_o(),
 			.qres(qres[g*8+7:g*8]),
 			.cs(cs),
 			.pc(pc),
@@ -406,7 +409,7 @@ reg [WID-1:0] c1;
 			.b_flags(8'h00),
 			.c_flags(8'h00),
 			.t_flags(8'h00),
-			.o_flags(),
+			.flags_o(),
 			.qres(qres[g*16+15:g*16]),
 			.cs(cs),
 			.pc(pc),
@@ -493,7 +496,7 @@ reg [WID-1:0] c1;
 			.b_flags(8'h00),
 			.c_flags(8'h00),
 			.t_flags(8'h00),
-			.o_flags(),
+			.flags_o(),
 			.qres(qres[g*32+31:g*32]),
 			.cs(cs),
 			.pc(pc),
@@ -558,7 +561,7 @@ reg [WID-1:0] c1;
 			.b_flags(8'h00),
 			.c_flags(8'h00),
 			.t_flags(8'h00),
-			.o_flags(),
+			.flags_o(flags64),
 			.qres(qres[g*64+63:g*64]),
 			.cs(cs),
 			.pc(pc),
@@ -623,7 +626,7 @@ generate begin : g128
 			.b_flags(8'h00),
 			.c_flags(8'h00),
 			.t_flags(8'h00),
-			.o_flags(),
+			.flags_o(),
 			.qres(qres[g*128+127:g*128]),
 			.cs(cs),
 			.pc(pc),
@@ -639,6 +642,7 @@ endgenerate
 always_comb
 begin
 	o1 = zero;
+	flags_o = 8'h00;
 	exc1 = Qupls5_pkg::FLT_NONE;
 	if (Qupls5_pkg::SUPPORT_PREC) begin
 		case({isflt,issimd})
@@ -679,6 +683,7 @@ begin
 	else begin
 		if (WID==64) begin
 			o1 = o64|ro64;
+			flags_o = flags64;
 			exc1 = exc64;
 		end
 		else begin
