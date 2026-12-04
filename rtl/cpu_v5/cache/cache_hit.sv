@@ -43,7 +43,7 @@ module cache_hit(clk, adr, ndx, tag, valid, hit, rway, cv);
 parameter LINES=256;
 parameter WAYS=4;
 parameter AWID=32;
-parameter TAGBIT=14;
+parameter TAGBIT=12;
 input clk;
 input cpu_types_pkg::address_t adr;
 input [$clog2(LINES)-1:0] ndx;

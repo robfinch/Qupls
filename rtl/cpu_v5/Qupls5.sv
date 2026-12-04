@@ -972,7 +972,7 @@ reg dc_invline = 1'b0;
 reg dc_invall = 1'b0;
 reg ic_invline = 1'b0;
 reg ic_invall = 1'b0;
-ICacheLine ic_clinel,ic_clineh;
+ICacheLine ic_cline;
 ICacheLine ic_line_o;
 ICacheLine ic_dline;
 
@@ -982,7 +982,7 @@ address_t ic_miss_adr;
 asid_t ic_miss_asid;
 wire [1:0] ic_wway;
 
-wire [1023:0] ic_line;
+wire [511:0] ic_line;
 reg insnq0,insnq1,insnq2,insnq3;
 reg [MWIDTH-1:0] qd, cqd;
 reg [MWIDTH-1:0] qd_x,qd_d,qd_r,qd_q;
@@ -1602,8 +1602,7 @@ uic1
 	.ip_o(icpc),
 	.ihit_o(ihito),
 	.ihit(ihit),
-	.ic_line_lo_o(ic_clinel),
-	.ic_line_hi_o(ic_clineh),
+	.ic_line_o(ic_cline),
 	.ic_valid(ic_valid),
 	.miss_vadr(ic_miss_adr),
 	.miss_asid(ic_miss_asid),
@@ -1708,6 +1707,7 @@ Qupls5_btb ubtb1
 	.clk(clk),
 	.clk_en(advance_pipeline),
 	.en(1'b1),
+	.ihit(ihit),
 	.rclk(clk),
 	.micro_machine_active(1'b0),
 	.igrp(igrp),
@@ -2163,7 +2163,7 @@ always_comb pc0 = pcs[fet_stream];
 
 wire flush_fet;
 Qupls5_pkg::pc_address_ex_t misspc_fet, prev_ip;
-wire [1023:0] ic_line_fet;
+wire [511:0] ic_line_fet;
 pc_address_t ic_hwipc, hwipc_fet;
 wire micro_machine_active_fet;
 wire [31:0] carry_mod_fet;
@@ -2183,17 +2183,19 @@ always_ff @(posedge clk)
 	irq_in_ic <= irq_in;
 always_ff @(posedge clk)
 if (irst) begin
-	prev_ip <= {$bits(pc_address_ex_t){1'b0}};
+	prev_ip <= Qupls5_pkg::fnRstIP();
+	/*
 	prev_ip.stream <= 7'd1;
 	prev_ip.cap.offset <= Qupls5_pkg::RSTPC;
 	prev_ip.cap.top <= 65'h10000000000000000;
 	prev_ip.cap.base <= 64'd0;
 	prev_ip.cap.perms <= 24'hFFFFFF;
 	prev_ip.cap.otype <= 24'hFFFFFF;
+	*/
 end
 else begin
 	if (advance_pipeline)
-		prev_ip <= ip;
+		prev_ip <= pc;
 end
 
 pregno_t pred_reg;
@@ -2221,7 +2223,7 @@ Qupls5_instruction_buffer uib1
 	.buffered_streams(buffered_streams)
 );
 */
-assign ic_line = {ic_clineh.data,ic_clinel.data};
+assign ic_line = ic_cline.data;
 
 Qupls5_pipeline_fet ufet1
 (
@@ -2267,7 +2269,7 @@ Qupls5_pipeline_fet ufet1
 
 wire exti_nop;	
 wire new_cline_ext;
-wire [1023:0] cline_ext;
+wire [511:0] cline_ext;
 wire [2:0] uop_num_ext;
 wire [MWIDTH-1:0] alloc_chkpt;
 cpu_types_pkg::checkpt_ndx_t [MWIDTH-1:0] cndx;
@@ -2364,7 +2366,7 @@ Qupls5_pipeline_ext #(.MWIDTH(MWIDTH)) uiext1
 // This stage takes four clocks.
 // ----------------------------------------------------------------------------
 
-wire [1023:0] cline_mot;
+wire [511:0] cline_mot;
 Qupls5_pkg::micro_op_t [MAX_MICROOPS-1:0] uop_buf;
 wire [2:0] uop_mark [0:MAX_MICROOPS-1];
 wire [3:0] uop_head [0:MWIDTH-1];
@@ -2506,26 +2508,27 @@ always_ff @(posedge clk)
 	prnvd <= prnv;
 
 // Operand bus loading. Supplies the reservation stations.
-always_ff @(posedge clk)
+//always_ff @(posedge clk)
+always_comb
 begin
 	foreach (rf_oper[n37]) begin
-		rf_oper[n37] <= {$bits(Qupls5_pkg::operand_t){1'b0}};
-		rf_oper[n37].pRn <= rf_rego[n37];
-		rf_oper[n37].val <= rfo[n37];
-		rf_oper[n37].flags <= rfo_flags[n37];
-		rf_oper[n37].v <= rf_regvo[n37];
+		rf_oper[n37] = {$bits(Qupls5_pkg::operand_t){1'b0}};
+		rf_oper[n37].pRn = rf_rego[n37];
+		rf_oper[n37].val = rfo[n37];
+		rf_oper[n37].flags = rfo_flags[n37];
+		rf_oper[n37].v = rf_regvo[n37];
 	end
 	if (SUPPORT_CAPABILITIES)
 		foreach (cap_rf_oper[n37]) begin
-			cap_rf_oper[n37].pRn <= cap_rf_rego[n37];
-			cap_rf_oper[n37].val <= cap_rfo[n37];
-			cap_rf_oper[n37].flags <= cap_rfo_flags[n37];
-			cap_rf_oper[n37].v <= cap_rf_regvo[n37];
-			cap_rf_oper[n37].is_const <= FALSE;
-			cap_rf_oper[n37].z <= FALSE;
+			cap_rf_oper[n37].pRn = cap_rf_rego[n37];
+			cap_rf_oper[n37].val = cap_rfo[n37];
+			cap_rf_oper[n37].flags = cap_rfo_flags[n37];
+			cap_rf_oper[n37].v = cap_rf_regvo[n37];
+			cap_rf_oper[n37].is_const = FALSE;
+			cap_rf_oper[n37].z = FALSE;
 		end
 	foreach (rrl[n37])
-		rrl_r[n37] <= rrl[n37];
+		rrl_r[n37] = rrl[n37];
 end
 /*
 always_comb
@@ -4098,7 +4101,7 @@ Qupls5_stail ustail1
 
 pc_address_t tpc;
 always_comb
-	tpc = fcu_pc + 4'd6;
+	tpc = fcu_pc + 4'd4;
 
 // The branchmiss_pc works when the branch has been resolved. Mark the
 // appropriate stream live.
@@ -5813,6 +5816,7 @@ uxpipe0st
 (
 	.rst(irst),
 	.clk(clk),
+	.clk2x(clk2x_i),
 	.available(xpipe0_available),
 	.busy(rs_busy[0]),
 	.stall(xpipe0_full),
@@ -5936,6 +5940,7 @@ generate begin : gXpipe1Station
 		(
 			.rst(irst),
 			.clk(clk),
+			.clk2x(clk2x_i),
 			.available(xpipe1_available),
 			.busy(rs_busy[1]),
 			.stall(xpipe1_full),
@@ -5985,6 +5990,7 @@ generate begin : gXpipe2Station
 		(
 			.rst(irst),
 			.clk(clk),
+			.clk2x(clk2x_i),
 			.available(1'b1),
 			.busy(rs_busy[2]),
 			.stall(xpipe2_full),
@@ -6034,6 +6040,7 @@ generate begin : gXpipe3Station
 		(
 			.rst(irst),
 			.clk(clk),
+			.clk2x(clk2x_i),
 			.available(1'b1),
 			.busy(rs_busy[3]),
 			.stall(xpipe3_full),
@@ -6332,6 +6339,7 @@ uxpipe4st
 (
 	.rst(irst),
 	.clk(clk),
+	.clk2x(clk2x_i),
 	.available(1'b1),
 	.busy(rs_busy[4]),
 	.stall(!agen0_idle||xpipe4_stall),
@@ -6382,6 +6390,7 @@ uxpipe5st
 (
 	.rst(irst),
 	.clk(clk),
+	.clk2x(clk2x_i),
 	.available(1'b1),
 	.busy(rs_busy[5]),
 	.stall(!agen1_idle||xpipe5_stall),
@@ -8214,6 +8223,12 @@ begin
 end
 endfunction
 
+task tWriteIP;
+input Qupls5_pkg::micro_op_t uop;
+begin
+	$write("%h.%h.%h", uop.stream.thread,uop.stream.stream,uop.ip);
+end
+endtask
 
 generate begin : gDisplay
 begin
@@ -8225,42 +8240,41 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 	$display("TIME %0d", $time);
 	$display("Instruction sequence");
 	$display("--------------------");
-	$display("FET: %c%h.%h", stomp_fet?"S":"-",pc.stream.stream, pc.cap.offset);
-	$display("   cacheL: %x", ic_line[511:0]);
-	$display("   cacheH: %x", ic_line[1023:512]);
-	$display("EXT  %c%h.%h  0:%h  1:%h  2:%h  3:%h", stomp_ext?"S":"-",pg_ext.hdr.ip.stream.stream, pg_ext.hdr.ip.cap.offset,pg_ext.pr[0].op.uop, pg_ext.pr[1].op.uop, pg_ext.pr[2].op.uop, pg_ext.pr[3].op.uop);
-	$display("TRN  %c%h.%h", stomp_trn?"S":"-",pg_trn.hdr.ip.stream.stream, pg_trn.hdr.ip.cap.offset);
-	$display("MOQ2 %c%h.%h  0:%h  1:%h  2:%h  3:%h", stomp_moq2?"S":"-",pg_moq2.hdr.ip.stream.stream, pg_moq2.hdr.ip.cap.offset,pg_moq2.pr[0].op.uop, pg_moq2.pr[1].op.uop, pg_moq2.pr[2].op.uop, pg_moq2.pr[3].op.uop);
-	$display("MOT  %c%h.%h  0:%h  1:%h  2:%h  3:%h", stomp_mot?"S":"-",pg_mot.hdr.ip.stream.stream, pg_mot.hdr.ip.cap.offset,pg_mot.pr[0].op.uop, pg_mot.pr[1].op.uop, pg_mot.pr[2].op.uop, pg_mot.pr[3].op.uop);
-	$display("DEC  %c%h.%h  0:%h  1:%h  2:%h  3:%h", stomp_dec?"S":"-",pg_dec.hdr.ip.stream.stream, pg_dec.hdr.ip.cap.offset,pg_dec.pr[0].op.uop, pg_dec.pr[1].op.uop, pg_dec.pr[2].op.uop, pg_dec.pr[3].op.uop);
-	$display("REN  %c%h.%h  0:%h  1:%h  2:%h  3:%h", stomp_ren?"S":"-",pg_ren.hdr.ip.stream.stream, pg_ren.hdr.ip.cap.offset,pg_ren.pr[0].op.uop, pg_ren.pr[1].op.uop, pg_ren.pr[2].op.uop, pg_ren.pr[3].op.uop);
+	$write("FET: %c%h.%h.%h", stomp_fet?"S":"-",pc.stream.thread,pc.stream.stream, pc.cap.offset);
+	$display("   cache line: %x", ic_line[511:0]);
+	$write("EXT  %c", stomp_ext?"S":"-"); tWriteIP(pg_ext.pr[0].op.uop);
+	$display("  0:%h  1:%h  2:%h  3:%h", pg_ext.pr[0].op.uop, pg_ext.pr[1].op.uop, pg_ext.pr[2].op.uop, pg_ext.pr[3].op.uop);
+	$write("TRN  %c", stomp_trn?"S":"-"); tWriteIP(pg_trn.pr[0].op.uop); $display(" ");
+	$write("MOQ2 %c",stomp_moq2?"S":"-"); tWriteIP(pg_moq2.pr[0].op.uop);
+	$display("  0:%h  1:%h  2:%h  3:%h",	pg_moq2.pr[0].op.uop, pg_moq2.pr[1].op.uop, pg_moq2.pr[2].op.uop, pg_moq2.pr[3].op.uop);
+	$write("MOT  %c", stomp_mot?"S":"-"); tWriteIP(pg_mot.pr[0].op.uop);
+	$display("  0:%h  1:%h  2:%h  3:%h", pg_mot.pr[0].op.uop, pg_mot.pr[1].op.uop, pg_mot.pr[2].op.uop, pg_mot.pr[3].op.uop);
+	$write("DEC  %c", stomp_dec?"S":"-"); tWriteIP(pg_dec.pr[0].op.uop);
+	$display("  0:%h  1:%h  2:%h  3:%h", pg_dec.pr[0].op.uop, pg_dec.pr[1].op.uop, pg_dec.pr[2].op.uop, pg_dec.pr[3].op.uop);
+	$write("REN  %c", stomp_ren?"S":"-"); tWriteIP(pg_ren.pr[0].op.uop);
+	$display("  0:%h  1:%h  2:%h  3:%h", pg_ren.pr[0].op.uop, pg_ren.pr[1].op.uop, pg_ren.pr[2].op.uop, pg_ren.pr[3].op.uop);
 	$display("----- Fetch ----- %s", stomp_fet ? stompstr : no_stompstr);
-	$display("i$ pc input:  %h.%h stream:%d#", pcs[fet_stream].stream,pcs[fet_stream].cap.offset, fet_stream);
-	$display("i$ pc output: %h %s #", pc.cap.offset, ihito ? "ihit" : "    ");
-	$display("cacheL: %x", ic_line[511:0]);
-	$display("cacheH: %x", ic_line[1023:512]);
+	$display("i$ pc input:  %h.%h.%h", pcs[fet_stream].stream.thread,pcs[fet_stream].stream.stream,fnUcGetAddress(pcs[fet_stream].cap));
+	$display("i$ pc output: %h %s #", fnUcGetAddress(pc.cap), ihito ? "ihit" : "    ");
+	$display("cache: %x", ic_line[511:0]);
 	$display("----- Instruction Extract ----- %s", stomp_ext ? stompstr : no_stompstr);
-	$display("ip 0: %h.%h  1: %h.%h  2: %h.%h  3: %h.%h",
-		uiext1.pc_fet[0].stream, uiext1.pc_fet[0].cap.offset,
-		uiext1.pc_fet[1].stream, uiext1.pc_fet[1].cap.offset,
-		uiext1.pc_fet[2].stream, uiext1.pc_fet[2].cap.offset,
-		uiext1.pc_fet[3].stream, uiext1.pc_fet[3].cap.offset);
-	$display("lineL: %h", ic_line_fet[511:0]);
-	$display("lineH: %h", ic_line_fet[1023:512]);
+	$display("ip 0: %h.%h.%h  1: %h.%h.%h  2: %h.%h.%h  3: %h.%h.%h",
+		uiext1.pc_fet[0].stream.thread, uiext1.pc_fet[0].stream.stream, fnUcGetAddress(uiext1.pc_fet[0].cap),
+		uiext1.pc_fet[1].stream.thread, uiext1.pc_fet[1].stream.stream, fnUcGetAddress(uiext1.pc_fet[1].cap),
+		uiext1.pc_fet[2].stream.thread, uiext1.pc_fet[2].stream.stream, fnUcGetAddress(uiext1.pc_fet[2].cap),
+		uiext1.pc_fet[3].stream.thread, uiext1.pc_fet[3].stream.stream, fnUcGetAddress(uiext1.pc_fet[3].cap));
+	$display("line: %h", ic_line_fet[511:0]);
 	$display("align: %x", uiext1.ic_line_aligned);
 	$display("----- Micro-op Translate ----- %s", stomp_trn ? stompstr : no_stompstr);
 	$display("input:");
-	$display("ip: %h.%h", pg_ext.hdr.ip.stream.stream, pg_ext.hdr.ip.cap.offset);
-	$display("lineL: %h", cline_ext[511:0]);
-	$display("lineH: %h", cline_ext[1023:512]);
-	$display("Raw instructions");
-	$display("0:%h  1:%h  2:%h  3:%h", pg_trn.pr[0].op.uop, pg_trn.pr[1].op.uop, pg_trn.pr[2].op.uop, pg_trn.pr[3].op.uop);
+	$write("ip: "); tWriteIP(pg_ext.pr[0].op.uop); $display(" ");
+	$display("line: %h", cline_ext[511:0]);
 	$display("----- Micro-op Cache ----- %s", stomp_moq2 ? stompstr : no_stompstr);
-	$display("ip: %h.%h", pg_moq2.hdr.ip.stream.stream, pg_moq2.hdr.ip.cap.offset);
+	$write("ip: "); tWriteIP(pg_moq2.pr[0].op.uop); $display(" ");
 	$display("Raw instructions");
-	$display("0:%h  1:%h  2:%h  3:%h", umot1.uop_buf[0], umot1.uop_buf[1], umot1.uop_buf[2], umot1.uop_buf[3]);
+	$display("0:%h  1:%h  2:%h  3:%h", pg_moq2.pr[0].op.uop, pg_moq2.pr[1].op.uop, pg_moq2.pr[2].op.uop, pg_moq2.pr[3].op.uop);
 	$display("----- Micro-op MOT output ----- %s", stomp_mot ? stompstr : no_stompstr);
-	$display("ip: %h.%h", pg_mot.hdr.ip.stream.stream, pg_mot.hdr.ip.cap.offset);
+	$write("ip: "); tWriteIP(pg_mot.pr[0].op.uop); $display(" ");
 	$display("Raw instructions");
 	$display("0:%h  1:%h  2:%h  3:%h", pg_mot.pr[0].op.uop, pg_mot.pr[1].op.uop, pg_mot.pr[2].op.uop, pg_mot.pr[3].op.uop);
 	/*
@@ -8318,7 +8332,7 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			);
 
 	$display("----- Rename ----- %s", stomp_ren ? stompstr : no_stompstr);
-	$display("ip:%h.%h", pg_ren.hdr.ip.stream.stream,pg_ren.hdr.ip.cap.offset);
+	$write("ip:"); tWriteIP(pg_ren.pr[0].op.uop); $display(" ");
 	$display("REN: 0:%h  1:%h  2:%h  3:%h", pg_ren.pr[0].op.uop, pg_ren.pr[1].op.uop, pg_ren.pr[2].op.uop, pg_ren.pr[3].op.uop);
 	for (i = 0; i < MWIDTH; i = i + 1)
 		$write("pRs1[%d]=%b ", i, pg_ren.pr[i].op.pRs1);
@@ -8384,13 +8398,13 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			(rob[i].op.decbus.cpytgt ? "c" : rob[i].op.decbus.fc ? "b" : rob[i].op.decbus.mem ? "m" : "a"),
 			rob[i].op.uop.opcode, 
 			rob[i].op.decbus.Rd, rob[i].op.nRd, rob[i].exc);
-		$display("Rs%d/%d %h%c Rs1%d/%d=%h %c Rs2%d/%d=%h %c Rs3%d/%d=%h %c I=%h %h.%h cp:%h ins=%h #",
+		$display("Rs%d/%d %h%c Rs1%d/%d=%h %c Rs2%d/%d=%h %c Rs3%d/%d=%h %c I=%h %h.%h.%h cp:%h ins=%h #",
 			rob[i].op.decbus.Rd, rob[i].op.pRd, fnArchRegVal(rob[i].op.decbus.Rd), rob[i].argT_v?"v":" ",
 			rob[i].op.decbus.Rs1, rob[i].op.pRs1, fnArchRegVal(rob[i].op.decbus.Rs1), rob[i].argA_v?"v":" ",
 			rob[i].op.decbus.Rs2, rob[i].op.pRs2, fnArchRegVal(rob[i].op.decbus.Rs2), rob[i].argB_v?"v":" ",
 			rob[i].op.decbus.Rs3, rob[i].op.pRs3, fnArchRegVal(rob[i].op.decbus.Rs3), rob[i].argC_v?"v":" ",
 			rob[i].op.decbus.immb,//argI,
-			rob[i].ip_stream, rob[i].op.uop.ip,
+			rob[i].op.uop.stream.thread, rob[i].op.uop.stream.stream, rob[i].op.uop.ip,
 			rob[i].op.uop.checkpoint,
 			rob[i].op.uop[63:0]
 		);

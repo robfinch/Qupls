@@ -42,7 +42,7 @@ import Qupls5_pkg::*;
 module Qupls5_pipeline_fet(rst, clk, en, ihit,
 	irq_in_ic, irq_ic, irq_in_fet, irq_fet, irq_sn_ic, irq_sn_fet,
 	pc_i, misspc, misspc_fet, uop_num_ic, uop_num_fet, flush_i,flush_fet,
-	pc0_fet, pc1_fet, pc2_fet, pc3_fet, pc4_fet, stomp_fet, kept_stream, ic_carry_mod,
+	pc0_fet, pc1_fet, stomp_fet, kept_stream, ic_carry_mod,
 	inject_cl, ic_line_i, inj_line_i, ic_line_fet, nmi_i, carry_mod_fet,
 	excv_i, exc_i, excv_o, exc_o
 );
@@ -65,16 +65,13 @@ input flush_i;
 output reg flush_fet;
 output Qupls5_pkg::pc_address_ex_t pc0_fet;
 output Qupls5_pkg::pc_address_ex_t pc1_fet;
-output Qupls5_pkg::pc_address_ex_t pc2_fet;
-output Qupls5_pkg::pc_address_ex_t pc3_fet;
-output Qupls5_pkg::pc_address_ex_t pc4_fet;
 input stomp_fet;
 input pc_stream_t kept_stream;
 input [31:0] ic_carry_mod;
 input inject_cl;
-input [1023:0] ic_line_i;
+input [511:0] ic_line_i;
 input [511:0] inj_line_i;
-output reg [1023:0] ic_line_fet;
+output reg [511:0] ic_line_fet;
 input nmi_i;
 output reg [31:0] carry_mod_fet;
 input excv_i;
@@ -84,9 +81,6 @@ output Qupls5_pkg::cause_code_t exc_o;
 
 Qupls5_pkg::pc_address_ex_t pc0_f;
 Qupls5_pkg::pc_address_ex_t pc1_f;
-Qupls5_pkg::pc_address_ex_t pc2_f;
-Qupls5_pkg::pc_address_ex_t pc3_f;
-Qupls5_pkg::pc_address_ex_t pc4_f;
 
 always_comb
 begin
@@ -97,34 +91,18 @@ begin
 	pc1_f = pc0_f;
 	pc1_f.cap.offset = pc0_f.cap.offset + 6'd4;
 end
-always_comb
-begin
-	pc2_f = pc0_f;
-	pc2_f.cap.offset = pc0_f.cap.offset + 6'd8;
-end
-always_comb
-begin
-	pc3_f = pc0_f;
-	pc3_f.cap.offset = pc0_f.cap.offset + 6'd12;
-end
-always_comb
-begin
-	pc4_f = pc0_f;
-	pc4_f.cap.offset = pc0_f.cap.offset + 6'd16;
-end
 
 always_ff @(posedge clk)
 if (rst) begin
-	pc0_fet.stream <= pc_stream_t'(7'd1);
-	pc0_fet.cap.offset <= Qupls5_pkg::RSTPC;
+	pc0_fet <= Qupls5_pkg::fnRstIP();
 end
 else begin
 	if (en)
-		pc0_fet <= pc0_f;
+		pc0_fet <= pc_i;
 end
 always_ff @(posedge clk)
 if (rst) begin
-	pc1_fet.stream <= pc_stream_t'(7'd1);
+	pc1_fet <= Qupls5_pkg::fnRstIP();
 	pc1_fet.cap.offset <= Qupls5_pkg::RSTPC + 6'd4;
 end
 else begin
@@ -133,42 +111,11 @@ else begin
 		pc1_fet.cap.offset <= pc1_f.cap.offset;
 	end
 end
-always_ff @(posedge clk)
-if (rst) begin
-	pc2_fet.stream <= pc_stream_t'(7'd1);
-	pc2_fet.cap.offset <= Qupls5_pkg::RSTPC + 6'd8;
-end
-else begin
-	if (en) begin
-		pc2_fet <= pc_i;
-		pc2_fet.cap.offset <= pc2_f.cap.offset;
-	end
-end
-always_ff @(posedge clk)
-if (rst) begin
-	pc3_fet.stream <= pc_stream_t'(7'd1);
-	pc3_fet.cap.offset <= Qupls5_pkg::RSTPC + 6'd12;
-end
-else begin
-	if (en) begin
-		pc3_fet <= pc_i;
-		pc3_fet.cap.offset <= pc3_f.cap.offset;
-	end
-end
-always_ff @(posedge clk)
-if (rst) begin
-	pc4_fet.stream <= pc_stream_t'(7'd1);
-	pc4_fet.cap.offset <= Qupls5_pkg::RSTPC + 6'd16;
-end
-else begin
-	if (en)
-		pc4_fet.cap.offset <= pc4_f.cap.offset;
-end
 
 always_ff @(posedge clk)
 if (rst) begin
-	misspc_fet.stream <= pc_stream_t'(7'd1);
-	misspc_fet <= Qupls5_pkg::RSTPC;
+	misspc_fet <= Qupls5_pkg::fnRstIP();
+	misspc_fet.cap.offset <= Qupls5_pkg::RSTPC;
 end
 else begin
 	if (en)
@@ -181,13 +128,13 @@ always_comb
 
 always_ff @(posedge clk)
 if (rst)
-	ic_line_fet <= {128{1'd1,Qupls5_pkg::OP_NOP}};
+	ic_line_fet <= {16{Qupls5_pkg::fnNopInsn()}};
 else begin
 	if (en|inject_cl) begin
 		if (inject_cl)
-			ic_line_fet <= {{64{2'd3,Qupls5_pkg::OP_NOP}},inj_line_i};
-		else if (en2)
-			ic_line_fet <= {128{1'd1,Qupls5_pkg::OP_NOP}};
+			ic_line_fet <= {{16{Qupls5_pkg::fnRibo(Qupls5_pkg::fnNopInsn())}},inj_line_i};
+//		else if (en2)
+//			ic_line_fet <= {32{fnRibo(fnNopInsn())}};
 		else
 			ic_line_fet <= ic_line_i;
 	end

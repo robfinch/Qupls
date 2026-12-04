@@ -1612,7 +1612,8 @@ typedef struct packed		// about 156 bits
 	logic exc;
 	logic lead;						// 1=first micro-op of instruction
 	logic last;						// 1=last micro-op of instruction
-	logic [47:0] ip;			// instruction pointer value of micro-op
+	cpu_types_pkg::pc_stream_t stream;	// instruction fetch stream number
+	logic [39:0] ip;			// instruction pointer value of micro-op
 	cpu_types_pkg::checkpt_ndx_t checkpoint;	
 	logic [3:0] num;			// ordinal number of micro-op within instruction
 	logic [5:0] vlen;			// vector length

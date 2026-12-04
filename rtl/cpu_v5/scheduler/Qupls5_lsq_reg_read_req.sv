@@ -52,6 +52,7 @@ always_ff @(posedge clk)
 if (rst) begin
 	id <= 8'd0;
 	id1 <= 8'd0;
+	bRs <= 40'd0;
 	bRsv <= 4'd0;
 end
 else begin

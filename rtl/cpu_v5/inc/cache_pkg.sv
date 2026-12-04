@@ -37,7 +37,7 @@
 
 package cache_pkg;
 
-parameter ITAG_BIT = 14;
+parameter ITAG_BIT = 12;
 parameter DCacheLineWidth = 512;
 localparam DCacheTagLoBit = $clog2((DCacheLineWidth/8));
 parameter ICacheBundleWidth = 256;

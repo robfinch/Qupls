@@ -80,8 +80,8 @@ input reglist_active;
 input branchmiss;
 input Qupls5_pkg::pc_address_ex_t misspc_fet;
 input flush_fet;
-input [1023:0] cline_fet;
-output reg [1023:0] cline_ext;
+input [511:0] cline_fet;
+output reg [511:0] cline_ext;
 output reg new_cline_ext;
 input [2:0] grp_i;
 output reg [2:0] grp_o;
@@ -140,8 +140,8 @@ wire pack_regs = pack_regs_i;
 cpu_types_pkg::aregno_t regcnt;
 Qupls5_pkg::rob_entry_t [MWIDTH-1:0] ins_ext;
 Qupls5_pkg::rob_entry_t [MWIDTH-1:0] ins_fet;
-reg [255:0] ic_line_aligned;
-reg [255:0] prev_ic_line_aligned;
+reg [127:0] ic_line_aligned;
+reg [127:0] prev_ic_line_aligned;
 reg ld;
 reg [2:0] override_pos;
 reg p_overrided;
@@ -190,13 +190,13 @@ always_comb
 begin
 	adr = fnUcGetAddress(pc0_fet.cap);
 //	ic_line_aligned = {{16{fnRibo(fnNopInsn())}},cline_fet} >> {adr[5:2],5'd0};
-	ic_line_aligned = cline_fet >> {adr[5:2],5'd0};
+	ic_line_aligned = cline_fet >> {adr[3:2],5'd0};
 end
 
 Qupls5_pkg::pc_address_ex_t prev_pc0_fet;
 always_ff @(posedge clk_i)
 if (rst_i) begin
-	prev_ic_line_aligned <= 256'd0;
+	prev_ic_line_aligned <= 128'd0;
 	prev_pc0_fet <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
 end
 else begin
@@ -206,11 +206,11 @@ else begin
 	end
 end
 
-reg [1023:0] cline_ext_r;
+reg [511:0] cline_ext_r;
 always_ff @(posedge clk_i)
 if (rst_i) begin
-	cline_ext <= 1024'd0;
-	cline_ext_r <= 1024'd0;
+	cline_ext <= 512'd0;
+	cline_ext_r <= 512'd0;
 end
 else begin
 	if (en) begin
@@ -559,7 +559,6 @@ else begin
 		pg_ext.hdr.irq <= irq_in_ext;
 		pg_ext.hdr.old_ipl <= ipl_ext;
 		pg_ext.hdr.hwi <= irq_ext;
-		pg_ext.hdr.ip <= pc_fet[0];
 		pg_ext.hdr.sn <= seq_num;
 		seq_num <= seq_num + 2'd1;
 		// Fill in the pipeline slots.
@@ -635,6 +634,8 @@ else begin
 				takb_fet[override_pos])) begin
 				tBranchStomp(n2);
 			end
+			pg_ext.pr[n2].op.uop.stream <= pc_fet[n2].stream;
+			pg_ext.pr[n2].op.uop.ip <= fnUcGetAddress(pc_fet[n2].cap);
 		end
 		// Currently only one checkpoint is supported for an instruction group.
 		begin

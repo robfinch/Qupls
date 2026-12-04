@@ -52,6 +52,7 @@ input [RBIT:0] addrb;
 output [WID-1:0] doutb;
 
 integer n, n2;
+reg [WID-1:0] doutb1;
 genvar g;
 
 // The following outside of generate to make it easier to reference in SIM code.
@@ -73,7 +74,9 @@ if (Qupls5_pkg::SIM) begin
 
 	always_ff @(posedge clkb)
 		raddrb <= addrb;
-	assign doutb = rstb ? {WID{1'b0}} : mem[addrb];
+	always_ff @(posedge clkb)
+		doutb1 <= rstb ? {WID{1'b0}} : mem[addrb];
+	assign doutb = doutb1;
 
 end
 else begin
@@ -95,7 +98,7 @@ else begin
       .MEMORY_SIZE(DEP*WID),             // DECIMAL
       .MESSAGE_CONTROL(0),            // DECIMAL
       .READ_DATA_WIDTH_B(WID),         // DECIMAL
-      .READ_LATENCY_B(1),             // DECIMAL
+      .READ_LATENCY_B(2),             // DECIMAL
       .READ_RESET_VALUE_B("0"),       // String
       .RST_MODE_A("SYNC"),            // String
       .RST_MODE_B("SYNC"),            // String

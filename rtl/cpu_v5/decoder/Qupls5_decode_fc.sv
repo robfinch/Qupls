@@ -49,11 +49,13 @@ begin
 	Qupls5_pkg::OP_PPC_BC:
 		fnIsFlowCtrl = 1'b1;
 	Qupls5_pkg::OP_19:
-		case(ir.func)
+		casez(ir.func)
 		Qupls5_pkg::FN19_BCLR,
 		Qupls5_pkg::FN19_BCCTR,
 		Qupls5_pkg::FN19_BCTAR:
 			fnIsFlowCtrl = 1'b1;
+		10'b?????00010:
+			fnIsFlowCtrl = 1'b0;
 		default:	fnIsFlowCtrl = 1'b0;
 		endcase
 	default:

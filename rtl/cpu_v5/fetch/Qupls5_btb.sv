@@ -39,7 +39,7 @@ import const_pkg::*;
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_btb(rst, clk, en, clk_en,
+module Qupls5_btb(rst, clk, en, clk_en, ihit,
 	rclk, micro_machine_active,
 	igrp, predicted_correctly_dec, new_address_dec,
 	new_address_ext,
@@ -63,6 +63,7 @@ input rst;
 input clk;
 input en;
 input clk_en;										// enable group to advance
+input ihit;
 input rclk;
 input micro_machine_active;
 output reg [2:0] igrp;
@@ -137,6 +138,7 @@ typedef struct packed {
 	cpu_types_pkg::pc_address_t tgt;
 } btb_entry_t;
 
+Qupls5_pkg::pc_address_ex_t last_pc;
 cpu_types_pkg::pc_address_t [31:0] ras;
 Qupls5_pkg::pc_address_ex_t ras_pc;
 reg [4:0] ras_sp;
@@ -417,11 +419,13 @@ always_ff @(posedge clk)
 		pc.cap.offset <= Qupls5_pkg::RSTPC;
 		pc.stream <= act_stream;
 	end
-	else if (clk_en) begin
-    if (branchmiss)
-      pc <= misspc;
-    else
-			pc <= next_pcs[next_act_stream.stream];
+	else begin
+		if (clk_en) begin
+	    if (branchmiss)
+	      pc <= misspc;
+	    else
+				pc <= next_pcs[next_act_stream.stream];
+		end
 	end
 
 // Detect a faulty PC transition.

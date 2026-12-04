@@ -43,7 +43,7 @@ import const_pkg::*;
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_reservation_station(rst, clk, available, busy, issue, stall,
+module Qupls5_reservation_station(rst, clk, clk2x, available, busy, issue, stall,
 	ipl_setting_i, rcg_ipl_o,
 	rse_i, rse_o, stomp, rf_oper_i, cap_rf_oper_i,
 	bypass_i, wp_oper_tap_i, cap_wp_oper_tap_i,
@@ -74,6 +74,7 @@ parameter FPUNIT = FALSE;
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
 input rst;
 input clk;
+input clk2x;
 input available;
 input stall;
 input [5:0] ipl_setting_i;
@@ -368,7 +369,9 @@ end
 function fnIsReady;
 input Qupls5_pkg::reservation_station_entry_t rs;
 begin
-	fnIsReady = (rs.arg[0].v) &&
+	fnIsReady = 
+				rs.v &&
+				(rs.arg[0].v) &&
 				(rs.arg[1].v) &&
 				(rs.arg[2].v) &&
 				(rs.arg[3].v) &&
@@ -384,9 +387,17 @@ always_comb
 always_ff @(posedge clk)
 if (rst) begin
 	last_issued <= 4'd15;
-	// Clear the operand registers
-	foreach (rse[pp])
+	// Clear the operand registers. Mark operands valid so they are not fetched
+	// by the register value fetcher.
+	foreach (rse[pp]) begin
   	rse[pp] <= {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
+  	rse[pp].arg[0].v <= VAL;
+  	rse[pp].arg[1].v <= VAL;
+  	rse[pp].arg[2].v <= VAL;
+  	rse[pp].arg[3].v <= VAL;
+  	rse[pp].arg[4].v <= VAL;
+  	rse[pp].arg[5].v <= VAL;
+  end
   // And the output register
   rse_o <= {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
 	issue <= FALSE;
@@ -403,12 +414,6 @@ else begin
 		rse[last_issued].busy <= FALSE;
 		rse[last_issued].ready <= FALSE;
 		rse[last_issued].v <= FALSE;
-		rse[last_issued].arg[0].v <= INV;
-		rse[last_issued].arg[1].v <= INV;
-		rse[last_issued].arg[2].v <= INV;
-		rse[last_issued].arg[3].v <= INV;
-		rse[last_issued].arg[4].v <= INV;
-		rse[last_issued].arg[5].v <= INV;
 	end
 	if (last_issued != 4'd15)
 		last_issued <= 4'd15;
@@ -419,31 +424,8 @@ else begin
 			foreach (rse[mm])
 				rse[mm].age <= rse[mm].age + 2'd1;
 			// Copy input to selected entry. This will set an initial value for
-			// operands.
+			// operands. It will mark operands valid or invalid.
 			rse[qq] <= rsei;
-			// Some of the operands might have been automatically valid. So, we only
-			// set the arguments valid, not invalid. They will have been set invalid
-			// already at the dispatcher.
-			begin
-				/*
-				if (rob[rsei.rndx].argA_v) rse[qq].arg[0].v <= VAL;
-				if (rob[rsei.rndx].argB_v) rse[qq].arg[1].v <= VAL;
-				if (rob[rsei.rndx].argC_v) rse[qq].arg[2].v <= VAL;
-				if (rob[rsei.rndx].argD_v) rse[qq].arg[3].v <= VAL;
-				if (rob[rsei.rndx].argT_v) rse[qq].arg[4].v <= VAL;
-				if (rob[rsei.rndx].argDRM_v) rse[qq].arg[5].v <= VAL;
-				*/
-				// A little less logic to just copy operand valid status from the ROB.
-				// It may have changed in the time between dispatch and queue here.
-				/*
-				rse[qq].arg[0].v <= rob[rsei.rndx].argA_v;
-				rse[qq].arg[1].v <= rob[rsei.rndx].argB_v;
-				rse[qq].arg[2].v <= rob[rsei.rndx].argC_v;
-				rse[qq].arg[3].v <= rob[rsei.rndx].argD_v;
-				rse[qq].arg[4].v <= rob[rsei.rndx].argT_v;
-				rse[qq].arg[5].v <= rob[rsei.rndx].argDRM_v;
-				*/
-			end
 			// This entry was just loaded so it is the youngest.
 			rse[qq].age <= 3'd0;
 			// And the RSE is now busy.
@@ -547,12 +529,6 @@ else begin
 							rse[rdy].busy <= FALSE;
 							rse[rdy].ready <= FALSE;
 							rse[rdy].v <= FALSE;
-							rse[rdy].arg[0].v <= INV;
-							rse[rdy].arg[1].v <= INV;
-							rse[rdy].arg[2].v <= INV;
-							rse[rdy].arg[3].v <= INV;
-							rse[rdy].arg[4].v <= INV;
-							rse[rdy].arg[5].v <= INV;
 						end
 						else begin
 							rse[rdy].vcount <= rse[rdy].vcount - 6'd1;

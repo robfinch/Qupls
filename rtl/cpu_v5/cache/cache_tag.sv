@@ -57,6 +57,28 @@ output cache_tag_t [WAYS-1:0] tag;
 input [$clog2(LINES)-1:0] sndx;
 output cache_tag_t [WAYS-1:0] ptag;
 
+reg rst2;
+reg [HIBIT+1:LOBIT] count = 9'd0;
+cache_tag_t pdin,vdin;
+
+always_ff @(posedge clk)
+	rst2 <= rst;
+
+// This counter to reset the tags on a reset.
+// Reset must be active for enough clock cycles.
+always_ff @(posedge clk)
+if (rst & ~rst2)
+	count <= 16'd0;
+else begin
+	if (!count[HIBIT+1])
+		count <= count + 9'd1;
+end
+
+always_comb
+	pdin = rst ? {$bits(cache_tag_t){1'd0}} : {padr_i[$bits(cpu_types_pkg::address_t)-1:TAGBIT]};
+always_comb
+	vdin = rst ? {$bits(cache_tag_t){1'd0}} : {vadr_i[$bits(cpu_types_pkg::address_t)-1:TAGBIT]};
+	
 genvar g;
 
 cache_tag_t [WAYS-1:0] ptags;	// physical tags
@@ -100,7 +122,7 @@ generate begin : gCacheTag
    ptagram (
       .douta(),   // READ_DATA_WIDTH_A-bit output: Data output for port A read operations.
       .doutb(ptags[g]),   // READ_DATA_WIDTH_B-bit output: Data output for port B read operations.
-      .addra(vadr_i[HIBIT:LOBIT]),   // ADDR_WIDTH_A-bit input: Address for port A write and read operations.
+      .addra(vadr_i[HIBIT:LOBIT]^count[HIBIT:LOBIT]),   // ADDR_WIDTH_A-bit input: Address for port A write and read operations.
       .addrb(sndx),   // ADDR_WIDTH_B-bit input: Address for port B write and read operations.
       .clka(clk),     // 1-bit input: Clock signal for port A. Also clocks port B when parameter CLOCKING_MODE
                        // is "common_clock".
@@ -108,7 +130,7 @@ generate begin : gCacheTag
       .clkb(clk),     // 1-bit input: Clock signal for port B when parameter CLOCKING_MODE is
                        // "independent_clock". Unused when parameter CLOCKING_MODE is "common_clock".
 
-      .dina({padr_i[$bits(cpu_types_pkg::address_t)-1:TAGBIT]}),     // WRITE_DATA_WIDTH_A-bit input: Data input for port A write operations.
+      .dina(pdin),     // WRITE_DATA_WIDTH_A-bit input: Data input for port A write operations.
       .ena(1'b1),       // 1-bit input: Memory enable signal for port A. Must be high on clock cycles when read
                        // or write operations are initiated. Pipelined internally.
 
@@ -123,7 +145,7 @@ generate begin : gCacheTag
       .rstb(1'b0),     // 1-bit input: Reset signal for the final port B output register stage. Synchronously
                        // resets output port doutb to the value specified by parameter READ_RESET_VALUE_B.
 
-      .wea(wr && way==g)        // WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector for port A input
+      .wea((wr && way==g) || rst) 	// WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector for port A input
                        // data port dina. 1 bit wide when word-wide writes are used. In byte-wide write
                        // configurations, each bit controls the writing one byte of dina to address addra. For
                        // example, to synchronously write only bits [15-8] of dina when WRITE_DATA_WIDTH_A is
@@ -158,7 +180,7 @@ generate begin : gCacheTag
    vtagram (
       .douta(),   // READ_DATA_WIDTH_A-bit output: Data output for port A read operations.
       .doutb(vtags[g]),   // READ_DATA_WIDTH_B-bit output: Data output for port B read operations.
-      .addra(vadr_i[HIBIT:LOBIT]),   // ADDR_WIDTH_A-bit input: Address for port A write and read operations.
+      .addra(vadr_i[HIBIT:LOBIT]^count[HIBIT:LOBIT]),   // ADDR_WIDTH_A-bit input: Address for port A write and read operations.
       .addrb(ndx),   // ADDR_WIDTH_B-bit input: Address for port B write and read operations.
       .clka(clk),     // 1-bit input: Clock signal for port A. Also clocks port B when parameter CLOCKING_MODE
                        // is "common_clock".
@@ -166,7 +188,7 @@ generate begin : gCacheTag
       .clkb(clk),     // 1-bit input: Clock signal for port B when parameter CLOCKING_MODE is
                        // "independent_clock". Unused when parameter CLOCKING_MODE is "common_clock".
 
-      .dina({vadr_i[$bits(cpu_types_pkg::address_t)-1:TAGBIT]}),     // WRITE_DATA_WIDTH_A-bit input: Data input for port A write operations.
+      .dina(vdin),     // WRITE_DATA_WIDTH_A-bit input: Data input for port A write operations.
       .ena(1'b1),       // 1-bit input: Memory enable signal for port A. Must be high on clock cycles when read
                        // or write operations are initiated. Pipelined internally.
 
@@ -181,7 +203,7 @@ generate begin : gCacheTag
       .rstb(1'b0),     // 1-bit input: Reset signal for the final port B output register stage. Synchronously
                        // resets output port doutb to the value specified by parameter READ_RESET_VALUE_B.
 
-      .wea(wr && way==g)        // WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector for port A input
+      .wea((wr && way==g)||rst)        // WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector for port A input
                        // data port dina. 1 bit wide when word-wide writes are used. In byte-wide write
                        // configurations, each bit controls the writing one byte of dina to address addra. For
                        // example, to synchronously write only bits [15-8] of dina when WRITE_DATA_WIDTH_A is
