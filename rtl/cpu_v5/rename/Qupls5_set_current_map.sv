@@ -69,7 +69,7 @@ begin
 
 	// The branch instruction itself might need to update the checkpoint info.
 	// Even if a checkpoint is being allocated, we want to record new maps.
-	foreach (prn[n10])
+	for (n10 = 0; n10 < $size(prn); n10 = n10 + 1)
 		if (wr[n10]) begin
 			if (is_move[n10])
 				next_current_map.regmap[arn[n10]] = next_prn[n10*6+1][2:0];
