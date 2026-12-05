@@ -173,7 +173,7 @@ end
 
 // Operand renames.
 always_comb
-foreach (rse[nn])
+for (nn = 0; nn < NRSE; nn = nn + 1)
 begin
 	rse_argA[nn] = rse[nn].arg[0];
 	rse_argB[nn] = rse[nn].arg[1];
@@ -187,7 +187,7 @@ always_comb
 begin
 	busy = 16'hFFFF;
 	foreach (rse[n2])
-		busy[n2] = rse[n2].busy;
+		busy[n2] = rse[n2].busy || qq==n2;	// busy or will be busy
 end
 
 // Opposite of busy.
@@ -212,6 +212,7 @@ Qupls5_validate_operand #(
 	.NBPI(NBPI), .NENTRY(NRSE), .NREG_PORTS(NREG_RPORTS),
 	.NREG_WPORTS(NREG_WPORTS)) uvsrcA
 (
+	.clk(clk),
 	.wp_hist_i(wp_oper_tap_i),
 	.rf_oper_i(rf_oper_i),
 	.oper_i(rse_argA),
@@ -227,6 +228,7 @@ Qupls5_validate_cap_operand #(
 	.NBPI(NBPI), .NENTRY(NRSE), .NREG_PORTS(NREG_RPORTS),
 	.NREG_WPORTS(1)) uvsrcA
 (
+	.clk(clk),
 	.wp_hist_i(cap_wp_oper_tap_i),
 	.rf_oper_i(cap_rf_oper_i),
 	.oper_i(rse_cap_arg),
@@ -248,6 +250,7 @@ Qupls5_validate_operand #(
 	.NREG_WPORTS(NREG_WPORTS)
 ) uvsrcB
 (
+	.clk(clk),
 	.wp_hist_i(wp_oper_tap_i),
 	.rf_oper_i(rf_oper_i),
 	.oper_i(rse_argB),
@@ -267,6 +270,7 @@ Qupls5_validate_operand #(
 	.NBPI(NBPI), .NENTRY(NRSE), .NREG_PORTS(NREG_RPORTS),
 	.NREG_WPORTS(NREG_WPORTS)) uvsrcC
 (
+	.clk(clk),
 	.wp_hist_i(wp_oper_tap_i),
 	.rf_oper_i(rf_oper_i),
 	.oper_i(rse_argC),
@@ -287,6 +291,7 @@ Qupls5_validate_operand #(
 	.NREG_WPORTS(NREG_WPORTS)
 ) uvsrcD
 (
+	.clk(clk),
 	.wp_hist_i(wp_oper_tap_i),
 	.rf_oper_i(rf_oper_i),
 	.oper_i(rse_argD),
@@ -311,6 +316,7 @@ Qupls5_validate_operand #(
 	.NREG_WPORTS(NREG_WPORTS)
 ) uvsrcT
 (
+	.clk(clk),
 	.wp_hist_i(wp_oper_tap_i),
 	.rf_oper_i(rf_oper_i),
 	.oper_i(rse_argT),
@@ -329,6 +335,7 @@ Qupls5_validate_operand #(
 	.pFPCSR(TRUE)
 ) uvsrcS
 (
+	.clk(clk),
 	.wp_hist_i(),
 	.rf_oper_i(rf_fpcsr_i),
 	.oper_i(rse_argS),
@@ -448,7 +455,7 @@ else begin
 	// the register write history (wp_hist inputs).
 	for (pp = 0; pp < 6; pp = pp + 1) begin
 		foreach (rse[mm]) begin
-			if (rse[mm].v & ~rse[mm].ready) begin	// Look at only valid RSEs
+			if (rse[mm].v && !rse[mm].ready) begin	// Look at only valid RSEs
 				// Do not reset operands already supplied.
 				if (~rse[mm].arg[pp].v & arg[pp][mm].v)
 					rse[mm].arg[pp] <= arg[pp][mm];

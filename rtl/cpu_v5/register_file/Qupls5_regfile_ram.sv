@@ -66,7 +66,8 @@ initial begin
 end
 
 generate begin : gRegfileRam
-if (Qupls5_pkg::SIM) begin
+`ifndef SYNTHESIS
+begin
 
 	for (g = 0; g < WID/8; g = g + 1)
 	always_ff @(posedge clka)
@@ -75,11 +76,12 @@ if (Qupls5_pkg::SIM) begin
 	always_ff @(posedge clkb)
 		raddrb <= addrb;
 	always_ff @(posedge clkb)
-		doutb1 <= rstb ? {WID{1'b0}} : mem[addrb];
+		doutb1 <= rstb ? {WID{1'b0}} : mem[raddrb];
 	assign doutb = doutb1;
 
 end
-else begin
+`else
+begin
    // xpm_memory_sdpram: Simple Dual Port RAM
    // Xilinx Parameterized Macro, version 2022.2
 
@@ -162,6 +164,7 @@ else begin
 
    // End of xpm_memory_sdpram_inst instantiation
 end
+`endif
 end
 endgenerate
 								

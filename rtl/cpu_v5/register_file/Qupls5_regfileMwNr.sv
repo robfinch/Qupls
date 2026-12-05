@@ -63,7 +63,9 @@ output reg [RPORTS-1:0] ravo;
 cpu_types_pkg::value_t [RPORTS-1:0] o0 [0:WPORTS-1];
 cpu_types_pkg::flags_t [RPORTS-1:0] to0 [0:WPORTS-1];
 cpu_types_pkg::pregno_t [RPORTS-1:0] ra1;
+cpu_types_pkg::pregno_t [RPORTS-1:0] ra2;
 reg [RPORTS-1:0] rav1;
+reg [RPORTS-1:0] rav2;
 
 integer n,n1;
 genvar g,gv;
@@ -132,12 +134,12 @@ generate begin : gRFO2
 	for (g = 0; g < RPORTS; g = g + 1) begin
 		always_ff @(posedge clk)
 		begin
-			o[g] = value_zero;
-			to[g] = 8'h00;
+			o[g] <= value_zero;
+			to[g] <= 8'h00;
 			for (n1 = 0; n1 < WPORTS*2-1; n1 = n1 + 1) begin
 				if (cnd[n1][g]) begin
-					o[g] = val[n1][g];
-					to[g] = tag[n1][g];
+					o[g] <= val[n1][g];
+					to[g] <= tag[n1][g];
 				end
 			end
 		end
@@ -148,10 +150,14 @@ endgenerate
 always_ff @(posedge clk)
 	ra1 <= ra;
 always_ff @(posedge clk)
-	rao <= ra1;
+	ra2 <= ra1;
+always_ff @(posedge clk)
+	rao <= ra2;
 always_ff @(posedge clk)
 	rav1 <= rav;
 always_ff @(posedge clk)
-	ravo <= rav1;
+	rav2 <= rav1;
+always_ff @(posedge clk)
+	ravo <= rav2;
 
 endmodule

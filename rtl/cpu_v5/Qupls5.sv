@@ -2511,24 +2511,26 @@ always_ff @(posedge clk)
 	prnvd <= prnv;
 
 // Operand bus loading. Supplies the reservation stations.
-//always_ff @(posedge clk)
-always_comb
+always_ff @(posedge clk)
+//always_comb
 begin
 	foreach (rf_oper[n37]) begin
-		rf_oper[n37] = {$bits(Qupls5_pkg::operand_t){1'b0}};
-		rf_oper[n37].pRn = rf_rego[n37];
-		rf_oper[n37].val = rfo[n37];
-		rf_oper[n37].flags = rfo_flags[n37];
-		rf_oper[n37].v = rf_regvo[n37];
+		rf_oper[n37] <= {$bits(Qupls5_pkg::operand_t){1'b0}};
+		rf_oper[n37].pRn <= rf_regvo[n37] ? rf_rego[n37] : 10'd511;
+		rf_oper[n37].val <= rfo[n37];
+		rf_oper[n37].flags <= rfo_flags[n37];
+		rf_oper[n37].v <= rf_regvo[n37];
+		rf_oper[n37].is_const <= FALSE;
+		rf_oper[n37].z <= FALSE;
 	end
 	if (SUPPORT_CAPABILITIES)
 		foreach (cap_rf_oper[n37]) begin
-			cap_rf_oper[n37].pRn = cap_rf_rego[n37];
-			cap_rf_oper[n37].val = cap_rfo[n37];
-			cap_rf_oper[n37].flags = cap_rfo_flags[n37];
-			cap_rf_oper[n37].v = cap_rf_regvo[n37];
-			cap_rf_oper[n37].is_const = FALSE;
-			cap_rf_oper[n37].z = FALSE;
+			cap_rf_oper[n37].pRn <= cap_rf_rego[n37];
+			cap_rf_oper[n37].val <= cap_rfo[n37];
+			cap_rf_oper[n37].flags <= cap_rfo_flags[n37];
+			cap_rf_oper[n37].v <= cap_rf_regvo[n37];
+			cap_rf_oper[n37].is_const <= FALSE;
+			cap_rf_oper[n37].z <= FALSE;
 		end
 	foreach (rrl[n37])
 		rrl_r[n37] = rrl[n37];
@@ -3933,7 +3935,7 @@ Qupls5_regfileMwNr #(.RPORTS(NREG_RPORTS), .WPORTS(NREG_WPORTS)) urf1 (
 	.wa(wrport0_Rt),
 	.i(wrport0_res),
 	.ti(wrport0_tag),
-	.ra(prn),
+	.ra(prnd),		// prn is one cycle ahead of prnv, so prnd is used.
 	.rav(prnv),
 	.o(rfo),
 	.to(rfo_flags),
@@ -3951,7 +3953,7 @@ Qupls5_cap_regfile #(.RPORTS(NREG_RPORTS), .WPORTS(1)) ucaprf1 (
 	.wa(cap_fuq_pRt),
 	.i(cap_fuq_res),
 	.ti(cap_fuq_tag),
-	.ra(prn),
+	.ra(prnd),
 	.rav(prnv),
 	.o(cap_rfo),
 	.to(cap_rfo_flags),

@@ -68,7 +68,7 @@ module Qupls5_rat2(rst, clk,
 	rn_cp, 		// checkpoint of requester
 	rd_cp,
 	prn, 			// the mapped physical register number
-	prv, 			// map valid indicator
+	prv, 			// register valid bit for prn_i
 	prn_i,		// register for valid bit lookup
 
 	// From decode: destination register writes, one per instruction, four instructions.
@@ -566,336 +566,78 @@ endgenerate
 generate begin : gRRV
 	for (g = 0; g < $size(prn_i); g = g + 1) begin
 		// Unless it us a target register, we want the old unbypassed value.
-		always_comb//ff @(posedge clk)
+		always_ff @(posedge clk)
 			// If there is a pipeline bubble. The instruction will be a NOP. Mark all
 			// register ports as valid.
-			begin
-				prv[g] = currentRegvalid[prn_i[g]];
-				//if (en2) 
-				if (1) begin			
-//					if (!rnv[g])
-//						prv[g] = VAL;
-//					else
-					begin
-					// Need to bypass if the source register is the same as the previous
-					// target register in the same group of instructions.
-						
-						// If an incoming target register is being marked invalid and it matches
-						// the register the valid status is begin fetched for, then 
-						// return an invalid status.
-						/*
-						if (prn[g]==wrrd && wr3 && rn_cp[g]==wrd_cp)
-							prv[g] = INV;
-						else if (prn[g]==wrrc && wr2 && rn_cp[g]==wrc_cp)
-							prv[g] = INV;
-						else if (prn[g]==wrrb && wr1 && rn_cp[g]==wrb_cp)
-							prv[g] = INV;
-						else if (prn[g]==wrra && wr0 && rn_cp[g]==wra_cp)
-							prv[g] = INV;
-						else
-							prv[g] = currentRegvalid[prn[g]];
-						*/
-						
-						case(rng[g])
-						// First instruction of group, no bypass needed.
-						3'd0:	
-/*						
-							if (prn_i[g]==cmtap[3] && cmtav[3])
-								prv[g] = VAL;
-							else if (prn[g]==cmtap[2] && cmtav[2])
-								prv[g] = VAL;
-							else if (prn[g]==cmtap[1] && cmtav[1])
-								prv[g] = VAL;
-							else if (prn[g]==cmtap[0] && cmtav[0])
-								prv[g] = VAL;
-*/							
-							
-//							else
-							if (prn_i[g]==pwrra0[3] && pwr00[3])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[2] && pwr00[2])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[1] && pwr00[1])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[0] && pwr00[0])
-								prv[g] = INV;
-							
-							/*
-							else if (prn[g]==p2wrrd && p2wr3 && rn_cp[g]==p2wrd_cp)
-								prv[g] = INV;
-							else if (prn[g]==p2wrrc && p2wr2 && rn_cp[g]==p2wrc_cp)
-								prv[g] = INV;
-							else if (prn[g]==p2wrrb && p2wr1 && rn_cp[g]==p2wrb_cp)
-								prv[g] = INV;
-							else if (prn[g]==p2wrra && p2wr0 && rn_cp[g]==p2wra_cp)
-								prv[g] = INV;
-							*/
-							/*
-							else if (prn[g]==cmtdp && cmtdv && rn_cp[g]==cmtd_cp)
-								prv[g] = INV;
-							else if (prn[g]==cmtcp && cmtcv && rn_cp[g]==cmtc_cp)
-								prv[g] = INV;
-							else if (prn[g]==cmtbp && cmtbv && rn_cp[g]==cmtb_cp)
-								prv[g] = INV;
-							else if (prn[g]==cmtap && cmtav && rn_cp[g]==cmta_cp)
-								prv[g] = INV;
-							*/
-							/*
-							else if (prn[g]==cpv_wa[7] && cpv_wr[7] && rn_cp[g]==cpv_wc[7])
-								prv[g] = INV;
-							else if (prn[g]==cpv_wa[6] && cpv_wr[6] && rn_cp[g]==cpv_wc[6])
-								prv[g] = INV;
-							else if (prn[g]==cpv_wa[5] && cpv_wr[5] && rn_cp[g]==cpv_wc[5])
-								prv[g] = INV;
-							else if (prn[g]==cpv_wa[4] && cpv_wr[4] && rn_cp[g]==cpv_wc[4])
-								prv[g] = INV;
-							*/
-							/*
-							else if (prn[g]==cpv_wa[3] && cpv_wr[3] && rn_cp[g]==cpv_wc[3])
-								prv[g] = VAL;
-							else if (prn[g]==cpv_wa[2] && cpv_wr[2] && rn_cp[g]==cpv_wc[2])
-								prv[g] = VAL;
-							else if (prn[g]==cpv_wa[1] && cpv_wr[1] && rn_cp[g]==cpv_wc[1])
-								prv[g] = VAL;
-							else if (prn[g]==cpv_wa[0] && cpv_wr[0] && rn_cp[g]==cpv_wc[0])
-								prv[g] = VAL;
-							*/	
-							else
-														
-								prv[g] = currentRegvalid[prn_i[g]];//cpv_o[g];
-						// Second instruction of group, bypass only if first instruction target is same.
-						3'd1:
-						if (MWIDTH > 1) begin							
-							if (prn_i[g]==bo_nreg && bo_wr)
-								prv[g] = VAL;
-							else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
-								prv[g] = VAL;					
-/*								
-							else if (prn_i[g]==cmtap[3] && cmtav[3])
-								prv[g] = VAL;
-							else if (prn[g]==cmtap[2] && cmtav[2])
-								prv[g] = VAL;
-							else if (prn[g]==cmtap[1] && cmtav[1])
-								prv[g] = VAL;
-							else if (prn[g]==cmtap[0] && cmtav[0])
-								prv[g] = VAL;
-*/							
-							
-							else if (prn_i[g]==pwrra0[3] && pwr00[3])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[2] && pwr00[2])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[1] && pwr00[1])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[0] && pwr00[0])
-								prv[g] = INV;
-
-							/*
-							else if (prn_i[g]==p2wrrd && p2wr3 && rn_cp[g]==p2wrd_cp)
-								prv[g] = INV;
-							else if (prn_i[g]==p2wrrc && p2wr2 && rn_cp[g]==p2wrc_cp)
-								prv[g] = INV;
-							else if (prn_i[g]==p2wrrb && p2wr1 && rn_cp[g]==p2wrb_cp)
-								prv[g] = INV;
-							else if (prn_i[g]==p2wrra && p2wr0 && rn_cp[g]==p2wra_cp)
-								prv[g] = INV;
-							*/	
-							/*
-							if (prn_i[g]==prn_i[3] && rnv[3])
-								prv[g] = INV;
-							else
-							*/
-							/*
-							else if (prn_i[g]==cmtdp && cmtdv && rn_cp[g]==cmtd_cp)
-								prv[g] = INV;
-							else if (prn_i[g]==cmtcp && cmtcv && rn_cp[g]==cmtc_cp)
-								prv[g] = INV;
-							else if (prn_i[g]==cmtbp && cmtbv && rn_cp[g]==cmtb_cp)
-								prv[g] = INV;
-							else if (prn_i[g]==cmtap && cmtav && rn_cp[g]==cmta_cp)
-								prv[g] = INV;
-							*/
-							/*
-							else if (prn_i[g]==cpv_wa[7] && cpv_wr[7] && rn_cp[g]==cpv_wc[7])
-								prv[g] = INV;
-							else if (prn_i[g]==cpv_wa[6] && cpv_wr[6] && rn_cp[g]==cpv_wc[6])
-								prv[g] = INV;
-							else if (prn_i[g]==cpv_wa[5] && cpv_wr[5] && rn_cp[g]==cpv_wc[5])
-								prv[g] = INV;
-							else if (prn_i[g]==cpv_wa[4] && cpv_wr[4] && rn_cp[g]==cpv_wc[4])
-								prv[g] = INV;
-							*/
-							/*
-							else if (prn_i[g]==cpv_wa[3] && cpv_wr[3] && rn_cp[g]==cpv_wc[3])
-								prv[g] = VAL;
-							else if (prn_i[g]==cpv_wa[2] && cpv_wr[2] && rn_cp[g]==cpv_wc[2])
-								prv[g] = VAL;
-							else if (prn_i[g]==cpv_wa[1] && cpv_wr[1] && rn_cp[g]==cpv_wc[1])
-								prv[g] = VAL;
-							else if (prn_i[g]==cpv_wa[0] && cpv_wr[0] && rn_cp[g]==cpv_wc[0])
-								prv[g] = VAL;
-							*/	
-							else
-							
-//								prv[g] = valid[cndx][prn_i[g]];
-//								prv[g] = cpv_o[g];
-								prv[g] = currentRegvalid[prn_i[g]];//cpv_o[g];
-						end
-						// Third instruction, check two previous ones.
-						3'd2:
-						if (MWIDTH > 2) begin
-							if (prn_i[g]==bo_nreg && bo_wr)
-								prv[g] = VAL;
-							else if (prn_i[g]==wrport_Rt[1] && wrport_v[1])
-								prv[g] = VAL;					
-							else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
-								prv[g] = VAL;					
-								
-/*								
-							else if (prn_i[g]==cmtap[3] && cmtav[3])
-								prv[g] = VAL;
-							else if (prn_i[g]==cmtap[2] && cmtav[2])
-								prv[g] = VAL;
-							else if (prn_i[g]==cmtap[1] && cmtav[1])
-								prv[g] = VAL;
-							else if (prn_i[g]==cmtap[0] && cmtav[0])
-								prv[g] = VAL;
-*/							
-							
-							else if (prn_i[g]==pwrra0[3] && pwr00[3])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[2] && pwr00[2])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[1] && pwr00[1])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[0] && pwr00[0])
-								prv[g] = INV;
-							
-							/*
-							else if (rn[g]==p2wrd && p2wr3 && rn_cp[g]==p2wrd_cp)
-								prv[g] = INV;
-							else if (rn[g]==p2wrc && p2wr2 && rn_cp[g]==p2wrc_cp)
-								prv[g] = INV;
-							else if (rn[g]==p2wrb && p2wr1 && rn_cp[g]==p2wrb_cp)
-								prv[g] = INV;
-							else if (rn[g]==p2wra && p2wr0 && rn_cp[g]==p2wra_cp)
-								prv[g] = INV;
-							*/
-							/*
-							if (prn_i[g]==prn_i[3] && rnv[3])
-								prv[g] = INV;
-							else if (prn_i[g]==prn_i[7] && rnv[7])
-								prv[g] = INV;
-							else
-							*/
-														
-							/*
-							else if (prn_i[g]==cpv_wa[7] && cpv_wr[7] && rn_cp[g]==cpv_wc[7])
-								prv[g] = INV;
-							else if (prn_i[g]==cpv_wa[6] && cpv_wr[6] && rn_cp[g]==cpv_wc[6])
-								prv[g] = INV;
-							else if (prn_i[g]==cpv_wa[5] && cpv_wr[5] && rn_cp[g]==cpv_wc[5])
-								prv[g] = INV;
-							else if (prn_i[g]==cpv_wa[4] && cpv_wr[4] && rn_cp[g]==cpv_wc[4])
-								prv[g] = INV;
-							*/
-							/*
-							else if (prn_i[g]==cpv_wa[3] && cpv_wr[3] && rn_cp[g]==cpv_wc[3])
-								prv[g] = VAL;
-							else if (prn_i[g]==cpv_wa[2] && cpv_wr[2] && rn_cp[g]==cpv_wc[2])
-								prv[g] = VAL;
-							else if (prn_i[g]==cpv_wa[1] && cpv_wr[1] && rn_cp[g]==cpv_wc[1])
-								prv[g] = VAL;
-							else if (prn_i[g]==cpv_wa[0] && cpv_wr[0] && rn_cp[g]==cpv_wc[0])
-								prv[g] = VAL;
-							*/
-//							else
-							
-								prv[g] = currentRegvalid[prn_i[g]];//cpv_o[g];
-//								prv[g] = cpv_o[g];
-//								prv[g] = valid[cndx][prn_i[g]];
-						end
-					// Fourth instruction, check three previous ones.						
-						3'd3:
-						if (MWIDTH > 3) begin
-							if (prn_i[g]==bo_nreg && bo_wr)
-								prv[g] = VAL;
-							else if (prn_i[g]==wrport_Rt[2] && wrport_v[2])
-								prv[g] = VAL;					
-							else if (prn_i[g]==wrport_Rt[1] && wrport_v[1])
-								prv[g] = VAL;					
-							else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
-								prv[g] = VAL;					
-/*							
-							else if (prn_i[g]==cmtap[3] && cmtav[3])
-								prv[g] = VAL;
-							else if (prn_i[g]==cmtap[2] && cmtav[2])
-								prv[g] = VAL;
-							else if (prn_i[g]==cmtap[1] && cmtav[1])
-								prv[g] = VAL;
-							else if (prn_i[g]==cmtap[0] && cmtav[0])
-								prv[g] = VAL;
-*/							
-							else if (prn_i[g]==pwrra0[3] && pwr00[3])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[2] && pwr00[2])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[1] && pwr00[1])
-								prv[g] = INV;
-							else if (prn_i[g]==pwrra0[0] && pwr00[0])
-								prv[g] = INV;
-							
-							/*
-							else if (prn_i[g]==p2wrrd && p2wr3 && rn_cp[g]==p2wrd_cp)
-								prv[g] = INV;
-							else if (prn_i[g]==p2wrrc && p2wr2 && rn_cp[g]==p2wrc_cp)
-								prv[g] = INV;
-							else if (prn_i[g]==p2wrrb && p2wr1 && rn_cp[g]==p2wrb_cp)
-								prv[g] = INV;
-							else if (prn_i[g]==p2wrra && p2wr0 && rn_cp[g]==p2wra_cp)
-								prv[g] = INV;
-							*/
-							/*
-							if (prn_i[g]==prn_i[3] && rnv[3])
-								prv[g] = INV;
-							else if (prn_i[g]==prn_i[7] && rnv[7])
-								prv[g] = INV;
-							else if (prn_i[g]==prn_i[11] && rnv[11])
-								prv[g] = INV;
-							else 
-							*/
-							
-							/*
-							else if (prn_i[g]==cpv_wa[7] && cpv_wr[7] && rn_cp[g]==cpv_wc[7])
-								prv[g] = INV;
-							else if (prn_i[g]==cpv_wa[6] && cpv_wr[6] && rn_cp[g]==cpv_wc[6])
-								prv[g] = INV;
-							else if (prn_i[g]==cpv_wa[5] && cpv_wr[5] && rn_cp[g]==cpv_wc[5])
-								prv[g] = INV;
-							else if (prn_i[g]==cpv_wa[4] && cpv_wr[4] && rn_cp[g]==cpv_wc[4])
-								prv[g] = INV;
-							*/
-							/*
-							else if (prn_i[g]==cpv_wa[3] && cpv_wr[3] && rn_cp[g]==cpv_wc[3])
-								prv[g] = VAL;
-							else if (prn_i[g]==cpv_wa[2] && cpv_wr[2] && rn_cp[g]==cpv_wc[2])
-								prv[g] = VAL;
-							else if (prn_i[g]==cpv_wa[1] && cpv_wr[1] && rn_cp[g]==cpv_wc[1])
-								prv[g] = VAL;
-							else if (prn_i[g]==cpv_wa[0] && cpv_wr[0] && rn_cp[g]==cpv_wc[0])
-								prv[g] = VAL;
-							*/	
-							else
-							
-								prv[g] = currentRegvalid[prn_i[g]];//cpv_o[g];
-//								prv[g] = cpv_o[g];
-//								prv[g] = valid[cndx][next_prn[g]];
-							end
-						default:
-							prv[g] = VAL;
-						endcase
-					end
-				end
+			if (MWIDTH > 3) begin
+				if (prn_i[g]==bo_nreg && bo_wr)
+					prv[g] <= VAL;
+				/*
+				else if (prn_i[g]==wrport_Rt[2] && wrport_v[2])
+					prv[g] <= VAL;					
+				else if (prn_i[g]==wrport_Rt[1] && wrport_v[1])
+					prv[g] <= VAL;					
+				else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
+					prv[g] <= VAL;
+				*/
+				else if (prn_i[g]==pwrra0[3] && pwr00[3])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[2] && pwr00[2])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[1] && pwr00[1])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[0] && pwr00[0])
+					prv[g] <= INV;
+				else
+					prv[g] <= currentRegvalid[prn_i[g]];
+			end
+			else  if (MWIDTH > 2) begin
+				if (prn_i[g]==bo_nreg && bo_wr)
+					prv[g] <= VAL;
+				else if (prn_i[g]==wrport_Rt[1] && wrport_v[1])
+					prv[g] <= VAL;					
+				else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
+					prv[g] <= VAL;					
+				else if (prn_i[g]==pwrra0[3] && pwr00[3])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[2] && pwr00[2])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[1] && pwr00[1])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[0] && pwr00[0])
+					prv[g] <= INV;
+				else
+					prv[g] <= currentRegvalid[prn_i[g]];
+			end
+			else  if (MWIDTH > 1) begin
+				if (prn_i[g]==bo_nreg && bo_wr)
+					prv[g] <= VAL;
+				else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
+					prv[g] <= VAL;					
+				else if (prn_i[g]==pwrra0[3] && pwr00[3])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[2] && pwr00[2])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[1] && pwr00[1])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[0] && pwr00[0])
+					prv[g] <= INV;
+				else
+					prv[g] <= currentRegvalid[prn_i[g]];
+			end
+			else begin
+				if (prn_i[g]==bo_nreg && bo_wr)
+					prv[g] <= VAL;
+				else if (prn_i[g]==pwrra0[3] && pwr00[3])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[2] && pwr00[2])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[1] && pwr00[1])
+					prv[g] <= INV;
+				else if (prn_i[g]==pwrra0[0] && pwr00[0])
+					prv[g] <= INV;
+				else
+					prv[g] <= currentRegvalid[prn_i[g]];
 			end
 	end
 

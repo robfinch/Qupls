@@ -57,6 +57,14 @@ input [PREGS-1:0] regvalid_ram;
 output reg [PREGS-1:0] reg_valid;
 
 integer n14;
+wire [3:0] wrport_v2;
+pregno_t [3:0] wrport_Rt2;
+
+// It takes three clocks to do a register read, so we do not want the valid 
+// bit setting to register as true for three clock cycles after the register
+// is updated.
+delay3 #(4) udly1 (.clk(clk), .ce(1'b1), .i(wrport_v), .o(wrport_v2));
+delay3 #($bits(pregno_t)*4) udly2 (.clk(clk), .ce(1'b1), .i(wrport_Rt), .o(wrport_Rt2));
 
 always_ff @(posedge clk)
 if (rst)
@@ -81,9 +89,9 @@ else begin
 
 		// If there is a ready result from the execute stage, the register file is
 		// updated, so mark the register valid.
-		foreach (wrport_v[n14])
-			if (wrport_v[n14])
-				reg_valid[wrport_Rt[n14]] <= VAL;
+		foreach (wrport_v2[n14])
+			if (wrport_v2[n14])
+				reg_valid[wrport_Rt2[n14]] <= VAL;
 
 		// If the instruction targets a physical register, mark it invalid.
 		// Note that prn and wrport_Rt in theory cannot be the same register.
