@@ -107,7 +107,7 @@ cpu_types_pkg::flags_t alu_flags, idiv_flags;
 
 reg excv = INV;
 cpu_types_pkg::address_t as, bs, bsv;
-cpu_types_pkg::address_t res1;
+cpu_types_pkg::address_t res1,res2;
 reg [63:0] base;
 reg [64:0] top;
 reg [5:0] shift;
@@ -193,7 +193,7 @@ genvar g,mm;
 // AGEN logic
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-reg resv1;
+reg resv1,resv2,resv3,resv4;
 reg [23:0] perms;
 reg tags_bad;
 
@@ -256,10 +256,6 @@ end
 
 
 always_ff @(posedge clk)
-	if (resv1)
-		adr <= res1;
-
-always_ff @(posedge clk)
 if (rst) begin
 	excv <= INV;
 	exc <= Qupls5_pkg::FLT_NONE;
@@ -301,19 +297,36 @@ if (rst) begin
 	resv1 <= INV;
 end
 else begin
-	if (rse_o.vlsndx|rse_o.vls|rse_o.amo|rse_o.load|rse_o.store)
-		resv1 <= VAL;
 	if (tlb_v)
 		resv1 <= INV;
+//	else if (mem_done_i)
+//		resv1 <= INV;
+	else if (rse_o.vlsndx|rse_o.vls|rse_o.amo|rse_o.load|rse_o.store)
+		resv1 <= VAL;
 end
 
-always_ff @(posedge clk) 
+always_ff @(posedge clk)
+if (rst)
+	res2 <= Qupls5_pkg::RSTPC;
+else
+	res2 <= res1;
+
+always_ff @(posedge clk)
 if (rst)
 	adrv <= INV;
 else begin
-	adrv <= resv1;
 	if (tlb_v)
 		adrv <= INV;
+	else if (resv1)
+		adrv <= VAL;
+end
+
+always_ff @(posedge clk)
+if (rst)
+	adr <= Qupls5_pkg::RSTPC;
+else begin
+	if (resv1)
+		adr <= res1;
 end
 
 //end

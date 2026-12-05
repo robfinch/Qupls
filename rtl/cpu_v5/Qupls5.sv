@@ -5436,7 +5436,7 @@ mmu #(.CORENO(CORENO), .CHANNEL(3)) ummu1
 	.ic_miss_om(ic_miss_om),
 	.vadr_ir(agen0_op.ins),
 	.vadr(agen0_adr),
-	.vadr_v(agen0_v),
+	.vadr_v(agen0_adrv),
 	.vadr_asid(asid[0]),
 	.vadr_id(agen0_id),
 	.vadr_om(agen0_om),
@@ -7013,7 +7013,7 @@ else begin
 		// and it is not a copy-target
 		!rob[agen0_id].op.decbus.cpytgt &&
 		// and address is calculated
-		agen0_v
+		agen0_adrv
 		) begin
 			if (!fnIsInLSQ(agen0_id)) begin
 				rob[agen0_id].lsq <= VAL;
@@ -7042,7 +7042,7 @@ else begin
 			// and it is not a copy-target
 			!rob[agen1_id].op.decbus.cpytgt &&
 			// address is valid
-			agen1_v
+			agen1_adrv
 		) begin
 			if (!fnIsInLSQ(agen1_id)) begin
 				rob[agen1_id].lsq <= VAL;
