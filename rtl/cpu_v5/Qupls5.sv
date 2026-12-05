@@ -4369,8 +4369,6 @@ always_comb
 always_comb
 	agen0_rndxv = agen0_rse.v;
 always_comb
-	agen0_v = agen0_rse.v;
-always_comb
 	agen1_id = agen1_rse.rndx;
 always_comb
 	agen1_idv = agen1_rse.v;
@@ -4742,6 +4740,7 @@ Qupls5_expipe45 #(.PIPE(3'd4)) uxpipe4
 	.tlb_v(tlb0_v),
 	.adr(agen0_adr),
 	.adrv(agen0_adrv),
+	.agen_v(agen0_v),
 	.agen_rse(agen0_rse),
 	.mem_rse_i(dram0_rse),
 	.mem_done_i(dram0_done),
@@ -6524,6 +6523,7 @@ Qupls5_lsq_reg_read_req ulrrr1
 
 Qupls5_validate_operand #(
 	.MWIDTH(MWIDTH),
+	.NREG_PORTS(NREG_RPORTS),
 	.NREG_WPORTS(NREG_WPORTS),
 	.NENTRY(1)
 )

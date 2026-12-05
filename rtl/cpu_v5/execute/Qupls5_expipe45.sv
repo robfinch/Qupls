@@ -41,7 +41,7 @@ import Qupls5_pkg::*;
 
 module Qupls5_expipe45(rst, clk, clk3x, idle, stomp, rse_i, rse_o, rm, ddc,
 	z, cptgt, o, flags_o, sto, ust, otag, we_o, done, exc,
-	tlb_v, adr, adrv, agen_rse, stall,
+	tlb_v, adr, adrv, agen_v, agen_rse, stall,
 	mem_rse_i, mem_done_i, mem_res_i, mem_flags_i);
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
 parameter SUPPORT_VECTOR = Qupls5_pkg::SUPPORT_VECTOR;
@@ -73,6 +73,7 @@ output Qupls5_pkg::cause_code_t exc;
 input tlb_v;
 output cpu_types_pkg::address_t adr;
 output reg adrv;
+output reg agen_v;
 output Qupls5_pkg::reservation_station_entry_t agen_rse;
 input Qupls5_pkg::reservation_station_entry_t mem_rse_i;
 input mem_done_i;
@@ -119,12 +120,14 @@ if (rst) begin
 	done <= TRUE;
 	stall <= FALSE;
 	rse_o <= {$bits(reservation_station_entry_t){1'b0}};
+	adrv <= INV;
+	agen_v <= INV;
 end
 else begin
 	case(state)
 	5'd0:
 		if (rse_i.v) begin
-			state <= 5'd1;
+			state <= rse_i.mem ? 5'd10 : 5'd1;
 			rse_o <= rse_i;
 			done <= FALSE;
 			stall <= TRUE;
@@ -150,6 +153,38 @@ else begin
 		begin
 			state <= 5'd0;
 			stall <= FALSE;
+		end
+	// Memory states
+	// Address valid needs to go active two clock cycles after the memory
+	// operation begins as that is the time required to calculate the 
+	// address. It also needs to go low and stay low once the address has
+	// been translated.
+	5'd10:
+		begin	
+			agen_v <= VAL;
+			state <= 5'd11;
+		end
+	5'd11:	state <= 5'd12;
+	5'd12:
+		begin
+			adrv <= VAL;
+			state <= 5'd13;
+		end
+	5'd13:
+		begin
+			if (tlb_v)
+				adrv <= INV;
+			if (done64) begin
+				agen_v <= INV;
+				done <= TRUE;
+				state <= 5'd7;
+			end
+			// Prevent lock-up on mem exception.
+			else if (rse_o.mem & agen_rse.excv) begin
+				agen_v <= INV;
+				done <= TRUE;
+				state <= 5'd7;
+			end
 		end
 	default:	state <= 5'd0;
 	endcase
@@ -262,7 +297,9 @@ if (rst) begin
 	agen_rse <= {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
 end
 else begin
-	if (rse_o.vlsndx|rse_o.vls|rse_o.amo|rse_o.load|rse_o.store) begin
+	if (state==5'd8)
+		agen_rse <= {$bits(reservation_station_entry_t){1'b0}};
+	else if (rse_o.vlsndx|rse_o.vls|rse_o.amo|rse_o.load|rse_o.store) begin
 		agen_rse <= rse_o;
 		excv <= INV;
 		exc <= Qupls5_pkg::FLT_NONE;
@@ -290,42 +327,11 @@ else begin
 	end
 end
 
-// Make Agen valid sticky
-// The agen takes a clock cycle to compute after the out signal is valid.
-always_ff @(posedge clk) 
-if (rst) begin
-	resv1 <= INV;
-end
-else begin
-	if (tlb_v)
-		resv1 <= INV;
-//	else if (mem_done_i)
-//		resv1 <= INV;
-	else if (rse_o.vlsndx|rse_o.vls|rse_o.amo|rse_o.load|rse_o.store)
-		resv1 <= VAL;
-end
-
-always_ff @(posedge clk)
-if (rst)
-	res2 <= Qupls5_pkg::RSTPC;
-else
-	res2 <= res1;
-
-always_ff @(posedge clk)
-if (rst)
-	adrv <= INV;
-else begin
-	if (tlb_v)
-		adrv <= INV;
-	else if (resv1)
-		adrv <= VAL;
-end
-
 always_ff @(posedge clk)
 if (rst)
 	adr <= Qupls5_pkg::RSTPC;
 else begin
-	if (resv1)
+	if (state==5'd12)
 		adr <= res1;
 end
 

@@ -74,7 +74,10 @@ begin
 	Qupls5_pkg::OP_PPC_B:
 		fnRd = 6'd33;
 	// Load / store instructions
-	Qupls5_pkg::OP_PPC_LBZ,Qupls5_pkg::OP_PPC_LWZ,Qupls5_pkg::OP_PPC_LHZ,Qupls5_pkg::OP_PPC_LHA,Qupls5_pkg::OP_PPC_LQ:
+	Qupls5_pkg::OP_PPC_LBZ,Qupls5_pkg::OP_PPC_LWZ,Qupls5_pkg::OP_PPC_LHZ,Qupls5_pkg::OP_PPC_LHA,Qupls5_pkg::OP_PPC_LQ,
+	Qupls5_pkg::OP_PPC_LBZU,Qupls5_pkg::OP_PPC_LWZU,Qupls5_pkg::OP_PPC_LHZU,Qupls5_pkg::OP_PPC_LHAU,
+	Qupls5_pkg::OP_PPC_STB,Qupls5_pkg::OP_PPC_STH,Qupls5_pkg::OP_PPC_STW,
+	Qupls5_pkg::OP_PPC_STBU,Qupls5_pkg::OP_PPC_STHU,Qupls5_pkg::OP_PPC_STWU:
 		fnRd = ir.Rd;
 	Qupls5_pkg::OP_31:
 		case(ir.func)
@@ -121,8 +124,8 @@ begin
 		Qupls5_pkg::FN31_NOR,
 		Qupls5_pkg::FN31_SUBFE,
 		Qupls5_pkg::FN31_ADDE,
-	//	Qupls5_pkg::FN31_STDX,
-	//	Qupls5_pkg::FN31_STWX,
+		Qupls5_pkg::FN31_STDX,
+		Qupls5_pkg::FN31_STWX,
 		Qupls5_pkg::FN31_PRTYW,
 		Qupls5_pkg::FN31_BRW,
 		Qupls5_pkg::FN31_PDEPD,
@@ -133,7 +136,7 @@ begin
 		Qupls5_pkg::FN31_PEXTD,
 		Qupls5_pkg::FN31_SUBFZE,
 		Qupls5_pkg::FN31_ADDZE,
-	//	Qupls5_pkg::FN31_STBX,
+		Qupls5_pkg::FN31_STBX,
 		Qupls5_pkg::FN31_BRH,
 		Qupls5_pkg::FN31_CFUGED,
 		Qupls5_pkg::FN31_SUBFME,
@@ -153,7 +156,7 @@ begin
 		Qupls5_pkg::FN31_LHAUX,
 		Qupls5_pkg::FN31_POPCNTW,
 		Qupls5_pkg::FN31_DIVWEU,
-	//	Qupls5_pkg::FN31_STHX,
+		Qupls5_pkg::FN31_STHX,
 		Qupls5_pkg::FN31_ORC,
 		Qupls5_pkg::FN31_SRADI,
 		Qupls5_pkg::FN31_DIVWE,
@@ -228,6 +231,11 @@ begin
 	Qupls5_pkg::OP_PPC_RLDIC:
 		fnRdv = VAL;
 	// Load / store instructions
+	Qupls5_pkg::OP_PPC_LBZ,Qupls5_pkg::OP_PPC_LWZ,Qupls5_pkg::OP_PPC_LHZ,Qupls5_pkg::OP_PPC_LHA,Qupls5_pkg::OP_PPC_LQ,
+	Qupls5_pkg::OP_PPC_LBZU,Qupls5_pkg::OP_PPC_LWZU,Qupls5_pkg::OP_PPC_LHZU,Qupls5_pkg::OP_PPC_LHAU,
+	Qupls5_pkg::OP_PPC_STB,Qupls5_pkg::OP_PPC_STH,Qupls5_pkg::OP_PPC_STW,
+	Qupls5_pkg::OP_PPC_STBU,Qupls5_pkg::OP_PPC_STHU,Qupls5_pkg::OP_PPC_STWU:
+		fnRdv = VAL;
 	Qupls5_pkg::OP_31:
 		case(ir.func)
 		Qupls5_pkg::FN31_MTSPR:
@@ -262,8 +270,8 @@ begin
 		Qupls5_pkg::FN31_NOR,
 		Qupls5_pkg::FN31_SUBFE,
 		Qupls5_pkg::FN31_ADDE,
-	//	Qupls5_pkg::FN31_STDX,
-	//	Qupls5_pkg::FN31_STWX,
+		Qupls5_pkg::FN31_STDX,
+		Qupls5_pkg::FN31_STWX,
 		Qupls5_pkg::FN31_PRTYW,
 		Qupls5_pkg::FN31_BRW,
 		Qupls5_pkg::FN31_PDEPD,
@@ -274,7 +282,7 @@ begin
 		Qupls5_pkg::FN31_PEXTD,
 		Qupls5_pkg::FN31_SUBFZE,
 		Qupls5_pkg::FN31_ADDZE,
-	//	Qupls5_pkg::FN31_STBX,
+		Qupls5_pkg::FN31_STBX,
 		Qupls5_pkg::FN31_BRH,
 		Qupls5_pkg::FN31_CFUGED,
 		Qupls5_pkg::FN31_SUBFME,
@@ -294,7 +302,7 @@ begin
 		Qupls5_pkg::FN31_LHAUX,
 		Qupls5_pkg::FN31_POPCNTW,
 		Qupls5_pkg::FN31_DIVWEU,
-	//	Qupls5_pkg::FN31_STHX,
+		Qupls5_pkg::FN31_STHX,
 		Qupls5_pkg::FN31_ORC,
 		Qupls5_pkg::FN31_SRADI,
 		Qupls5_pkg::FN31_DIVWE,
@@ -366,7 +374,7 @@ begin
 	// Integer instructions
 	Qupls5_pkg::OP_PPC_ADDI,Qupls5_pkg::OP_PPC_ADDIS,
 	Qupls5_pkg::OP_PPC_ORI,Qupls5_pkg::OP_PPC_ORIS:
-		fnRdz = TRUE;
+		fnRdz = instr.Rd==8'd0;
 	default:	fnRdz = FALSE;
 	endcase
 end

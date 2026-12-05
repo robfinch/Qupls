@@ -195,8 +195,8 @@ begin
 	lsq[n12r][n12c].mask <= mask;
 	lsq[n12r][n12c].shift <= 7'd0;
 //	store_argC_reg <= rob.pRc;
-	lsq[n12r][n12c].aRc <= rob.op.decbus.Rs3;
-	lsq[n12r][n12c].pRc <= rob.op.pRs3;
+	lsq[n12r][n12c].aRc <= rob.op.decbus.store ? rob.op.decbus.Rd : rob.op.decbus.Rs3;
+	lsq[n12r][n12c].pRc <= rob.op.decbus.store ? rob.op.pRd : rob.op.pRs3;
 	lsq[n12r][n12c].cndx <= rob.op.uop.checkpoint;
 	lsq[n12r][n12c].Rt <= rob.op.nRd;
 	lsq[n12r][n12c].aRt <= rob.op.decbus.Rd;
