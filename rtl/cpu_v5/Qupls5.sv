@@ -178,7 +178,7 @@ aregno_t regFPCSR = 7'd125;
 aregno_t regSSP = 7'd126;
 aregno_t regIP = 7'd127;
 reg [4:0] ph4;
-reg [5:0] rstcnt;
+reg [9:0] rstcnt;
 reg [3:0] panic;
 reg int_commit;		// IRQ committed
 reg next_step;		// do next step for single stepping
@@ -974,6 +974,8 @@ reg ic_invline = 1'b0;
 reg ic_invall = 1'b0;
 ICacheLine ic_cline;
 ICacheLine ic_line_o;
+ICacheLine ic_line_lo;
+ICacheLine ic_line_hi;
 ICacheLine ic_dline;
 
 wire wr_ic;
@@ -1577,7 +1579,7 @@ cpu_types_pkg::pc_stream_t next_act_stream;
 always_comb
 	ip = pc;//pcs[fet_stream];
 
-icache
+icache_qp5
 #(
 	.CORENO(CORENO),
 	.CHANNEL(0),
@@ -1602,7 +1604,8 @@ uic1
 	.ip_o(icpc),
 	.ihit_o(ihito),
 	.ihit(ihit),
-	.ic_line_o(ic_cline),
+	.ic_line_lo_o(ic_line_lo),
+	.ic_line_hi_o(ic_line_hi),
 	.ic_valid(ic_valid),
 	.miss_vadr(ic_miss_adr),
 	.miss_asid(ic_miss_asid),
@@ -2223,11 +2226,11 @@ Qupls5_instruction_buffer uib1
 	.buffered_streams(buffered_streams)
 );
 */
-assign ic_line = ic_cline.data;
+assign ic_line = {ic_line_hi.data,ic_line_lo.data};
 
 Qupls5_pipeline_fet ufet1
 (
-	.rst(irst),
+	.rst(~rstcnt[9]),
 	.clk(clk),
 	.ihit(ihit&ihito),//is_buffered),
 	.irq_in_ic(irq_in_ic),
@@ -2718,7 +2721,7 @@ Qupls5_pkg::lsq_ndx_t lsq_tail, lsq_tail0;
 always_comb
 advance_pipeline =
 	branchmissd || (
-		rstcnt[5] &&			// not resetting
+		rstcnt[9] &&			// not resetting
 		ihit &&						// and there is a hit on the instruction cache
 		!sync_ndxv &&			// there is no sync instruction in the re-order buffer
 		// and the FIFO is not full
@@ -2728,7 +2731,7 @@ advance_pipeline =
 
 always_comb
 advance_pipeline_seg2 =
-	rstcnt[5] &&
+	rstcnt[9] &&
 	!sync_ndxv &&			// there is no sync instruction in the re-order buffer
 	!rat_stallq &&			// not stalled on register alias
 	!uop_stall &&			// and the FIFO is not empty
@@ -2809,14 +2812,14 @@ wire stomp0b_r = FALSE;//branch_state > Qupls5_pkg::BS_STATE3 && misspc.pc > pg_
 wire stomp1b_r = FALSE;//branch_state > Qupls5_pkg::BS_STATE3 && misspc.pc > pg_ren.pr[1].op.pc.pc;
 wire stomp2b_r = FALSE;//branch_state > Qupls5_pkg::BS_STATE3 && misspc.pc > pg_ren.pr[2].op.pc.pc;
 wire stomp3b_r = FALSE;//branch_state > Qupls5_pkg::BS_STATE3 && misspc.pc > pg_ren.pr[3].op.pc.pc;
-wire stomp0_r = /*~qd_r[0]||stomp_ren||stomp0b_r*/stomp_ren && pg_ren.pr[0].ip_stream!=kept_stream;
-wire stomp1_r = /*~qd_r[1]||stomp_ren||stomp1b_r||*/(stomp_ren && pg_ren.pr[1].ip_stream!=kept_stream);// ||
+wire stomp0_r = /*~qd_r[0]||stomp_ren||stomp0b_r*/stomp_ren && pg_ren.pr[0].op.uop.stream!=kept_stream;
+wire stomp1_r = /*~qd_r[1]||stomp_ren||stomp1b_r||*/(stomp_ren && pg_ren.pr[1].op.uop.stream!=kept_stream);// ||
 //							 (pg_ren.pr[0].decbus.br && pg_ren.pr[0].bt);//pt_r[0]||MWIDTH < 2;
-wire stomp2_r = /*~qd_r[2]||stomp_ren||stomp2b_r||*/(stomp_ren && pg_ren.pr[2].ip_stream!=kept_stream);// ||
+wire stomp2_r = /*~qd_r[2]||stomp_ren||stomp2b_r||*/(stomp_ren && pg_ren.pr[2].op.uop.stream!=kept_stream);// ||
 //							 (pg_ren.pr[0].decbus.br && pg_ren.pr[0].bt) ||
 //							 (pg_ren.pr[1].decbus.br && pg_ren.pr[1].bt)
 //;//pt_r[0]||pt_r[1]||MWIDTH < 3;
-wire stomp3_r = /*~qd_r[3]||stomp_ren||stomp3b_r||*/(stomp_ren && pg_ren.pr[3].ip_stream!=kept_stream);// ||
+wire stomp3_r = /*~qd_r[3]||stomp_ren||stomp3b_r||*/(stomp_ren && pg_ren.pr[3].op.uop.stream!=kept_stream);// ||
 //							 (pg_ren.pr[0].decbus.br && pg_ren.pr[0].bt) ||
 //							 (pg_ren.pr[1].decbus.br && pg_ren.pr[1].bt) ||
 //							 (pg_ren.pr[2].decbus.br && pg_ren.pr[2].bt)
@@ -5371,10 +5374,10 @@ begin
 	in_loadq1 = 1'b0;
 	in_storeq1 = 1'b0;
 	for (n5 = 0; n5 < 8; n5 = n5 + 1) begin
-		if (loadq[n5].sn==tlb0_sn) in_loadq0 = 1'b1;
-		if (loadq[n5].sn==tlb1_sn) in_loadq1 = 1'b1;
-		if (storeq[n5].sn==tlb0_sn) in_storeq0 = 1'b1;
-		if (storeq[n5].sn==tlb1_sn) in_storeq1 = 1'b1;
+		if (loadq[n5].op.uop.seqnum==tlb0_sn) in_loadq0 = 1'b1;
+		if (loadq[n5].op.uop.seqnum==tlb1_sn) in_loadq1 = 1'b1;
+		if (storeq[n5].op.uop.seqnum==tlb0_sn) in_storeq0 = 1'b1;
+		if (storeq[n5].op.uop.seqnum==tlb1_sn) in_storeq1 = 1'b1;
 	end
 end
 */
@@ -5409,9 +5412,9 @@ begin
 	cantlsq0 = 1'b0;
 	cantlsq1 = 1'b0;
 	foreach (rob[n11]) begin
-		if (rob[n11].op.decbus.mem && rob[n11].sn < rob[agen0_id].sn && !rob[n11].lsq)
+		if (rob[n11].op.decbus.mem && rob[n11].op.uop.seqnum < rob[agen0_id].op.uop.seqnum && !rob[n11].lsq)
 			cantlsq0 = 1'b1;
-		if (rob[n11].op.decbus.mem && rob[n11].sn < rob[agen1_id].sn && !rob[n11].lsq)
+		if (rob[n11].op.decbus.mem && rob[n11].op.uop.seqnum < rob[agen1_id].op.uop.seqnum && !rob[n11].lsq)
 			cantlsq1 = 1'b1;
 	end
 end
@@ -6566,11 +6569,11 @@ begin
 	if (THREADS > 2) used_streams[XSTREAMS*2] = 1'b1;
 	if (THREADS > 3) used_streams[XSTREAMS*3] = 1'b1;
 	for (n40 = 0; n40 < Qupls5_pkg::ROB_ENTRIES; n40 = n40 + 1)
-		used_streams[rob[n40].ip_stream] = 1'b1;
+		used_streams[rob[n40].op.uop.stream.stream] = 1'b1;
 	foreach(pg_ext.pr[n50]) begin
-		used_streams[pg_ext.pr[n50].ip_stream] = 1'b1;
-		used_streams[pg_dec.pr[n50].ip_stream] = 1'b1;
-		used_streams[pg_ren.pr[n50].ip_stream] = 1'b1;
+		used_streams[pg_ext.pr[n50].op.uop.stream.stream] = 1'b1;
+		used_streams[pg_dec.pr[n50].op.uop.stream.stream] = 1'b1;
+		used_streams[pg_ren.pr[n50].op.uop.stream.stream] = 1'b1;
 	end
 	foreach (pcs[n40])
 		used_streams[pcs[n40].stream[4:0]] = 1'b1;
@@ -6598,10 +6601,10 @@ always_ff @(posedge clk)
 
 always_ff @(posedge clk)
 if (irst) begin
-	rstcnt <= 6'd0;
+	rstcnt <= 10'd0;
 end
 else begin
-	if (!rstcnt[5])
+	if (!rstcnt[9])
 		rstcnt <= rstcnt + 2'd1;
 end
 
@@ -6741,7 +6744,7 @@ else begin
 		begin
 			// Decrement sequence numbers.
 			foreach (rob[n12])
-				rob[n12].sn <= rob[n12].sn - MWIDTH;
+				rob[n12].op.uop.seqnum <= rob[n12].op.uop.seqnum - MWIDTH;
 
 			// On a predicted taken branch the front end will continue to send
 			// instructions to be queued, but they will be ignored as they are
@@ -6797,15 +6800,15 @@ else begin
 		foreach (rob[nn]) begin
 			// Predicate resolved?
 			if (rob[nn].v && rob[nn].op.decbus.pred) begin
-				if (rob[nn].out!=2'b00 && pred_done[rob[nn].ip_stream.stream]) begin
-					pred_buf[rob[nn].ip_stream.stream] <= value_zero;
-					pred_done[rob[nn].ip_stream.stream] <= FALSE;
-					pred_ins_done[rob[nn].ip_stream.stream] <= 8'd0;
+				if (rob[nn].out!=2'b00 && pred_done[rob[nn].op.uop.stream.stream]) begin
+					pred_buf[rob[nn].op.uop.stream] <= value_zero;
+					pred_done[rob[nn].op.uop.stream] <= FALSE;
+					pred_ins_done[rob[nn].op.uop.stream] <= 8'd0;
 				end
 			end
 			// Track which predicated instructions are done.
 			if (rob[nn].v && rob[nn].done==2'b11)
-				pred_ins_done[rob[nn].ip_stream.stream][rob[nn].op.decbus.pred_no] <= TRUE;
+				pred_ins_done[rob[nn].op.uop.stream][rob[nn].op.decbus.pred_no] <= TRUE;
 
 			for (mm = 0; mm < 32; mm = mm + 1) begin
 				// If predication is ignored for this instruction, mark valid and true.
@@ -6813,14 +6816,14 @@ else begin
 					rob[nn].pred_bit <= TRUE;
 					rob[nn].pred_bitv <= VAL;
 				end
-				else if (pred_done[rob[nn].ip_stream.stream]==FALSE)
-				case(pred_tf[rob[nn].ip_stream.stream][mm])
+				else if (pred_done[rob[nn].op.uop.stream]==FALSE)
+				case(pred_tf[rob[nn].op.uop.stream][mm])
 				2'b00:	;	// predicate not resolved yet, leave alone.
 				2'b11:	; // reserved, not used
 				2'b10,2'b01:
 					if (rob[nn].op.decbus.pred_no==mm) begin
 						// If predication matches result, mark valid and true.
-						if (rob[nn].op.pred_mask[1:0] == pred_tf[rob[nn].ip_stream.stream][mm]) begin
+						if (rob[nn].op.pred_mask[1:0] == pred_tf[rob[nn].op.uop.stream][mm]) begin
 							rob[nn].op.pred_mask[1:0] <= 2'b00;
 							rob[nn].pred_bit <= TRUE;
 							rob[nn].pred_bitv <= VAL;
@@ -6932,7 +6935,7 @@ else begin
 
 	// If branch resolved, clear dependencies.
 	foreach (rob[nn])
-		if (stream_states[rob[nn].ip_stream.stream]!=Qupls5_pkg::STR_UNKNOWN)
+		if (stream_states[rob[nn].op.uop.stream]!=Qupls5_pkg::STR_UNKNOWN)
 			rob[nn].fc_dep <= FALSE;
 
 
@@ -6952,7 +6955,7 @@ else begin
 			if (!(&rob[nn].done) &&			// not done
 				rob[nn].op.decbus.rext		// and an extended register prefix
 			) begin
-				if (rob[(nn+1)%ROB_ENTRIES].v && rob[(nn+1)%ROB_ENTRIES].sn == (rob[nn].sn +1) % ROB_ENTRIES) begin	// valid and in sequence?
+				if (rob[(nn+1)%ROB_ENTRIES].v && rob[(nn+1)%ROB_ENTRIES].op.uop.seqnum == (rob[nn].op.uop.seqnum +1) % ROB_ENTRIES) begin	// valid and in sequence?
 					rob[(nn+1)%ROB_ENTRIES].op.pRs4 <= rob[nn].op.pRs1;
 					rob[(nn+1)%ROB_ENTRIES].op.Rs4z <= rob[nn].op.decbus.Rs1z;
 //					rob[(nn+1)%ROB_ENTRIES].op.pRd2 <= rob[nn].op.pRd;
@@ -6964,7 +6967,7 @@ else begin
 				// The REXT was not followed by a valid instruction. Treat as a NOP.
 				// Just mark it done. Note: the next instruction may not be queued yet,
 				// so test for a following instruction before marking.
-				else if (rob[(nn+1)%ROB_ENTRIES].v && rob[(nn + 1) % Qupls5_pkg::ROB_ENTRIES].sn > rob[nn].sn)
+				else if (rob[(nn+1)%ROB_ENTRIES].v && rob[(nn + 1) % Qupls5_pkg::ROB_ENTRIES].op.uop.seqnum > rob[nn].op.uop.seqnum)
 					rob[nn].done <= 2'b11;
 			end
 		end
@@ -7641,27 +7644,27 @@ else begin
 		*/
 		if (SUPPORT_PRED) begin
 			if (rob[head[0]].op.decbus.pred) begin
-				pred_tf[rob[head[0]].ip_stream.stream][rob[head[0]].op.decbus.pred_no] <= 2'b00;
+				pred_tf[rob[head[0]].op.uop.stream][rob[head[0]].op.decbus.pred_no] <= 2'b00;
 				pred_alloc_map[rob[head[0]].op.decbus.pred_no] <= 1'b0;
 			end
 			if (rob[head[1]].op.decbus.pred && cmtcnt > 3'd1) begin
-				pred_tf[rob[head[1]].ip_stream.stream][rob[head[1]].op.decbus.pred_no] <= 2'b00;
+				pred_tf[rob[head[1]].op.uop.stream][rob[head[1]].op.decbus.pred_no] <= 2'b00;
 				pred_alloc_map[rob[head[1]].op.decbus.pred_no] <= 1'b0;
 			end
 			if (rob[head[2]].op.decbus.pred && cmtcnt > 3'd2) begin
-				pred_tf[rob[head[2]].ip_stream.stream][rob[head[2]].op.decbus.pred_no] <= 2'b00;
+				pred_tf[rob[head[2]].op.uop.stream][rob[head[2]].op.decbus.pred_no] <= 2'b00;
 				pred_alloc_map[rob[head[2]].op.decbus.pred_no] <= 1'b0;
 			end
 			if (rob[head[3]].op.decbus.pred && cmtcnt > 3'd3) begin
-				pred_tf[rob[head[3]].ip_stream.stream][rob[head[3]].op.decbus.pred_no] <= 2'b00;
+				pred_tf[rob[head[3]].op.uop.stream][rob[head[3]].op.decbus.pred_no] <= 2'b00;
 				pred_alloc_map[rob[head[3]].op.decbus.pred_no] <= 1'b0;
 			end
 			if (rob[head[4]].op.decbus.pred && cmtcnt > 3'd4) begin
-				pred_tf[rob[head[4]].ip_stream.stream][rob[head[4]].op.decbus.pred_no] <= 2'b00;
+				pred_tf[rob[head[4]].op.uop.stream][rob[head[4]].op.decbus.pred_no] <= 2'b00;
 				pred_alloc_map[rob[head[4]].op.decbus.pred_no] <= 1'b0;
 			end
 			if (rob[head[5]].op.decbus.pred && cmtcnt > 3'd5) begin
-				pred_tf[rob[head[5]].ip_stream.stream][rob[head[5]].op.decbus.pred_no] <= 2'b00;
+				pred_tf[rob[head[5]].op.uop.stream][rob[head[5]].op.decbus.pred_no] <= 2'b00;
 				pred_alloc_map[rob[head[5]].op.decbus.pred_no] <= 1'b0;
 			end
 		end
@@ -7743,13 +7746,13 @@ else begin
 					rob[nn].pred_bitv <= VAL;
 				end
 				else
-				case(pred_tf[rob[nn].ip_stream.stream][mm])
+				case(pred_tf[rob[nn].op.uop.stream][mm])
 				2'b00:	;	// predicate not resolved yet, leave alone.
 				2'b11:	; // reserved, not used
 				2'b10,2'b01:
 					if (rob[nn].op.decbus.pred_no==mm) begin
 						// If predication matches result, mark valid and true.
-						if (rob[nn].op.pred_mask[1:0] == pred_tf[rob[nn].ip_stream.stream][mm]) begin
+						if (rob[nn].op.pred_mask[1:0] == pred_tf[rob[nn].op.uop.stream][mm]) begin
 							rob[nn].op.pred_mask[1:0] <= 2'b00;
 							rob[nn].pred_bit <= 1'b1;
 							rob[nn].pred_bitv <= VAL;
@@ -7765,9 +7768,9 @@ else begin
 				// Predicate resolved?
 				if (rob[nn].v && rob[nn].op.decbus.pred) begin
 					if (rob[nn].done==2'b11)
-						pred_tf[rob[nn].ip_stream.stream][rob[nn].op.decbus.pred_no] <= rob[nn].pred_tf;
+						pred_tf[rob[nn].op.uop.stream][rob[nn].op.decbus.pred_no] <= rob[nn].pred_tf;
 					else
-						pred_tf[rob[nn].ip_stream.stream][rob[nn].op.decbus.pred_no] <= 2'b00;
+						pred_tf[rob[nn].op.uop.stream][rob[nn].op.decbus.pred_no] <= 2'b00;
 				end
 			end
 		end
@@ -7809,15 +7812,15 @@ else begin
 	// the following code.
 	/*
 	for (nn = 0; nn < ROB_ENTRIES; nn = nn + 1) begin
-		if (rob[nn].argA_v && rob[nn].pRa==rob[head[0]].pRa && rob[nn].sn > rob[head[0]].sn)
+		if (rob[nn].argA_v && rob[nn].pRa==rob[head[0]].pRa && rob[nn].op.uop.seqnum > rob[head[0]].op.uop.seqnum)
 			rob[head[0]].argA_v <= VAL;
-		if (rob[nn].argB_v && rob[nn].pRa==rob[head[0]].pRa && rob[nn].sn > rob[head[0]].sn)
+		if (rob[nn].argB_v && rob[nn].pRa==rob[head[0]].pRa && rob[nn].op.uop.seqnum > rob[head[0]].op.uop.seqnum)
 			rob[head[0]].argB_v <= VAL;
-		if (rob[nn].argC_v && rob[nn].pRa==rob[head[0]].pRa && rob[nn].sn > rob[head[0]].sn)
+		if (rob[nn].argC_v && rob[nn].pRa==rob[head[0]].pRa && rob[nn].op.uop.seqnum > rob[head[0]].op.uop.seqnum)
 			rob[head[0]].argC_v <= VAL;
-		if (rob[nn].argD_v && rob[nn].pRa==rob[head[0]].pRa && rob[nn].sn > rob[head[0]].sn)
+		if (rob[nn].argD_v && rob[nn].pRa==rob[head[0]].pRa && rob[nn].op.uop.seqnum > rob[head[0]].op.uop.seqnum)
 			rob[head[0]].argD_v <= VAL;
-		if (rob[nn].argM_v && rob[nn].pRa==rob[head[0]].pRa && rob[nn].sn > rob[head[0]].sn)
+		if (rob[nn].argM_v && rob[nn].pRa==rob[head[0]].pRa && rob[nn].op.uop.seqnum > rob[head[0]].op.uop.seqnum)
 			rob[head[0]].argM_v <= VAL;
 	end
 	*/
@@ -8384,7 +8387,7 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 			(i[4:0]==head[0])?67:46,
 			(i[4:0]==tails[0])?81:46,
 			rob[i].rstp ? "r" : " ",
-			rob[i].sn,
+			rob[i].op.uop.seqnum,
 			i[5:0],
 			rob[i].v?"v":"-",
 			rob[i].done[0]?"d":"-",
@@ -8592,7 +8595,7 @@ integer n;
 begin
 	fnPriorFC = FALSE;
 	foreach (rob[n])
-		if (rob[n].ip_stream==rob[ndx].ip_stream && rob[n].sn < rob[ndx].sn && rob[n].op.decbus.fc && !(&rob[n].done))
+		if (rob[n].op.uop.stream==rob[ndx].op.uop.stream && rob[n].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[n].op.decbus.fc && !(&rob[n].done))
 			fnPriorFC = TRUE;
 end
 endfunction
@@ -8603,7 +8606,7 @@ integer n;
 begin
 	fnPriorMem = FALSE;
 	foreach (rob[n])
-		if (rob[n].ip_stream==rob[ndx].ip_stream && rob[n].sn < rob[ndx].sn && rob[n].op.decbus.mem && !(&rob[n].done))
+		if (rob[n].op.uop.stream==rob[ndx].op.uop.stream && rob[n].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[n].op.decbus.mem && !(&rob[n].done))
 			fnPriorMem = TRUE;
 end
 endfunction
@@ -8614,7 +8617,7 @@ integer n;
 begin
 	fnPriorSync = FALSE;
 	foreach (rob[n])
-		if (rob[n].ip_stream==rob[ndx].ip_stream && rob[n].sn < rob[ndx].sn && rob[n].op.decbus.sync)
+		if (rob[n].op.uop.stream==rob[ndx].op.uop.stream && rob[n].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[n].op.decbus.sync)
 			fnPriorSync = TRUE;
 end
 endfunction
@@ -8632,7 +8635,7 @@ begin
 `ifdef SUPPORT_STATIC_RM	
 	foreach (rob[n])
 		// if valid and comes before ndx and closer than previous closest
-		if (rob[n].v && rob[n].sn < rob[ndx].sn && rob[n].sn < rob[closest].sn && rob[n].argFPCSR_vv) begin
+		if (rob[n].v && rob[n].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[n].op.uop.seqnum < rob[closest].op.uop.seqnum && rob[n].argFPCSR_vv) begin
 			closest = n;
 			fnFPCSR = rob[n].argFPCSR;
 		end
@@ -8650,7 +8653,7 @@ begin
 `ifdef SUPPORT_STATIC_RM	
 	foreach (rob[n])
 		// if valid and comes before ndx and closer than previous closest
-		if (rob[n].v && rob[n].sn < rob[ndx].sn && rob[n].sn < rob[closest].sn && rob[n].argFPCSR_v) begin
+		if (rob[n].v && rob[n].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[n].op.uop.seqnum < rob[closest].op.uop.seqnum && rob[n].argFPCSR_v) begin
 			closest = n;
 			fnFPCSRv = rob[n].argFPCSR_vv;
 		end
@@ -8684,7 +8687,7 @@ task tInvalidateDependents;
 input rob_ndx_t ndx;
 input rob_ndx_t dndx;
 begin
-	if (rob[dndx].sn > rob[ndx].sn) begin
+	if (rob[dndx].op.uop.seqnum > rob[ndx].op.uop.seqnum) begin
 		if (rob[dndx].op.pRd==rob[ndx].op.nRd && 
 			rob[dndx].op.pRd!=9'd0) begin
 			rob[dndx].argT_v <= INV;
@@ -8825,7 +8828,7 @@ integer n;
 begin
 	fnFindSource = FALSE;
 	foreach (rob[n]) begin
-		if (rob[n].op.decbus.Rd==rg && rob[n].sn < rob[ndx].sn)
+		if (rob[n].op.decbus.Rd==rg && rob[n].op.uop.seqnum < rob[ndx].op.uop.seqnum)
 			fnFindSource = TRUE;
 	end
 end
@@ -8973,7 +8976,7 @@ begin
 		end
 	end
 	for (nn = 0; nn < Qupls5_pkg::ROB_ENTRIES; nn = nn + 1) begin
-		if (robentry_stomp[nn] && rob[nn].sn < rob[ndx].sn && rob[nn].op.nRd==rob[ndx].op.pRd) begin
+		if (robentry_stomp[nn] && rob[nn].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[nn].op.nRd==rob[ndx].op.pRd) begin
 			if (rob[ndx].op.pRd!=9'd0)
 				rob[ndx].argT_v <= INV;
 		end
@@ -9153,7 +9156,7 @@ begin
 	panic <= `PANIC_NONE;
 	foreach (rob[n14]) begin
 		rob[n14] <= {$bits(Qupls5_pkg::rob_entry_t){1'd0}};
-		rob[n14].sn <= 8'd0;
+		rob[n14].op.uop.seqnum <= 8'd0;
 		rob[n14].exc <= Qupls5_pkg::FLT_NONE;
 		rob[n14].op.decbus.cause <= Qupls5_pkg::FLT_NONE;
 		rob[n14].op.exc <= Qupls5_pkg::FLT_NONE;
@@ -9394,7 +9397,7 @@ begin
 	rob[tail].fc_dep <= TRUE;
 
 	// "dynamic" fields, these fields may change after enqueue
-	rob[tail].sn <= sn;
+	rob[tail].op.uop.seqnum <= sn;
 	rob[tail].pred_tf <= 2'b00;	// unknown
 //	rob[tail].pred_shadow_size <= db.pred_shadow_size;
 	// NOPs are valid regardless of predicate status
@@ -9484,7 +9487,6 @@ begin
 //	rob[tail].op.nRt <= nRt;//db.Rtz ? 10'd0 : nRt;
 //	rob[tail].group_len <= grplen;
 	rob[tail].last <= last;
-//	rob[tail].v <= Qupls5_pkg::SUPPORT_BACKOUT ? (robe.op.v ? robe.ip_stream : 5'd0): (robe.op.v ? robe.ip_stream & ~{8{stomp}} : 5'd0);
 	rob[tail].v <= robe.v;
 	if (robe.v)
 		rob[tail].cmt <= 2'b00;
@@ -9671,14 +9673,14 @@ begin
 				if (rob[head].op.decbus.Rs2==7'd0)
 					case(rob[head].op.uop.op3[1:0])
 					2'd0:	;	// readCSR
-					2'd1:	tWriteCSR(rob[head].arg[63:0],{2'b0,rob[head].op.uop.imm2[13:0]});
-					2'd2:	tSetbitCSR(rob[head].arg[63:0],{2'b0,rob[head].op.uop.imm2[13:0]});
-					2'd3:	tClrbitCSR(rob[head].arg[63:0],{2'b0,rob[head].op.uop.imm2[13:0]});
+//					2'd1:	tWriteCSR(rob[head].arg[63:0],{2'b0,rob[head].op.uop.imm2[13:0]});
+//					2'd2:	tSetbitCSR(rob[head].arg[63:0],{2'b0,rob[head].op.uop.imm2[13:0]});
+//					2'd3:	tClrbitCSR(rob[head].arg[63:0],{2'b0,rob[head].op.uop.imm2[13:0]});
 					endcase
 				else if (SUPPORT_CAPABILITIES && rob[head].op.decbus.Rs2==5'd1)
 					case(rob[head].op.uop.op3[1:0])
 					2'd0:	;	// readCSR
-					2'd1:	tWriteCapCSR(rob[head].arg,{2'b0,rob[head].op.uop.imm2[13:0]});
+//					2'd1:	tWriteCapCSR(rob[head].arg,{2'b0,rob[head].op.uop.imm2[13:0]});
 					2'd2:	;
 					2'd3:	;
 					endcase
@@ -10041,7 +10043,7 @@ begin
 				if (rob[id].op.uop.ip != kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}]) begin
 					excmiss <= TRUE;
 					excmisspc.cap.offset <= kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}];//[$bits(pc_address_t)-1:8] + 4'd11,8'h0};
-					excmisspc.stream <= new_stream[rob[id].ip_stream.thread].stream;
+					excmisspc.stream <= new_stream[rob[id].op.uop.stream.thread].stream;
 					alloc_irq_stream <= TRUE;
 				end
 			end
@@ -10053,7 +10055,7 @@ begin
 				if (rob[id].op.uop.ip != kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}]) begin
 					excmiss <= TRUE;
 					excmisspc.cap.offset <= kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}];//[$bits(pc_address_t)-1:8] + 4'd11,8'h0};
-					excmisspc.stream <= new_stream[rob[id].ip_stream.thread].stream;
+					excmisspc.stream <= new_stream[rob[id].op.uop.stream.thread].stream;
 					alloc_irq_stream <= TRUE;
 				end
 			end
@@ -10177,7 +10179,7 @@ begin
 		m6 = (ndx + Qupls5_pkg::ROB_ENTRIES - 6) % Qupls5_pkg::ROB_ENTRIES;
 		m7 = (ndx + Qupls5_pkg::ROB_ENTRIES - 7) % Qupls5_pkg::ROB_ENTRIES;
 		m8 = (ndx + Qupls5_pkg::ROB_ENTRIES - 8) % Qupls5_pkg::ROB_ENTRIES;
-		if (rob[m1].ip_stream==rob[ndx].ip_stream && rob[m1].sn < rob[ndx].sn && rob[m1].op.decbus.pred) begin
+		if (rob[m1].op.uop.stream==rob[ndx].op.uop.stream && rob[m1].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m1].op.decbus.pred) begin
 			if (rob[m1].op.decbus.pred_mask[1:0]==2'd0) begin
 				rob[ndx].pred_bit <= TRUE;
 				rob[ndx].pred_bitv <= VAL;
@@ -10186,7 +10188,7 @@ begin
 				tInvalidateQE(ndx);
 			end
 		end
-		else if (rob[m2].ip_stream==rob[ndx].ip_stream && rob[m2].sn < rob[ndx].sn && rob[m2].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 1) begin
+		else if (rob[m2].op.uop.stream==rob[ndx].op.uop.stream && rob[m2].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m2].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 1) begin
 			if (rob[m2].op.decbus.pred_mask[3:2]==2'd0) begin
 				rob[ndx].pred_bit <= TRUE;
 				rob[ndx].pred_bitv <= VAL;
@@ -10195,7 +10197,7 @@ begin
 				tInvalidateQE(ndx);
 			end
 		end
-		else if (rob[m3].ip_stream==rob[ndx].ip_stream && rob[m3].sn < rob[ndx].sn && rob[m3].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 2) begin
+		else if (rob[m3].op.uop.stream==rob[ndx].op.uop.stream && rob[m3].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m3].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 2) begin
 			if (rob[m3].op.decbus.pred_mask[5:4]==2'd0) begin
 				rob[ndx].pred_bit <= TRUE;
 				rob[ndx].pred_bitv <= VAL;
@@ -10204,7 +10206,7 @@ begin
 				tInvalidateQE(ndx);
 			end
 		end
-		else if (rob[m4].ip_stream==rob[ndx].ip_stream && rob[m4].sn < rob[ndx].sn && rob[m4].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 3) begin
+		else if (rob[m4].op.uop.stream==rob[ndx].op.uop.stream && rob[m4].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m4].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 3) begin
 			if (rob[m4].op.decbus.pred_mask[7:6]==2'd0) begin
 				rob[ndx].pred_bit <= TRUE;
 				rob[ndx].pred_bitv <= VAL;
@@ -10213,7 +10215,7 @@ begin
 				tInvalidateQE(ndx);
 			end
 		end
-		else if (rob[m5].ip_stream==rob[ndx].ip_stream && rob[m5].sn < rob[ndx].sn && rob[m5].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 4) begin
+		else if (rob[m5].op.uop.stream==rob[ndx].op.uop.stream && rob[m5].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m5].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 4) begin
 			if (rob[m5].op.decbus.pred_mask[9:8]==2'd0) begin
 				rob[ndx].pred_bit <= TRUE;
 				rob[ndx].pred_bitv <= VAL;
@@ -10222,7 +10224,7 @@ begin
 				tInvalidateQE(ndx);
 			end
 		end
-		else if (rob[m6].ip_stream==rob[ndx].ip_stream && rob[m6].sn < rob[ndx].sn && rob[m6].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 5) begin
+		else if (rob[m6].op.uop.stream==rob[ndx].op.uop.stream && rob[m6].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m6].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 5) begin
 			if (rob[m6].op.decbus.pred_mask[11:10]==2'd0) begin
 				rob[ndx].pred_bit <= TRUE;
 				rob[ndx].pred_bitv <= VAL;
@@ -10231,7 +10233,7 @@ begin
 				tInvalidateQE(ndx);
 			end
 		end
-		else if (rob[m7].ip_stream==rob[ndx].ip_stream && rob[m6].sn < rob[ndx].sn && rob[m7].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 6) begin
+		else if (rob[m7].op.uop.stream==rob[ndx].op.uop.stream && rob[m6].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m7].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 6) begin
 			if (rob[m7].op.decbus.pred_mask[13:12]==2'd0) begin
 				rob[ndx].pred_bit <= TRUE;
 				rob[ndx].pred_bitv <= VAL;
@@ -10240,7 +10242,7 @@ begin
 				tInvalidateQE(ndx);
 			end
 		end
-		else if (rob[m8].ip_stream==rob[ndx].ip_stream && rob[m8].sn < rob[ndx].sn) begin
+		else if (rob[m8].op.uop.stream==rob[ndx].op.uop.stream && rob[m8].op.uop.seqnum < rob[ndx].op.uop.seqnum) begin
 			rob[ndx].pred_bit <= TRUE;
 			rob[ndx].pred_bitv <= VAL;
 		end
@@ -10276,22 +10278,22 @@ begin
 		m6 = (ndx + Qupls5_pkg::ROB_ENTRIES - 6) % Qupls5_pkg::ROB_ENTRIES;
 		m7 = (ndx + Qupls5_pkg::ROB_ENTRIES - 7) % Qupls5_pkg::ROB_ENTRIES;
 		m8 = (ndx + Qupls5_pkg::ROB_ENTRIES - 8) % Qupls5_pkg::ROB_ENTRIES;
-		if (rob[m1].ip_stream==rob[ndx].ip_stream && rob[m1].sn < rob[ndx].sn && rob[m1].op.decbus.pred) begin
+		if (rob[m1].op.uop.stream==rob[ndx].op.uop.stream && rob[m1].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m1].op.decbus.pred) begin
 			rob[m1].op.decbus.pred_mask <= 14'd0;
 		end
-		else if (rob[m2].ip_stream==rob[ndx].ip_stream && rob[m2].sn < rob[ndx].sn && rob[m2].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 1) begin
+		else if (rob[m2].op.uop.stream==rob[ndx].op.uop.stream && rob[m2].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m2].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 1) begin
 			rob[m1].pred_bit <= TRUE;
 			rob[m1].pred_bitv <= VAL;
 			rob[m2].op.decbus.pred_mask <= 14'd0;
 		end
-		else if (rob[m3].ip_stream==rob[ndx].ip_stream && rob[m3].sn < rob[ndx].sn && rob[m3].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 2) begin
+		else if (rob[m3].op.uop.stream==rob[ndx].op.uop.stream && rob[m3].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m3].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 2) begin
 			rob[m1].pred_bit <= TRUE;
 			rob[m1].pred_bitv <= VAL;
 			rob[m2].pred_bit <= TRUE;
 			rob[m2].pred_bitv <= VAL;
 			rob[m3].op.decbus.pred_mask <= 14'd0;
 		end
-		else if (rob[m4].ip_stream==rob[ndx].ip_stream && rob[m4].sn < rob[ndx].sn && rob[m4].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 3) begin
+		else if (rob[m4].op.uop.stream==rob[ndx].op.uop.stream && rob[m4].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m4].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 3) begin
 			rob[m1].pred_bit <= TRUE;
 			rob[m1].pred_bitv <= VAL;
 			rob[m2].pred_bit <= TRUE;
@@ -10300,7 +10302,7 @@ begin
 			rob[m3].pred_bitv <= VAL;
 			rob[m4].op.decbus.pred_mask <= 14'd0;
 		end
-		else if (rob[m5].ip_stream==rob[ndx].ip_stream && rob[m5].sn < rob[ndx].sn && rob[m5].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 4) begin
+		else if (rob[m5].op.uop.stream==rob[ndx].op.uop.stream && rob[m5].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m5].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 4) begin
 			rob[m1].pred_bit <= TRUE;
 			rob[m1].pred_bitv <= VAL;
 			rob[m2].pred_bit <= TRUE;
@@ -10311,7 +10313,7 @@ begin
 			rob[m4].pred_bitv <= VAL;
 			rob[m5].op.decbus.pred_mask <= 14'd0;
 		end
-		else if (rob[m6].ip_stream==rob[ndx].ip_stream && rob[m6].sn < rob[ndx].sn && rob[m6].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 5) begin
+		else if (rob[m6].op.uop.stream==rob[ndx].op.uop.stream && rob[m6].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m6].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 5) begin
 			rob[m1].pred_bit <= TRUE;
 			rob[m1].pred_bitv <= VAL;
 			rob[m2].pred_bit <= TRUE;
@@ -10324,7 +10326,7 @@ begin
 			rob[m5].pred_bitv <= VAL;
 			rob[m6].op.decbus.pred_mask <= 14'd0;
 		end
-		else if (rob[m7].ip_stream==rob[ndx].ip_stream && rob[m7].sn < rob[ndx].sn && rob[m7].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 6) begin
+		else if (rob[m7].op.uop.stream==rob[ndx].op.uop.stream && rob[m7].op.uop.seqnum < rob[ndx].op.uop.seqnum && rob[m7].op.decbus.pred && Qupls5_pkg::PRED_SHADOW > 6) begin
 			rob[m1].pred_bit <= TRUE;
 			rob[m1].pred_bitv <= VAL;
 			rob[m2].pred_bit <= TRUE;
@@ -10375,17 +10377,17 @@ begin
 	m6 = (ndx + Qupls5_pkg::ROB_ENTRIES + 6) % Qupls5_pkg::ROB_ENTRIES;
 	m7 = (ndx + Qupls5_pkg::ROB_ENTRIES + 7) % Qupls5_pkg::ROB_ENTRIES;
 	dst <= p1;	// the last ROB entry it could be
-	if (rob[m1].sn > rob[ndx].sn && rob[m1].ip_stream==rob[ndx].ip_stream && rob[m1].op.uop.ip == rob[ndx].brtgt && rob[m1].ip_stream==rob[ndx].ip_stream)
+	if (rob[m1].op.uop.seqnum > rob[ndx].op.uop.seqnum && rob[m1].op.uop.stream==rob[ndx].op.uop.stream && rob[m1].op.uop.ip == rob[ndx].brtgt && rob[m1].op.uop.stream==rob[ndx].op.uop.stream)
 		found = 3'd1;
-	else if (rob[m2].sn > rob[ndx].sn && rob[m2].ip_stream==rob[ndx].ip_stream && rob[m2].op.uop.ip == rob[ndx].brtgt && rob[m2].ip_stream==rob[ndx].ip_stream)
+	else if (rob[m2].op.uop.seqnum > rob[ndx].op.uop.seqnum && rob[m2].op.uop.stream==rob[ndx].op.uop.stream && rob[m2].op.uop.ip == rob[ndx].brtgt && rob[m2].op.uop.stream==rob[ndx].op.uop.stream)
 		found = 3'd2;
-	else if (rob[m3].sn > rob[ndx].sn && rob[m3].ip_stream==rob[ndx].ip_stream && rob[m3].op.uop.ip == rob[ndx].brtgt && rob[m3].ip_stream==rob[ndx].ip_stream)
+	else if (rob[m3].op.uop.seqnum > rob[ndx].op.uop.seqnum && rob[m3].op.uop.stream==rob[ndx].op.uop.stream && rob[m3].op.uop.ip == rob[ndx].brtgt && rob[m3].op.uop.stream==rob[ndx].op.uop.stream)
 		found = 3'd3;
-	else if (rob[m4].sn > rob[ndx].sn && rob[m4].ip_stream==rob[ndx].ip_stream && rob[m4].op.uop.ip == rob[ndx].brtgt && rob[m4].ip_stream==rob[ndx].ip_stream)
+	else if (rob[m4].op.uop.seqnum > rob[ndx].op.uop.seqnum && rob[m4].op.uop.stream==rob[ndx].op.uop.stream && rob[m4].op.uop.ip == rob[ndx].brtgt && rob[m4].op.uop.stream==rob[ndx].op.uop.stream)
 		found = 3'd4;
-	else if (rob[m5].sn > rob[ndx].sn && rob[m5].ip_stream==rob[ndx].ip_stream && rob[m5].op.uop.ip == rob[ndx].brtgt && rob[m5].ip_stream==rob[ndx].ip_stream)
+	else if (rob[m5].op.uop.seqnum > rob[ndx].op.uop.seqnum && rob[m5].op.uop.stream==rob[ndx].op.uop.stream && rob[m5].op.uop.ip == rob[ndx].brtgt && rob[m5].op.uop.stream==rob[ndx].op.uop.stream)
 		found = 3'd5;
-	else if (rob[m6].sn > rob[ndx].sn && rob[m6].ip_stream==rob[ndx].ip_stream && rob[m6].op.uop.ip == rob[ndx].brtgt && rob[m6].ip_stream==rob[ndx].ip_stream)
+	else if (rob[m6].op.uop.seqnum > rob[ndx].op.uop.seqnum && rob[m6].op.uop.stream==rob[ndx].op.uop.stream && rob[m6].op.uop.ip == rob[ndx].brtgt && rob[m6].op.uop.stream==rob[ndx].op.uop.stream)
 		found = 3'd6;
 
 	case(found)
@@ -10399,7 +10401,7 @@ begin
 	endcase
 	fnd <= |found;
 	foreach (rob[nn])
-		if (rob[nn].sn > rob[ndx].sn && rob[nn].ip_stream==rob[ndx].ip_stream && rob[nn].sn < rob[dst].sn)
+		if (rob[nn].op.uop.seqnum > rob[ndx].op.uop.seqnum && rob[nn].op.uop.stream==rob[ndx].op.uop.stream && rob[nn].op.uop.seqnum < rob[dst].op.uop.seqnum)
 			skip_list[nn] <= 1'b1;
 end
 endtask
@@ -10410,7 +10412,7 @@ integer kk;
 rob_ndx_t ih;
 begin
 	ih = (ndx + Qupls5_pkg::ROB_ENTRIES - rob[ndx].op.uop.num) % Qupls5_pkg::ROB_ENTRIES;
-	if (ih != ndx && rob[ih].sn < rob[ndx].sn) begin
+	if (ih != ndx && rob[ih].op.uop.seqnum < rob[ndx].op.uop.seqnum) begin
 //		rob[ih].v <= 5'd0;							// instruction is no longer valid.
 		rob[ih].done <= 2'b11;
 		rob[ih].op.hwi <= TRUE;
@@ -10446,23 +10448,23 @@ begin
 	m5 = (ndx + Qupls5_pkg::ROB_ENTRIES + 5) % Qupls5_pkg::ROB_ENTRIES;
 	m6 = (ndx + Qupls5_pkg::ROB_ENTRIES + 6) % Qupls5_pkg::ROB_ENTRIES;
 	//m7 = (ndx + Qupls5_pkg::ROB_ENTRIES + 7) % Qupls5_pkg::ROB_ENTRIES;
-	if (rob[m1].op.uop.lead && rob[m1].sn > rob[ndx].sn) begin
+	if (rob[m1].op.uop.lead && rob[m1].op.uop.seqnum > rob[ndx].op.uop.seqnum) begin
 		ih = m1;
 		inv = TRUE;
 	end
-	else if (rob[m2].op.uop.lead && rob[m2].sn > rob[ndx].sn) begin
+	else if (rob[m2].op.uop.lead && rob[m2].op.uop.seqnum > rob[ndx].op.uop.seqnum) begin
 		ih = m2;
 		inv = TRUE;
 	end
-	else if (rob[m3].op.uop.lead && rob[m3].sn > rob[ndx].sn) begin
+	else if (rob[m3].op.uop.lead && rob[m3].op.uop.seqnum > rob[ndx].op.uop.seqnum) begin
 		ih = m3;
 		inv = TRUE;
 	end
-	else if (rob[m4].op.uop.lead && rob[m4].sn > rob[ndx].sn) begin
+	else if (rob[m4].op.uop.lead && rob[m4].op.uop.seqnum > rob[ndx].op.uop.seqnum) begin
 		ih = m4;
 		inv = TRUE;
 	end
-	else if (rob[m5].op.uop.lead && rob[m5].sn > rob[ndx].sn) begin
+	else if (rob[m5].op.uop.lead && rob[m5].op.uop.seqnum > rob[ndx].op.uop.seqnum) begin
 		ih = m5;
 		inv = TRUE;
 	end
@@ -10549,7 +10551,7 @@ begin
 	    rob[ rse.rndx ].takb <= takb;
   	end
 //    if (rob[rse.rndx].op.decbus.pred)
-//    	pred_buf[rob[rse.rndx].ip_stream.stream] <= val;
+//    	pred_buf[rob[rse.rndx].op.uop.stream.stream] <= val;
 	end
 end
 endtask

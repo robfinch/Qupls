@@ -69,7 +69,7 @@ input stomp_moq1;
 input stomp_moq2;
 input stomp_mot;
 input [511:0] cline_ext;
-output reg [511:0] cline_mot = {512{1'b1}};
+output reg [511:0] cline_mot = {512{1'b0}};
 input Qupls5_pkg::pc_address_ex_t pc_fet;
 input Qupls5_pkg::pipeline_group_reg_t pg_ext;
 output Qupls5_pkg::pipeline_group_reg_t pg_trn;
@@ -84,7 +84,7 @@ output [3:0] head [0:MWIDTH-1];
 output empty;
 output full;
 
-integer n1;
+integer n1,n2;
 genvar g;
 wire rd_more,next_rd_more;
 reg [511:0] cline_mot1 = {512{1'b0}};
@@ -151,7 +151,7 @@ generate begin : gComb
 				*/
 				begin
 					if (branch_resolved) begin
-						if (pg_moq2.pr[n1].ip_stream.thread==live_stream.thread && pg_moq2.pr[n1].ip_stream.stream != live_stream.stream) begin
+						if (pg_moq2.pr[n1].op.uop.stream.thread==live_stream.thread && pg_moq2.pr[n1].op.uop.stream.stream != live_stream.stream) begin
 							pg_mot.pr[n1].op.v <= INV;
 							pg_mot.pr[n1].done <= 2'b11;
 						end
@@ -204,7 +204,7 @@ Qupls5_microop_mem #(
 	.carry_in(1'b0),
 	.count(uop_count[g]),
 	.uop(uop[g]),
-	.thread(pg_ext.pr[g].ip_stream.thread),
+	.thread(pg_ext.pr[g].op.uop.stream.thread),
 	.stomp(stomp_trn),
   .pg_ext(pg_ext),
 	.pg_trn(pg_trn2[g]),
@@ -214,6 +214,17 @@ Qupls5_microop_mem #(
 end
 endgenerate
 
+always_ff @(posedge clk)
+if (en) begin
+	for (n1 = 0; n1 < MWIDTH; n1 = n1 + 1)
+		if (pg_ext.pr[n1].op.uop.ip==64'd0)
+			$finish;
+	for (n1 = 0; n1 < MWIDTH; n1 = n1 + 1)
+	for (n2 = 0; n2 < MICROOPS_PER_INSTR; n2 = n2 + 1)
+		if (uop[n1][n2].ip==64'd0)
+			;//$finish;
+		
+end
 
 Qupls5_micro_op_fifo #(.MICROOPS_PER_INSTR(MICROOPS_PER_INSTR)) umoc1
 (

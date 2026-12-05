@@ -907,7 +907,7 @@ else begin
 			end
 			*/
 			if (branch_resolved) begin
-				if (pg_mot.pr[n10].ip_stream.stream!=live_stream.stream && pg_mot.pr[n10].ip_stream.thread==live_stream.thread)
+				if (pg_mot.pr[n10].op.uop.stream.stream!=live_stream.stream && pg_mot.pr[n10].op.uop.stream.thread==live_stream.thread)
 					tStomp(n10);
 			end
 		end

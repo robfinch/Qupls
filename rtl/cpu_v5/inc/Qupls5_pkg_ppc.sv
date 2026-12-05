@@ -1614,6 +1614,7 @@ typedef struct packed		// about 156 bits
 	logic last;						// 1=last micro-op of instruction
 	cpu_types_pkg::pc_stream_t stream;	// instruction fetch stream number
 	logic [39:0] ip;			// instruction pointer value of micro-op
+	cpu_types_pkg::seqnum_t seqnum;
 	cpu_types_pkg::checkpt_ndx_t checkpoint;	
 	logic [3:0] num;			// ordinal number of micro-op within instruction
 	logic [5:0] vlen;			// vector length
@@ -1622,7 +1623,6 @@ typedef struct packed		// about 156 bits
 	// The constants associated directly with an instruction are at most 35 bits. 
 	// We do not need to store a whole 640bit constant. It will be sign/zero or
 	// postfix extended in decode.
-	logic [15:0] imm2;		// second immediate / CSR register numnber (14 bits)) / lane number
 	logic [5:0] mb;				// mask begin
 	logic [5:0] me;				// mask end
 	logic [33:0] imm;			// immediate / displacement / mask
@@ -2416,7 +2416,6 @@ typedef struct packed {
 	cpu_types_pkg::rob_ndx_t this_ndx;
 	logic [4:0] pghn;					// pipeline group header index
 	logic [4:0] pghn_irq;			// pipeline group header index of interrupt (in case moved)
-	cpu_types_pkg::pc_stream_t ip_stream;		// stream associated with instruction
 	logic [4:0] eip_offs;			// exception return address offset from header IP
 	logic flush;
 	cpu_types_pkg::rob_ndx_t sync_dep;			// sync instruction dependency

@@ -43,7 +43,7 @@
 import cpu_types_pkg::*;
 import cache_pkg::*;
 
-module victim_cache(rst, clk, wr, line, snoop_v, snoop_tid, snoop_adr, ip, vce, vco, eline_o, oline_o);
+module victim_cache_qp5(rst, clk, wr, line, snoop_v, snoop_tid, snoop_adr, ip, vce, vco, eline_o, oline_o);
 parameter CORENO=6'd1;
 parameter CHANNEL=6'd0;
 parameter NVICTIM=4;

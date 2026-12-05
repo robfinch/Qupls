@@ -346,7 +346,7 @@ if (rst) begin
 	foreach (pg_ren.pr[n7]) begin
 		pg_ren.pr[n7] <= {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
 		pg_ren.pr[n7].v <= VAL;
-		pg_ren.pr[n7].ip_stream <= 7'd1;
+		pg_ren.pr[n7].op.uop.stream <= 7'd1;
 		pg_ren.pr[n7].op <= Qupls5_pkg::fnPregNop();
 		pg_ren.pr[n7].exc <= Qupls5_pkg::FLT_NONE;
 		pg_ren.pr[n7].stomped <= TRUE;
@@ -488,7 +488,7 @@ else begin
 	if (branch_resolved)
 //		tInvalidateRen(kept_stream);//misspc.bno_t);
 		foreach (pg_ren.pr[nn]) begin
-			if (pg_dec.pr[nn].ip_stream.stream!=live_stream.stream && live_stream.thread==pg_dec.pr[nn].ip_stream.thread) begin
+			if (pg_dec.pr[nn].op.uop.stream.stream!=live_stream.stream && live_stream.thread==pg_dec.pr[nn].op.uop.stream.thread) begin
 				pg_ren.pr[nn].op.excv <= INV;
 				if (Qupls5_pkg::SUPPORT_BACKOUT) begin
 					pg_ren.pr[nn].stomped <= TRUE;
@@ -545,7 +545,7 @@ input pc_stream_t bno;
 integer nn;
 begin
 	foreach (pg_ren.pr[nn]) begin
-		if (pg_ren.pr[nn].ip_stream!=bno) begin
+		if (pg_ren.pr[nn].op.uop.stream!=bno) begin
 			pg_ren.pr[nn].op.excv <= INV;
 			if (Qupls5_pkg::SUPPORT_BACKOUT) begin
 				pg_ren.pr[nn].stomped <= TRUE;

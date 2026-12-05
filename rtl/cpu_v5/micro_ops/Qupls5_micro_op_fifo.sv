@@ -184,6 +184,7 @@ else begin
 		mem[wr_ptr.row][13] <= uop[3][1];
 		mem[wr_ptr.row][14] <= uop[3][2];
 		mem[wr_ptr.row][15] <= uop[3][3];
+
 	end
 end
 

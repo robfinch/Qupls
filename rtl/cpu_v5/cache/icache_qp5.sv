@@ -51,7 +51,7 @@ import cache_pkg::*;
 import capability_pkg::*;
 import Qupls5_pkg::*;
 
-module icache(rst,clk,ce,invce,snoop_adr,snoop_v,snoop_tid,invall,invline,
+module icache_qp5(rst,clk,ce,invce,snoop_adr,snoop_v,snoop_tid,invall,invline,
 	nop,nop_o,
 	ip,ip_asid,ip_o,ihit_o,ihit,ic_line_hi_o,ic_line_lo_o,ic_valid,
 	miss_vadr,miss_asid,miss_v,
@@ -179,7 +179,7 @@ if (ce)
 // Cache hit signals
 // Valid hit only if both even and odd lines are hit.
 always_comb
-	ihit = ihit1e&ihit1o;
+	ihit = ihit1e&ihit1o&valid2e&valid2o;
 
 always_ff @(posedge clk)
 if (rst)
@@ -318,7 +318,7 @@ begin
 		victim_line.m <= FALSE;
 end
 
-victim_cache
+victim_cache_qp5
 #(
 	.CORENO(CORENO),
 	.CHANNEL(CHANNEL),

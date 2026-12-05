@@ -365,7 +365,7 @@ begin
 					branchmiss &&
 					missid_v &&
 					rob[n4].sn > rob[missid].sn &&
-					rob[n4].ip_stream!=kept_stream
+					rob[n4].op.uop.stream!=kept_stream
 				)
 					robentry_stomp[n4] <= TRUE;
 			end
@@ -388,7 +388,7 @@ begin
 		end
 
 		// Stomp on any dependent instructions.
-		if (stomped[rob[n4].ip_stream])
+		if (stomped[rob[n4].op.uop.stream])
 			robentry_stomp[n4] <= TRUE;
 	end
 end

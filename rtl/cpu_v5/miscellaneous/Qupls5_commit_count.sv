@@ -114,11 +114,11 @@ else begin
 	cmtcnt = 3'd0;
 	if (TRUE || !htcolls) begin
 		casez({cmt0,
-			cmt1 && ((rob[head1].ip_stream.stream==rob[head0].ip_stream.stream)|rob[head1].stomped),
-			cmt2 && ((rob[head2].ip_stream.stream==rob[head0].ip_stream.stream)|rob[head2].stomped),
-			cmt3 && ((rob[head3].ip_stream.stream==rob[head0].ip_stream.stream)|rob[head3].stomped),
-			cmt4 && ((rob[head4].ip_stream.stream==rob[head0].ip_stream.stream)|rob[head4].stomped),
-			cmt5 && ((rob[head5].ip_stream.stream==rob[head0].ip_stream.stream)|rob[head5].stomped)})
+			cmt1 && ((rob[head1].op.uop.stream.stream==rob[head0].op.uop.stream.stream)|rob[head1].stomped),
+			cmt2 && ((rob[head2].op.uop.stream.stream==rob[head0].op.uop.stream.stream)|rob[head2].stomped),
+			cmt3 && ((rob[head3].op.uop.stream.stream==rob[head0].op.uop.stream.stream)|rob[head3].stomped),
+			cmt4 && ((rob[head4].op.uop.stream.stream==rob[head0].op.uop.stream.stream)|rob[head4].stomped),
+			cmt5 && ((rob[head5].op.uop.stream.stream==rob[head0].op.uop.stream.stream)|rob[head5].stomped)})
 		6'b111111:	cmtcnt = 3'd6;
 		6'b111110:	cmtcnt = 3'd5;
 		6'b11110?:	cmtcnt = 3'd4;

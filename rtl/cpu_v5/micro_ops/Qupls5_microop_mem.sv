@@ -760,7 +760,7 @@ begin
 		next_uop[n1].opcode = Qupls5_pkg::fnNop();
 		next_uop[n1].ble = 9'b0;
 		next_uop[n1].v = VAL;
-		next_uop[n1].ip = fnUcGetAddress(pg_ext.hdr.ip.cap) + WHICH * 4;
+		next_uop[n1].ip = instr.ip;
 	end
   uop0 = instr;
   uop0.lead = 1'b1;
@@ -1290,6 +1290,7 @@ generate begin : gComb
 	// ToDo: finish off comb logic
 	if (COMB) begin
 		always_comb
+		/*
 		if (rst) begin
 			count = 5'd0;
 			foreach (uop[n1]) begin
@@ -1299,7 +1300,9 @@ generate begin : gComb
 			foreach(pg_trn.pr[n1])
 				pg_trn.pr[n1] = fnROBNop();
 		end
-		else begin
+		else
+		*/
+		begin
 			count = next_count;
 			foreach (uop[n1])
 				uop[n1] = next_uop[n1];
@@ -1311,7 +1314,7 @@ generate begin : gComb
 					pg_trn.pr[n1].done = 2'b11;
 				end
 				if (branch_resolved) begin
-					if (pg_ext.pr[n1].ip_stream.thread==live_stream.thread && pg_ext.pr[n1].ip_stream.stream != live_stream.stream) begin
+					if (pg_ext.pr[n1].op.uop.stream.thread==live_stream.thread && pg_ext.pr[n1].op.uop.stream.stream != live_stream.stream) begin
 						pg_trn.pr[n1].done = 2'b11;
 					end
 				end
@@ -1341,7 +1344,7 @@ generate begin : gComb
 					pg_trn.pr[n1].done <= 2'b11;
 				end
 				if (branch_resolved) begin
-					if (pg_ext.pr[n1].ip_stream.thread==live_stream.thread && pg_ext.pr[n1].ip_stream.stream != live_stream.stream) begin
+					if (pg_ext.pr[n1].op.uop.stream.thread==live_stream.thread && pg_ext.pr[n1].op.uop.stream.stream != live_stream.stream) begin
 						pg_trn.pr[n1].stomped <= TRUE;
 						pg_trn.pr[n1].done <= 2'b11;
 					end

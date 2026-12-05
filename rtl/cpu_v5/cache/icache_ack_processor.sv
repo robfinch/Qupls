@@ -86,16 +86,16 @@ else begin
 				begin
 					v[wbm_resp.tid.tranid[2]][0] <= 1'b1;
 					tran_line[wbm_resp.tid.tranid[2]].v[0] <= 1'b1;
-					tran_line[wbm_resp.tid.tranid[2]].vtag <= vtags[wbm_resp.tid.tranid & 13'hF] & ~64'h30;
-					tran_line[wbm_resp.tid.tranid[2]].ptag <= ptags[wbm_resp.tid.tranid & 13'hF] & ~64'h30;
+					tran_line[wbm_resp.tid.tranid[2]].vtag <= vtags[wbm_resp.tid.tranid & 13'hD] & ~64'h3f;
+					tran_line[wbm_resp.tid.tranid[2]].ptag <= ptags[wbm_resp.tid.tranid & 13'hD] & ~64'h3f;
 					tran_line[wbm_resp.tid.tranid[2]].data[ICacheBundleWidth*1-1:ICacheBundleWidth*0] <= wbm_resp.dat[ICacheBundleWidth-1:0];
 				end
 			2'd1:
 				begin
 					v[wbm_resp.tid.tranid[2]][1] <= 1'b1;
 					tran_line[wbm_resp.tid.tranid[2]].v[1] <= 1'b1;
-					tran_line[wbm_resp.tid.tranid[2]].vtag <= vtags[wbm_resp.tid.tranid & 13'hF] & ~64'h30;
-					tran_line[wbm_resp.tid.tranid[2]].ptag <= ptags[wbm_resp.tid.tranid & 13'hF] & ~64'h30;
+					tran_line[wbm_resp.tid.tranid[2]].vtag <= vtags[wbm_resp.tid.tranid & 13'hD] & ~64'h3f;
+					tran_line[wbm_resp.tid.tranid[2]].ptag <= ptags[wbm_resp.tid.tranid & 13'hD] & ~64'h3f;
 					tran_line[wbm_resp.tid.tranid[2]].data[ICacheBundleWidth*2-1:ICacheBundleWidth*1] <= wbm_resp.dat[ICacheBundleWidth-1:0];
 				end
 			/*
