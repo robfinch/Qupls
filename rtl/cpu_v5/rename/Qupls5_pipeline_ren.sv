@@ -165,7 +165,7 @@ always_comb
 // Disable renaming for non-dispatchable instructions at this point.
 always_comb
 	foreach (pg_dec.pr[n1])
-		aRd_decv[n1] = pg_dec.pr[n1].op.decbus.Rdv & ~pg_dec.pr[n1].stomped;
+		aRd_decv[n1] = pg_dec.pr[n1].op.uop.dst & ~pg_dec.pr[n1].stomped;
 
 // Instruction has move semantics. Determined at decode.
 always_comb

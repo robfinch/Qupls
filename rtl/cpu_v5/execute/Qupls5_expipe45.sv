@@ -68,18 +68,18 @@ output reg otag;
 output reg [WID-1:0] sto;
 output reg ust;
 output reg [WID/8:0] we_o;
-output reg done;
+output done;
 output Qupls5_pkg::cause_code_t exc;
 input tlb_v;
 output cpu_types_pkg::address_t adr;
-output reg adrv;
-output reg agen_v;
+output adrv;
+output agen_v;
 output Qupls5_pkg::reservation_station_entry_t agen_rse;
 input Qupls5_pkg::reservation_station_entry_t mem_rse_i;
 input mem_done_i;
 input [WID-1:0] mem_res_i;
 input cpu_types_pkg::flags_t mem_flags_i;
-output reg stall;
+output stall;
 
 integer n;
 Qupls5_pkg::operating_mode_t om;
@@ -112,84 +112,27 @@ cpu_types_pkg::address_t res1,res2;
 reg [63:0] base;
 reg [64:0] top;
 reg [5:0] shift;
-reg [4:0] state;
+wire ld_adr;
+wire clr_agen_rse;
+wire done_wait;
 
-always_ff @(posedge clk)
-if (rst) begin
-	state <= 5'd0;
-	done <= TRUE;
-	stall <= FALSE;
-	rse_o <= {$bits(reservation_station_entry_t){1'b0}};
-	adrv <= INV;
-	agen_v <= INV;
-end
-else begin
-	case(state)
-	5'd0:
-		if (rse_i.v) begin
-			state <= rse_i.mem ? 5'd10 : 5'd1;
-			rse_o <= rse_i;
-			done <= FALSE;
-			stall <= TRUE;
-		end
-	5'd1:
-		if (done64) begin
-			done <= TRUE;
-			state <= 5'd7;
-		end
-		// Prevent lock-up on mem exception.
-		else if (rse_o.mem & agen_rse.excv) begin
-			done <= TRUE;
-			state <= 5'd7;
-		end
-	// Wait a couple of clock cycles after done asserted for rse to clear.
-	5'd7:	state <= 5'd8;
-	5'd8:
-		begin
-			state <= 5'd9;
-			rse_o <= {$bits(reservation_station_entry_t){1'b0}};
-		end
-	5'd9:
-		begin
-			state <= 5'd0;
-			stall <= FALSE;
-		end
-	// Memory states
-	// Address valid needs to go active two clock cycles after the memory
-	// operation begins as that is the time required to calculate the 
-	// address. It also needs to go low and stay low once the address has
-	// been translated.
-	5'd10:
-		begin	
-			agen_v <= VAL;
-			state <= 5'd11;
-		end
-	5'd11:	state <= 5'd12;
-	5'd12:
-		begin
-			adrv <= VAL;
-			state <= 5'd13;
-		end
-	5'd13:
-		begin
-			if (tlb_v)
-				adrv <= INV;
-			if (done64) begin
-				agen_v <= INV;
-				done <= TRUE;
-				state <= 5'd7;
-			end
-			// Prevent lock-up on mem exception.
-			else if (rse_o.mem & agen_rse.excv) begin
-				agen_v <= INV;
-				done <= TRUE;
-				state <= 5'd7;
-			end
-		end
-	default:	state <= 5'd0;
-	endcase
-end
-
+Qupls5_expipe45_sm usm1
+(
+	.rst(rst),
+	.clk(clk),
+	.stall(stall),
+	.rse_i(rse_i),
+	.rse_o(rse_o),
+	.agen_rse(agen_rse),
+	.ld_adr(ld_adr),
+	.clr_agen_rse(clr_agen_rse),
+	.adrv(adrv),
+	.agen_v(agen_v),
+	.tlb_v(tlb_v),
+	.done64(done64),
+	.done(done),
+	.done_wait(done_wait)
+);
 
 always_ff @(posedge clk)
 	lastarg <= {a,b,bi,c};
@@ -289,6 +232,14 @@ begin
 		res1 = 64'd0;
 end
 
+always_ff @(posedge clk)
+if (rst)
+	adr <= Qupls5_pkg::RSTPC;
+else begin
+	if (ld_adr)
+		adr <= res1;
+end
+
 
 always_ff @(posedge clk)
 if (rst) begin
@@ -297,7 +248,7 @@ if (rst) begin
 	agen_rse <= {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
 end
 else begin
-	if (state==5'd8)
+	if (clr_agen_rse)
 		agen_rse <= {$bits(reservation_station_entry_t){1'b0}};
 	else if (rse_o.vlsndx|rse_o.vls|rse_o.amo|rse_o.load|rse_o.store) begin
 		agen_rse <= rse_o;
@@ -325,14 +276,6 @@ else begin
 			end
 		end
 	end
-end
-
-always_ff @(posedge clk)
-if (rst)
-	adr <= Qupls5_pkg::RSTPC;
-else begin
-	if (state==5'd12)
-		adr <= res1;
 end
 
 //end
@@ -637,7 +580,7 @@ end
 
 // Do not allow exceptioned lanes to update the register file.
 always_comb
-	we_o = rse_o.v && state==5'd7 ? we & {1'b1,exc_mask} : 9'h000;
+	we_o = (rse_o.v && done_wait) ? we & {1'b1,exc_mask} : 9'h000;
 
 // Detect the first exception from the ALU.
 always_comb

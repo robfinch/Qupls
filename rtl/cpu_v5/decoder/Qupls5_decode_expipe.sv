@@ -74,7 +74,29 @@ begin
 	Qupls5_pkg::OP_19:
 		fnExPipe = 7'b0000011;
 	Qupls5_pkg::OP_31:
-		fnExPipe = 7'b0000011;
+		case(op.func)
+		Qupls5_pkg::FN31_LDX,
+		Qupls5_pkg::FN31_LWZX,
+		Qupls5_pkg::FN31_LDUX,
+		Qupls5_pkg::FN31_LWZUX,
+		Qupls5_pkg::FN31_LBZX,
+		Qupls5_pkg::FN31_LBZUX,
+		Qupls5_pkg::FN31_LHZX,
+		Qupls5_pkg::FN31_LHZUX,
+		Qupls5_pkg::FN31_LWAX,
+		Qupls5_pkg::FN31_LHAX,
+		Qupls5_pkg::FN31_LWAUX,
+		Qupls5_pkg::FN31_LHAUX,
+		Qupls5_pkg::FN31_STBX,
+		Qupls5_pkg::FN31_STHX,
+		Qupls5_pkg::FN31_STWX,
+		Qupls5_pkg::FN31_STBUX,
+		Qupls5_pkg::FN31_STHUX,
+		Qupls5_pkg::FN31_STWUX:
+			fnExPipe = 7'b0110000;
+		default:
+			fnExPipe = 7'b0000011;
+		endcase
 	default:
 		fnExPipe = 7'b0000000;
 	endcase

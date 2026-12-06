@@ -312,8 +312,10 @@ vtdl #(.WID(4), .DEP(16)) uaramp5 (.clk(clk), .ce(1'b1), .a(15), .d(freevals), .
 
 always_ff @(posedge clk)
 if (rst) begin
+	// Mark architectural registers renamed according to a default pattern.
+	// This much match the reset in the Qupls5_set_current_map() module.
 	foreach (avail[n4])
-		avail[n4] <= 8'hFF;
+		avail[n4] <= 8'hEE;
 end
 else
 	avail <= next_avail;

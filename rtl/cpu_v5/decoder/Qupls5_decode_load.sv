@@ -46,9 +46,27 @@ function fnIsLoad;
 input Qupls5_pkg::micro_op_t op;
 begin
 	case(op.opcode)
-	Qupls5_pkg::OP_LDB,Qupls5_pkg::OP_LDBZ,Qupls5_pkg::OP_LDW,Qupls5_pkg::OP_LDWZ,
-	Qupls5_pkg::OP_LDT,Qupls5_pkg::OP_LDTZ,Qupls5_pkg::OP_LOAD:
+	Qupls5_pkg::OP_PPC_LBZ,Qupls5_pkg::OP_PPC_LWZ,Qupls5_pkg::OP_PPC_LHZ,Qupls5_pkg::OP_PPC_LHA,Qupls5_pkg::OP_PPC_LQ,
+	Qupls5_pkg::OP_PPC_LBZU,Qupls5_pkg::OP_PPC_LWZU,Qupls5_pkg::OP_PPC_LHZU,Qupls5_pkg::OP_PPC_LHAU:
 		fnIsLoad = 1'b1;
+	Qupls5_pkg::OP_31:
+		case(op.func)
+		Qupls5_pkg::FN31_LDX,
+		Qupls5_pkg::FN31_LWZX,
+		Qupls5_pkg::FN31_LDUX,
+		Qupls5_pkg::FN31_LWZUX,
+		Qupls5_pkg::FN31_LBZX,
+		Qupls5_pkg::FN31_LBZUX,
+		Qupls5_pkg::FN31_LHZX,
+		Qupls5_pkg::FN31_LHZUX,
+		Qupls5_pkg::FN31_LWAX,
+		Qupls5_pkg::FN31_LHAX,
+		Qupls5_pkg::FN31_LWAUX,
+		Qupls5_pkg::FN31_LHAUX:
+			fnIsLoad = 1'b1;
+		default:
+			fnIsLoad = 1'b0;
+		endcase
 	default:
 		fnIsLoad = 1'b0;
 	endcase
@@ -59,8 +77,6 @@ function fnIsVLoad;
 input Qupls5_pkg::micro_op_t op;
 begin
 	case(op.opcode)
-	Qupls5_pkg::OP_LDV:
-		fnIsVLoad = 1'b1;
 	default:
 		fnIsVLoad = 1'b0;
 	endcase

@@ -48,6 +48,7 @@ module Qupls5_set_current_map(rst, clk, en, restore, wr, arn, prn, is_move,
 	next_prn, restore_map, next_current_map, current_map);
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 parameter NRENAME = MWIDTH*6;
+parameter AREGS = Qupls5_pkg::AREGS;
 input rst;
 input clk;
 input en;
@@ -61,7 +62,7 @@ input Qupls5_pkg::reg_map2_t restore_map;	// map to restore
 output Qupls5_pkg::reg_map2_t next_current_map;	// next version of map
 output Qupls5_pkg::reg_map2_t current_map;	// current working map
 
-integer n10;
+integer n1,n10;
 
 always_comb
 begin
@@ -80,8 +81,17 @@ begin
 end
 
 always_ff @(posedge clk)
-if (rst)
-	current_map = {$bits(Qupls5_pkg::reg_map2_t){1'b0}};
+if (rst) begin
+	// This is a big constant.
+	// These registers are marked not available as rename at reset in the
+	// name supplier. This prevents the CPU from naming a register the same
+	// name as the default setup for an architectural register.
+	// In SIM, r2 was renamed to p8 but p8 was also the initial setting for
+	// r3. This caused the machine to hang waiting for a valid r3 which could
+	// never happen because r2 used the same register.
+	for (n1 = 0; n1 < AREGS; n1 = n1 + 1)
+		current_map.regmap[n1] <= {n1[7:1],n1[0],2'b00};
+end
 else begin
 	if (restore)
 		current_map <= restore_map;
