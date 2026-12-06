@@ -192,25 +192,27 @@ There is significant documenation of this instruction set available on the web.
 ### Currently Supported Instructions                      
 Instruction support is ongoing.
 
-| Arith   |        | Logic  | Branch | Memory |       | Misc. |
-|---------|--------|--------|--------|--------|-------|-------|
-| ADDI    | MULLI  | ANDI   | B      | LBZ    | STB   | MTSPR |
-| ADDIC   | MULW   | ANDIS  | BC     | LHZ    | STH   | MFSPR |
-| ADDIS   | MULHW  | ORI    | BCLR   | LHA    | STW   |       |
-| ADD     | MULHWU | ORIS   | BCCTR  | LWZ    | STBU  |       |
-| ADDO    | DIVW   | XORI   | BCTAR  | LBZU   | STHU  |       |
-| ADDE    | DIVWU  | XORIS  |        | LHZU   | STWU  |       |
-| ADDEO   |        | AND    | CMPI   | LWZU   | STBX  |       |
-| ADDME   | RLWINM | ANDC   | CMPLI  | LBZX   | STHX  |       |
-| ADDZE   | RLWNM  | OR     |        | LHZX   | STWX  |       |
-| SUBFI   | RLWIMI | NAND   |        | LHAX   | STBUX |       |
-| SUBFIC  | RLDIC  | NOR    |        | LWX    | STHUX |       |
-| SUBF    | RLDIC  | XOR    |        | LBZUX  | STWUX |       |
-| SUBFE   |        | EQV    |        | LHZUX  |       |       |
-| SUBFEO  |        |        |        | LWZUX  |       |       |
-| SUBFME  |        |        |        |        |       |       |
-| SUBFMEO |        |        |        |        |       |       |
-| SUBFZE  |        |        |        |        |       |       |
+| Arith   |        | Logic  | Branch | Memory |       | Misc.  |
+|---------|--------|--------|--------|--------|-------|--------|
+| ADDI    | MULLI  | ANDI   | B      | LBZ    | STB   | MTSPR  |
+| ADDIC   | MULW   | ANDIS  | BC     | LHZ    | STH   | MFSPR  |
+| ADDIS   | MULHW  | ORI    | BCLR   | LHA    | STW   | PREFIX |
+| ADD     | MULHWU | ORIS   | BCCTR  | LWZ    | STBU  |        |
+| ADDO    | DIVW   | XORI   | BCTAR  | LBZU   | STHU  |        |
+| ADDE    | DIVWU  | XORIS  |        | LHZU   | STWU  |        |
+| ADDEO   |        | AND    | CMPI   | LWZU   | STBX  |        |
+| ADDME   | RLWINM | ANDC   | CMPLI  | LBZX   | STHX  |        |
+| ADDZE   | RLWNM  | OR     | CMP    | LHZX   | STWX  |        |
+| SUBFI   | RLWIMI | NAND   | CMPL   | LHAX   | STBUX |        |
+| SUBFIC  | RLDIC  | NOR    |        | LWX    | STHUX |        |
+| SUBF    |        | XOR    | CRAND  | LBZUX  | STWUX |        |
+| SUBFE   |        | EQV    | CRNAND | LHZUX  |       |        |
+| SUBFEO  |        | ORC    | CRANDC | LWZUX  |       |        |
+| SUBFME  |        |        | CROR   |        |       |        |
+| SUBFMEO |        |        | CRNOR  |        |       |        |
+| SUBFZE  |        |        | CRORC  |        |       |        |
+|         |        |        | CRXOR  |        |       |        |
+|         |        |        | CREQV  |        |       |        |
 
 ### Currently Supported Special Registers
 | SPR |
