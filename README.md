@@ -107,6 +107,7 @@ Unconditional branch and jump displacements are in terms of tetras to accomodate
 Code is relocatable at any tetra boundary; however, within a subroutine or function the instructions should be contiguous, a multiple of four bytes.
 
 ### Pipeline
+![Qupls5 Block Diagram](./doc/Qupls5BlockDiagram.jpg)
 Yikes!
 There are roughly ten stages in the pipeline, fetch, extract (parse), translate, fifo, decode, rename, dispatch, issue, execute and writeback.
 The first few stages (up to rename) are in-order stages.
@@ -291,6 +292,8 @@ Unaligned access support is a configurable option as it increases the core size.
 Accesses spanning a memory page boundary (8kb) take longer to process.
 
 # Software
+This is where the advantage of using an existing ISA appears. Existing toolsets may be used.
+The author uses the vbcc compiler for the Power instruction set.
 Qupls5 will use vasm and vlink to assemble and link programs. vlink is used 'out of the box'.
 A Qupls5 backend is being written for vasm.
 
