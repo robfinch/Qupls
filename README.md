@@ -197,7 +197,7 @@ Instruction support is ongoing.
 | ADDI    | MULLI  | ANDI   | B      | LBZ    | STB   | MTSPR  |
 | ADDIC   | MULW   | ANDIS  | BC     | LHZ    | STH   | MFSPR  |
 | ADDIS   | MULHW  | ORI    | BCLR   | LHA    | STW   | PREFIX |
-| ADD     | MULHWU | ORIS   | BCCTR  | LWZ    | STBU  |        |
+| ADD     | MULHWU | ORIS   | BCCTR  | LWZ    | STBU  | MCRF   |
 | ADDO    | DIVW   | XORI   | BCTAR  | LBZU   | STHU  |        |
 | ADDE    | DIVWU  | XORIS  |        | LHZU   | STWU  |        |
 | ADDEO   |        | AND    | CMPI   | LWZU   | STBX  |        |
@@ -205,10 +205,10 @@ Instruction support is ongoing.
 | ADDZE   | RLWNM  | OR     | CMP    | LHZX   | STWX  |        |
 | SUBFI   | RLWIMI | NAND   | CMPL   | LHAX   | STBUX |        |
 | SUBFIC  | RLDIC  | NOR    |        | LWX    | STHUX |        |
-| SUBF    |        | XOR    | CRAND  | LBZUX  | STWUX |        |
-| SUBFE   |        | EQV    | CRNAND | LHZUX  |       |        |
-| SUBFEO  |        | ORC    | CRANDC | LWZUX  |       |        |
-| SUBFME  |        |        | CROR   |        |       |        |
+| SUBF    | SLW    | XOR    | CRAND  | LBZUX  | STWUX |        |
+| SUBFE   | SRW    | EQV    | CRNAND | LHZUX  |       |        |
+| SUBFEO  | SRAW   | ORC    | CRANDC | LWZUX  |       |        |
+| SUBFME  | SRAWI  |        | CROR   |        |       |        |
 | SUBFMEO |        |        | CRNOR  |        |       |        |
 | SUBFZE  |        |        | CRORC  |        |       |        |
 |         |        |        | CRXOR  |        |       |        |
