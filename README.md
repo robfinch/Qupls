@@ -189,6 +189,38 @@ The QMSI controller snoops the response bus for interrupt messages, which are si
 The instruction set being implemented is the PowerISA instruction set.
 There is significant documenation of this instruction set available on the web.
 
+### Currently Supported Instructions                      
+Instruction support is ongoing.
+
+| Arith   |        | Logic  | Branch | Memory |       | Misc. |
+|---------|--------|--------|--------|--------|-------|-------|
+| ADDI    | MULLI  | ANDI   | B      | LBZ    | STB   | MTSPR |
+| ADDIC   | MULW   | ANDIS  | BC     | LHZ    | STH   | MFSPR |
+| ADDIS   | MULHW  | ORI    | BCLR   | LHA    | STW   |       |
+| ADD     | MULHWU | ORIS   | BCCTR  | LWZ    | STBU  |       |
+| ADDO    | DIVW   | XORI   | BCTAR  | LBZU   | STHU  |       |
+| ADDE    | DIVWU  | XORIS  |        | LHZU   | STWU  |       |
+| ADDEO   |        | AND    | CMPI   | LWZU   | STBX  |       |
+| ADDME   | RLWINM | ANDC   | CMPLI  | LBZX   | STHX  |       |
+| ADDZE   | RLWNM  | OR     |        | LHZX   | STWX  |       |
+| SUBFI   | RLWIMI | NAND   |        | LHAX   | STBUX |       |
+| SUBFIC  | RLDIC  | NOR    |        | LWX    | STHUX |       |
+| SUBF    | RLDIC  | XOR    |        | LBZUX  | STWUX |       |
+| SUBFE   |        | EQV    |        | LHZUX  |       |       |
+| SUBFEO  |        |        |        | LWZUX  |       |       |
+| SUBFME  |        |        |        |        |       |       |
+| SUBFMEO |        |        |        |        |       |       |
+| SUBFZE  |        |        |        |        |       |       |
+
+### Currently Supported Special Registers
+| SPR |
+|-----|
+| CR  |
+| XER |
+| LR  |
+| CTR |
+| TAR |
+
 ### Arithmetic Operations
 The ISA supports many arithmetic operations including add, sub, mulitply and divide.
 Multi-bit shifts and rotates are supported.
