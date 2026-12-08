@@ -40,7 +40,7 @@ import wishbone_pkg::*;
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_mpu(rst_i, clk_i, clk2x_i, clk3x_i, clk5x_i, ftam_req, ftam_resp,
+module Qupls5_mpu(rst_i, clk_i, ftam_req, ftam_resp,
 	irq_bus,
 	clk0, gate0, out0, clk1, gate1, out1, clk2, gate2, out2, clk3, gate3, out3
 	);
@@ -50,9 +50,6 @@ parameter BUS_PROTOCOL = 0;
 parameter HAS_MSI_LOGGER = 0;
 input rst_i;
 input clk_i;
-input clk2x_i;
-input clk3x_i;
-input clk5x_i;
 output wb_cmd_request256_t ftam_req;
 input wb_cmd_response256_t ftam_resp;
 input [31:0] irq_bus;
@@ -168,9 +165,6 @@ ucpu1
 	.coreno_i(64'd1),
 	.rst_i(rst_i),
 	.clk_i(clk_i),
-	.clk2x_i(clk2x_i),
-	.clk3x_i(clk3x_i),
-	.clk5x_i(clk5x_i),
 	.ipl(ipl),
 	.irq(irq[1]),
 	.irq_ack(irq_ack),

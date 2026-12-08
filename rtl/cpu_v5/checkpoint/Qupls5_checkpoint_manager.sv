@@ -38,15 +38,13 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_checkpoint_manager(rst, clk, en, clk5x, ph4, fcu_id,
+module Qupls5_checkpoint_manager(rst, clk, en, fcu_id,
 	mux_hdr_cndx, dec_hdr_cndx, ren_hdr_cndx, pgh,
 	setcp, setcp_grp, cndx, freecp, freecp_grp, alloc_chkpt, restore, miss_cp);
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 input rst;
 input clk;
 input en;
-input clk5x;
-input [4:0] ph4;
 input rob_ndx_t fcu_id;
 input cpu_types_pkg::checkpt_ndx_t mux_hdr_cndx;
 input cpu_types_pkg::checkpt_ndx_t dec_hdr_cndx;
@@ -80,17 +78,6 @@ wire chkpt_stall;
 reg [5:0] gndx;
 reg [5:0] gndx2;
 
-reg [2:0] wcnt;
-always_ff @(posedge clk5x)
-if (rst)
-	wcnt <= 3'd0;
-else begin
-	if (ph4[1])
-		wcnt <= 3'd0;
-	else if (wcnt < 3'd4)
-		wcnt <= wcnt + 2'd1;
-end
-
 typedef enum logic [1:0] 
 {
 	CHKPT_IDLE = 2'd0,
@@ -122,7 +109,7 @@ if (rst) begin
 	state <= CHKPT_IDLE;
 	ialloc_chkpt <= FALSE;
 	setcp <= FALSE;
-	cndx <= {$bits(checkpt_ndx_t){1'b0}};
+//	cndx <= {$bits(checkpt_ndx_t){1'b0}};
 	setcp_grp <= 6'd0;
 end
 else begin
@@ -200,8 +187,6 @@ uchkpta1
 	.rst(rst),
 	.clk(clk),
 	.en(en),
-	.clk5x(clk5x),
-	.ph4(ph4),
 	.alloc_chkpt(alloc_chkpt),
 	.br(4'h0),
 	.chkptn(cndx),

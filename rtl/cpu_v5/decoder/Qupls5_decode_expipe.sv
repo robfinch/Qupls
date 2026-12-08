@@ -74,7 +74,7 @@ begin
 	Qupls5_pkg::OP_19:
 		fnExPipe = 7'b0000011;
 	Qupls5_pkg::OP_31:
-		case(op.func)
+		case(ir.func)
 		Qupls5_pkg::FN31_LDX,
 		Qupls5_pkg::FN31_LWZX,
 		Qupls5_pkg::FN31_LDUX,

@@ -242,8 +242,9 @@ localparam pL1DCacheWays = `L1DCacheWays;
 
 localparam INSN_LEN = 8'd6;
 
-const cpu_types_pkg::pc_address_t RSTPC	= 32'hFFFFFD80;
-const cpu_types_pkg::address_t RSTSP = 32'hFFFF9000;
+const cpu_types_pkg::pc_address_t RSTPC	= 64'h00000100;
+const cpu_types_pkg::address_t RSTSP = 32'h00009000;
+const cpu_types_pkg::pc_address_t SYSCALL_VECT = 64'h00000C00;
 
 
 // =============================================================================

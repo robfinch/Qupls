@@ -39,7 +39,7 @@ import const_pkg::*;
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_pipeline_dec(rst_i, rst, clk, en, regFPCSR,
+module Qupls5_pipeline_dec(rst, clk, en, regFPCSR,
 	new_cline_ext, cline, branch_resolved, live_stream,
 	cr0, uop_num,
 	tags2free, freevals, bo_wr, bo_preg,
@@ -56,7 +56,6 @@ parameter SUPPORT_ATOM = Qupls5_pkg::SUPPORT_ATOM;
 parameter SUPPORT_CARRY = Qupls5_pkg::SUPPORT_CARRY;
 parameter SUPPORT_VMASK = Qupls5_pkg::SUPPORT_VMASK;
 parameter SUPPORT_PRED = Qupls5_pkg::SUPPORT_PRED;
-input rst_i;
 input rst;
 input clk;
 input en;

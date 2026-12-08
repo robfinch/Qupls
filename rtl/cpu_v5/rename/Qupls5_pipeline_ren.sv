@@ -47,7 +47,7 @@ import Qupls5_pkg::*;
 //`define SUPPORT_RAT	1
 
 module Qupls5_pipeline_ren(
-	rst, clk, clk5x, ph4, en, nq, restore,
+	rst, clk, en, nq, restore,
 	unavail_list,
 	chkpt_amt, tail0, rob, avail_reg, branch_resolved,
 	stomp_ren, live_stream, flush_dec, flush_ren,
@@ -81,8 +81,6 @@ parameter NREG_WPORT = Qupls5_pkg::NREG_WPORTS;
 localparam NRENAME = MWIDTH*6;
 input rst;
 input clk;
-input clk5x;
-input [4:0] ph4;
 input en;
 input flush_dec;
 output reg flush_ren;

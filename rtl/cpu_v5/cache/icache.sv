@@ -118,7 +118,6 @@ cache_tag_t ptagsd;
 
 // Victim cache signals
 reg victim_wr;
-ICacheLine victim_line;
 wire vc;													// output is valid
 ICacheLine victim_line;
 ICacheLine victim_cache_line;			// output lines from cache
@@ -130,7 +129,6 @@ wire ihit1;
 wire dhit1;
 reg ihit2;
 reg dhit2;
-wire ihit2;
 wire valid2, valid2d;
 reg nop2;
 

@@ -404,7 +404,7 @@ begin
 	dbo.brk = instr.opcode==Qupls5_pkg::OP_BRK;
 	dbo.ret = instr.opcode==Qupls5_pkg::OP_CAP && instr.func==Qupls5_pkg::CAP_RET;
 	dbo.stptr = instr.opcode==Qupls5_pkg::OP_STPTR;
-	dbo.csr = instr.opcode==Qupls5_pkg::OP_CSR;
+	dbo.mtspr = instr.opcode==Qupls5_pkg::OP_31 && instr.func==Qupls5_pkg::FN31_MTSPR;
 	dbo.iprel = FALSE;
 	dbo.cause = Qupls5_pkg::FLT_NONE;
 //	dbo.mem0 = db.v2p|db.vv2p|db.vvn2p;

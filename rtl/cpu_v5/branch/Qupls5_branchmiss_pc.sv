@@ -123,24 +123,10 @@ if (rse.v) begin
 
 	rse.sys:
 		begin
-			case(ir.Rd)
-			6'h02,6'h22:
-				begin
-					dstpc = syscall_vector[Qupls5_pkg::fnNextOm(rse.om)];
-					dstpc.stream = rse.pc.stream;
-				end
-			6'h03,6'h23:
-				begin
-					dstpc = kernel_vector[Qupls5_pkg::fnNextOm(rse.om)];
-					dstpc.stream = rse.pc.stream;
-				end
-			default:
-				begin
-					dstpc = kernel_vector[Qupls5_pkg::fnNextOm(rse.om)];
-					dstpc.stream = rse.pc.stream;
-				end
-			endcase
+			dstpc.cap.offset = Qupls5_pkg::SYSCALL_VECT - rse.pc.cap.base;
+			dstpc.stream = rse.pc.stream;
 		end
+
 	// Must be tested before Ret
 	rse.eret:
 		begin

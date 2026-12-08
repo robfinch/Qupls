@@ -157,6 +157,7 @@ wire [MWIDTH-1:0] jmp;
 wire [MWIDTH-1:0] bcc;
 wire [MWIDTH-1:0] bcc_reg;
 wire [MWIDTH-1:0] rtd;
+wire [MWIDTH-1:0] sys;
 wire [MWIDTH-1:0] nop;
 reg bcr;
 reg [MWIDTH-1:0] nop_lead;	// NOP out leading instructions
@@ -288,7 +289,7 @@ reg jsrr0,jsrr1,jsrr2,jsrr3;
 reg jsri0,jsri1,jsri2,jsri3;
 reg jmpr0,jmpr1,jmpr2,jmpr3;
 reg jmpi0,jmpi1,jmpi2,jmpi3;
-Qupls5_pkg::pc_address_ex_t [MWIDTH-1:0] bsr_tgts,jsr_tgts,bcc_tgts,btgts;
+Qupls5_pkg::pc_address_ex_t [MWIDTH-1:0] bsr_tgts,jsr_tgts,bcc_tgts,btgts,sys_tgts;
 
 generate begin : gExtDecode
 	for (g = 0; g < MWIDTH; g = g + 1) begin
@@ -303,10 +304,12 @@ generate begin : gExtDecode
 				.bcc(bcc[g]),
 				.bcc_reg(bcc_reg[g]),
 				.rtd(rtd[g]),
+				.sys(sys[g]),
 				.nop(nop[g]),
 				.bsr_tgt(bsr_tgts[g]),
 				.jsr_tgt(jsr_tgts[g]),
-				.bcc_tgt(bcc_tgts[g])
+				.bcc_tgt(bcc_tgts[g]),
+				.sys_tgt(sys_tgts[g])
 			);
 			
 		always_comb
@@ -317,6 +320,7 @@ generate begin : gExtDecode
 			jmp[g]: btgts[g] = jsr_tgts[g];
 			bcc[g]: btgts[g] = bcc_tgts[g];
 			bcc_reg[g]: btgts[g] = pc_fet[g+1];
+			sys[g]:	btgts[g] = sys_tgts[g];
 			default:	btgts[g] = Qupls5_pkg::RSTPC;
 			endcase
 	end
@@ -337,10 +341,10 @@ assign jsrr1 = Qupls5_pkg::fnDecJsrr(ins_ext[1].op);
 assign jsrr2 = Qupls5_pkg::fnDecJsrr(ins_ext[2].op);
 assign jsrr3 = Qupls5_pkg::fnDecJsrr(ins_ext[3].op);
 
-assign chgflow0 = bsr[0] | jsr[0] | bcc[0] | bra[0] | jmp[0] | bcc_reg[0];
-assign chgflow1 = bsr[1] | jsr[1] | bcc[1] | bra[1] | jmp[1] | bcc_reg[1];
-assign chgflow2 = bsr[2] | jsr[2] | bcc[2] | bra[2] | jmp[2] | bcc_reg[2];
-assign chgflow3 = bsr[3] | jsr[3] | bcc[3] | bra[3] | jmp[3] | bcc_reg[3];
+assign chgflow0 = bsr[0] | jsr[0] | bcc[0] | bra[0] | jmp[0] | bcc_reg[0] | sys[0];
+assign chgflow1 = bsr[1] | jsr[1] | bcc[1] | bra[1] | jmp[1] | bcc_reg[1] | sys[1];
+assign chgflow2 = bsr[2] | jsr[2] | bcc[2] | bra[2] | jmp[2] | bcc_reg[2] | sys[2];
+assign chgflow3 = bsr[3] | jsr[3] | bcc[3] | bra[3] | jmp[3] | bcc_reg[3] | sys[3];
 assign chgflowi = irq_i > ipl_fet || irq_i==6'd63;
 assign chgflow = chgflow0|chgflow1|chgflow2|chgflow3 | chgflowi;
 
@@ -800,6 +804,7 @@ begin
 		begin
 			pg_ext.pr[ndx].op.uop.R <= prefix.R;
 			pg_ext.pr[ndx].op.uop.imm[33:16] <= prefix.imm;
+			pg_ext.pr[ndx].op.uop.has_prefix <= TRUE;
 		end
 	default:	;
 	endcase

@@ -43,7 +43,7 @@ import capability_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_alu(rst, clk, clk2x, chunk, cr0, ld, ir, div, Ra, a, b, bi, c,
-	a_flags, b_flags, c_flags, t_flags, i, t, qres, capa, capa_flags,
+	a_flags, b_flags, c_flags, t_flags, i, t, qres, capa, capa_flags, msr,
 	mask, cs, pc, pcc, csr, cpl, coreno, canary, velsz, o, flags_o, exc_o, did_op);
 parameter PIPE = 3'd0;
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
@@ -98,6 +98,7 @@ input [2:0] cs;
 input Qupls5_pkg::pc_address_ex_t pc;
 input capability32_t pcc;
 input [WID-1:0] csr;
+input [WID:0] msr;
 input [7:0] cpl;
 input [WID-1:0] coreno;
 input [WID-1:0] canary;
@@ -108,7 +109,7 @@ output Qupls5_pkg::cause_code_t exc_o;
 output reg did_op;
 
 genvar g;
-integer nn,kk,jj,n1;
+integer bt,nn,kk,jj,n1;
 integer element_number;
 wire [5:0] lane = LANE;
 reg [63:0] c1;
@@ -147,7 +148,13 @@ wire [63:0] cryptoo;
 reg [3:0] ele_per_reg;
 reg [2:0] cr;
 reg cy,ov;				// carry and overflow bit
+reg [63:0] sraw,srawi;
 
+always_comb
+	sraw = {{64{a[31]}},a[31:0],32'd0} >> b[5:0];
+always_comb
+	srawi = {{64{a[31]}},a[31:0],32'd0} >> ir.Rs2[4:0];
+	
 /*
 wire [63:0] txu = (a[35:0] * c[17:0]) >> 18;
 wire [63:0] txv = (b[35:0] * c[41:24]) >> 18;
@@ -668,7 +675,10 @@ begin
 		end
 	Qupls5_pkg::OP_PPC_ADDIS:
 		begin
-			bus = a + {{32{i[15]}},i[15:0],16'd0};
+			if (ir.has_prefix)
+				bus = a + {i[31:0],32'd0};
+			else
+				bus = a + {{32{i[15]}},i[15:0],16'd0};
 			cy = bus[WID];
 			did_op = TRUE;
 		end
@@ -712,7 +722,10 @@ begin
 		end
 	Qupls5_pkg::OP_PPC_ANDIS:
 		begin
-			bus = a & {{48{1'b0}},i[15:0],16'd0};
+			if (ir.has_prefix)
+				bus = a & {i[31:0],32'd0};
+			else
+				bus = a & {{48{1'b0}},i[15:0],16'd0};
 			did_op = TRUE;
 		end
 	Qupls5_pkg::OP_PPC_ORI:
@@ -722,7 +735,10 @@ begin
 		end
 	Qupls5_pkg::OP_PPC_ORIS:
 		begin
-			bus = a | {{48{1'b0}},i[15:0],16'd0};
+			if (ir.has_prefix)
+				bus = a | {i[31:0],32'd0};
+			else
+				bus = a | {{48{1'b0}},i[15:0],16'd0};
 			did_op = TRUE;
 		end
 	Qupls5_pkg::OP_PPC_XORI:
@@ -732,7 +748,10 @@ begin
 		end
 	Qupls5_pkg::OP_PPC_XORIS:
 		begin
-			bus = a ^ {{48{1'b0}},i[15:0],16'd0};
+			if (ir.has_prefix)
+				bus = a ^ {i[31:0],32'd0};
+			else
+				bus = a ^ {{48{1'b0}},i[15:0],16'd0};
 			did_op = TRUE;
 		end
 	Qupls5_pkg::OP_PPC_RLWINM,
@@ -743,8 +762,90 @@ begin
 			bus = bfldo;
 			did_op = TRUE;
 		end
+	Qupls5_pkg::OP_PPC_SC:
+		begin
+			if (ir.imm[6:0]==7'd0 || ir.imm[6:0] > 7'd2) begin
+				case(ir.bo)
+				5'd0:	bus = ir.ip + 4'd4;	// LR = next instruction
+				5'd1:
+					casez({ir.aa,ir.lk})
+					2'b1?:	bus = ir.ip + 4'd4;	// LR = next instruction
+					2'b01:											// CTR = MSR bits
+						begin
+							bus = a;
+							for (bt = 0; bt < 64; bt = bt + 1) begin
+								if ((bt >= 33 && bt <= 36) || (bt >= 42 && bt <= 47))
+									bus[63-bt] = 1'b0;
+								if ((bt >= 0 && bt <= 32) || (bt >= 37 && bt <= 41) || (bt >= 48 && bt <= 63))
+						 			bus[63-bt] = msr[63-bt];
+							end
+						end
+					default:	;
+					endcase
+				default:	;
+				endcase
+			end
+			did_op = TRUE;
+		end
 	Qupls5_pkg::OP_19:
 		casez(ir.func)
+		Qupls5_pkg::FN19_MCRF:
+			begin
+				bus = a;
+				bus[{ir.bo[4:2],2'd0}] = a[{ir.bi[4:2],2'd0}];
+				bus[{ir.bo[4:2],2'd1}] = a[{ir.bi[4:2],2'd1}];
+				bus[{ir.bo[4:2],2'd2}] = a[{ir.bi[4:2],2'd2}];
+				bus[{ir.bo[4:2],2'd3}] = a[{ir.bi[4:2],2'd3}];
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN19_CRAND:
+			begin
+				bus = a;
+				bus[ir.bo] = a[ir.bi] & a[ir.bh];
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN19_CRANDC:
+			begin
+				bus = a;
+				bus[ir.bo] = a[ir.bi] & ~a[ir.bh];
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN19_CRNAND:
+			begin
+				bus = a;
+				bus[ir.bo] = ~(a[ir.bi] & a[ir.bh]);
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN19_CROR:
+			begin
+				bus = a;
+				bus[ir.bo] = a[ir.bi] | a[ir.bh];
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN19_CRNOR:
+			begin
+				bus = a;
+				bus[ir.bo] = ~(a[ir.bi] | a[ir.bh]);
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN19_CRORC:
+			begin
+				bus = a;
+				bus[ir.bo] = a[ir.bi] | ~a[ir.bh];
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN19_CRXOR:
+			begin
+				bus = a;
+				bus[ir.bo] = a[ir.bi] ^ a[ir.bh];
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN19_CREQV:
+			begin
+				bus = a;
+				bus[ir.bo] = ~(a[ir.bi] ^ a[ir.bh]);
+				did_op = TRUE;
+			end
 		10'b?????00010:	// ADDIPCS
 			begin
 				bus = ir.ip + {{30{ir.imm[33]}},ir.imm[33:0],16'd0};
@@ -752,10 +853,29 @@ begin
 			end
 		endcase
 	Qupls5_pkg::OP_31:
-		casez(ir.func)
+		case(ir.func)
 		Qupls5_pkg::FN31_MTSPR:
 			begin
-				bus = a;
+				case(ir.func)
+				Qupls5_pkg::SPR_LR,
+				Qupls5_pkg::SPR_CTR,
+				Qupls5_pkg::SPR_TAR:
+					bus = a;
+				default:
+					bus = a;
+				endcase
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_MFSPR:
+			begin
+				case(ir.func)
+				Qupls5_pkg::SPR_LR,
+				Qupls5_pkg::SPR_CTR,
+				Qupls5_pkg::SPR_TAR:
+					bus = a;
+				default:
+					bus = csr;
+				endcase
 				did_op = TRUE;
 			end
 		Qupls5_pkg::FN31_ADD,Qupls5_pkg::FN31_ADDO:
@@ -1092,6 +1212,52 @@ begin
 					bus[30] = ov;
 					bus[20] = bus[31];	// 32-bit overflow flag
 					bus[19] = bus[30];	
+				end
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_SLW:
+			begin
+				bus = a << b[5:0];
+				bus[63:32] = 32'h0;
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_SRW:
+			begin
+				bus[31:0] = a >> b[5:0];
+				bus[63:32] = 32'h0;
+				did_op = TRUE;
+			end
+		Qupls5_pkg::FN31_SRAWI:
+			begin
+				bus[31:0] = srawi[63:32];
+				bus[63:32] = {32{a[31]}};
+				did_op = TRUE;
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (a[31] && |srawi[31:0]) begin
+						bus[29] = 1'b1;
+						bus[18] = 1'b1;
+					end
+					else begin
+						bus[29] = 1'b0;
+						bus[18] = 1'b0;
+					end
+				end
+			end
+		Qupls5_pkg::FN31_SRAW:
+			begin
+				bus[31:0] = sraw[63:32];
+				bus[63:32] = {32{sraw[63]}};
+				if (ir.bo==5'd1) begin
+					bus = c;
+					if (a[31] && |sraw[31:0]) begin
+						bus[29] = 1'b1;
+						bus[18] = 1'b1;
+					end
+					else begin
+						bus[29] = 1'b0;
+						bus[18] = 1'b0;
+					end
 				end
 				did_op = TRUE;
 			end

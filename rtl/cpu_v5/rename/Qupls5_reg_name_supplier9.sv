@@ -93,7 +93,7 @@ reg [3:0] ffree;
 reg [3:0] fpush;
 reg [3:0] ovr;
 reg [3:0] nofree;
-localparam MSB = $clog2(PREGS/8)-1;
+localparam MSB = $bits(aregno_t)-1;
 localparam NFFO = (PREGS+7)/8;
 
 always_comb next_stall = stalla0|stalla1|stalla2|stalla3;
@@ -186,14 +186,14 @@ default:
 			ffo12 uffo3 (.i({8'h0,avail[g] & ~(12'd1 << ffo2[g])}), .o(ffo3[g]));
 		end
 
-		always_comb o[0] = {aregno[0][$bits(aregno_t)-1:1],ffo0[aregno[0][$bits(aregno_t)-1:1]][2:0]};
-		always_comb o[1] = {aregno[1][$bits(aregno_t)-1:1],ffo1[aregno[1][$bits(aregno_t)-1:1]][2:0]};
-		always_comb o[2] = {aregno[2][$bits(aregno_t)-1:1],ffo2[aregno[2][$bits(aregno_t)-1:1]][2:0]};
-		always_comb o[3] = {aregno[3][$bits(aregno_t)-1:1],ffo3[aregno[3][$bits(aregno_t)-1:1]][2:0]};
-		always_comb nofree[0] = ffo0[aregno[0][$bits(aregno_t)-1:1]]==4'd15;
-		always_comb nofree[1] = ffo1[aregno[1][$bits(aregno_t)-1:1]]==4'd15;
-		always_comb nofree[2] = ffo2[aregno[2][$bits(aregno_t)-1:1]]==4'd15;
-		always_comb nofree[3] = ffo3[aregno[3][$bits(aregno_t)-1:1]]==4'd15;
+		always_comb o[0] = {aregno[0][MSB:1],ffo0[aregno[0][MSB:1]][2:0]};
+		always_comb o[1] = {aregno[1][MSB:1],ffo1[aregno[1][MSB:1]][2:0]};
+		always_comb o[2] = {aregno[2][MSB:1],ffo2[aregno[2][MSB:1]][2:0]};
+		always_comb o[3] = {aregno[3][MSB:1],ffo3[aregno[3][MSB:1]][2:0]};
+		always_comb nofree[0] = ffo0[aregno[0][MSB:1]]==4'd15;
+		always_comb nofree[1] = ffo1[aregno[1][MSB:1]]==4'd15;
+		always_comb nofree[2] = ffo2[aregno[2][MSB:1]]==4'd15;
+		always_comb nofree[3] = ffo3[aregno[3][MSB:1]]==4'd15;
 
 		always_comb//ff @(posedge clk)
 		foreach (ns_dstreg[n1])
@@ -291,15 +291,15 @@ always_comb
 begin
 	next_avail = avail;
 
-	if (ov[0] & en) next_avail[o[0][MSB:3]][o[0][2:0]] = 1'b0;
-	if (ov[1] & en) next_avail[o[1][MSB:3]][o[1][2:0]] = 1'b0;
-	if (ov[2] & en) next_avail[o[2][MSB:3]][o[2][2:0]] = 1'b0;
-	if (ov[3] & en) next_avail[o[3][MSB:3]][o[3][2:0]] = 1'b0;
+	if (ov[0] & en) next_avail[o[0][MSB+2:3]][o[0][2:0]] = 1'b0;
+	if (ov[1] & en) next_avail[o[1][MSB+2:3]][o[1][2:0]] = 1'b0;
+	if (ov[2] & en) next_avail[o[2][MSB+2:3]][o[2][2:0]] = 1'b0;
+	if (ov[3] & en) next_avail[o[3][MSB+2:3]][o[3][2:0]] = 1'b0;
 
-	if (fpush[0]) next_avail[rtags2free[0][MSB:3]][rtags2free[0][2:0]] = 1'b1;
-	if (fpush[1]) next_avail[rtags2free[1][MSB:3]][rtags2free[1][2:0]] = 1'b1;
-	if (fpush[2]) next_avail[rtags2free[2][MSB:3]][rtags2free[2][2:0]] = 1'b1;
-	if (fpush[3]) next_avail[rtags2free[3][MSB:3]][rtags2free[3][2:0]] = 1'b1;
+	if (fpush[0]) next_avail[rtags2free[0][MSB+2:3]][rtags2free[0][2:0]] = 1'b1;
+	if (fpush[1]) next_avail[rtags2free[1][MSB+2:3]][rtags2free[1][2:0]] = 1'b1;
+	if (fpush[2]) next_avail[rtags2free[2][MSB+2:3]][rtags2free[2][2:0]] = 1'b1;
+	if (fpush[3]) next_avail[rtags2free[3][MSB+2:3]][rtags2free[3][2:0]] = 1'b1;
 
 end
 

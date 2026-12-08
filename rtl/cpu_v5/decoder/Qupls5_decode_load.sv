@@ -46,8 +46,17 @@ function fnIsLoad;
 input Qupls5_pkg::micro_op_t op;
 begin
 	case(op.opcode)
-	Qupls5_pkg::OP_PPC_LBZ,Qupls5_pkg::OP_PPC_LWZ,Qupls5_pkg::OP_PPC_LHZ,Qupls5_pkg::OP_PPC_LHA,Qupls5_pkg::OP_PPC_LQ,
-	Qupls5_pkg::OP_PPC_LBZU,Qupls5_pkg::OP_PPC_LWZU,Qupls5_pkg::OP_PPC_LHZU,Qupls5_pkg::OP_PPC_LHAU:
+	Qupls5_pkg::OP_PPC_LBZ,
+	Qupls5_pkg::OP_PPC_LWZ,
+	Qupls5_pkg::OP_PPC_LHZ,
+	Qupls5_pkg::OP_PPC_LHA,
+	Qupls5_pkg::OP_PPC_LWZ,
+	Qupls5_pkg::OP_PPC_LWA,
+	Qupls5_pkg::OP_PPC_LQ,
+	Qupls5_pkg::OP_PPC_LBZU,
+	Qupls5_pkg::OP_PPC_LWZU,
+	Qupls5_pkg::OP_PPC_LHZU,
+	Qupls5_pkg::OP_PPC_LHAU:
 		fnIsLoad = 1'b1;
 	Qupls5_pkg::OP_31:
 		case(op.func)

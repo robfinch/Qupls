@@ -32,6 +32,7 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
+// 165000 LUTs / 113000 FFs / 209 BRAMs 78MHz (area synth)
 // 201000 LUTs / 122500 FFs / 107 BRAMs 86MHz
 // 95400 LUTs / 41300 FFs / 119 BRAMs (2 ALU, 1 FPU, 16 checkpoints 32 ROB)
 // 91k LUTs / 43.5k FFs / 90 BRAMs (14 vec registers - 1 ALU, 8 checkpoints)
@@ -69,7 +70,7 @@ import Qupls5_pkg::*;
 `define PANIC_BADTARGETID	4'd12
 `define PANIC_COMMIT 4'd13
 
-module Qupls5(coreno_i, rst_i, clk_i, clk2x_i, clk3x_i, clk5x_i, ipl, irq, irq_ack,
+module Qupls5(coreno_i, rst_i, clk_i, ipl, irq, irq_ack,
 	irq_i, ivect_i, swstk_i, om_i,
 	wb_req, wb_resp, snoop_adr, snoop_v, snoop_tid);
 parameter CORENO = 6'd1;
@@ -106,12 +107,10 @@ parameter SUPPORT_XPIPE5 = Qupls5_pkg::SUPPORT_XPIPE5;
 parameter SUPPORT_XPIPE6 = Qupls5_pkg::SUPPORT_XPIPE6;
 parameter SUPPORT_XPIPE = {Qupls5_pkg::SUPPORT_XPIPE5,Qupls5_pkg::SUPPORT_XPIPE4,Qupls5_pkg::SUPPORT_XPIPE3,
 	Qupls5_pkg::SUPPORT_XPIPE2,Qupls5_pkg::SUPPORT_XPIPE1,Qupls5_pkg::SUPPORT_XPIPE0};
+parameter NRSE = Qupls5_pkg::NRSE;
 input [63:0] coreno_i;
 input rst_i;
 input clk_i;
-input clk2x_i;
-input clk3x_i;
-input clk5x_i;
 output reg [5:0] ipl;
 input irq;
 output reg irq_ack;
@@ -139,8 +138,6 @@ Qupls5_pkg::irq_info_packet_t irq_in = {irq_i,om_i,swstk_i,ivect_i};
 
 wire [5:0] snoop_cid = snoop_tid.channel;
 wire ren_rst_busy;
-reg irst;
-always_comb irst = rst_i;//|ren_rst_busy;
 wb_cmd_request256_t ftatm_req;
 wb_cmd_response256_t ftatm_resp;
 wb_cmd_request256_t ftaim_req;
@@ -168,16 +165,14 @@ reg [9*8-1:0] stompstr, no_stompstr;
 
 // Clocks
 wire clk;
-wire clk2x, clk3x;
-assign clk3x = clk3x_i;
-wire clk5x = clk5x_i;
-assign clk = clk_i;				// convenience
-assign clk2x = clk2x_i;
+wire clk2x;
+wire dclk;					// dispatcher clock
+wire clk_locked;
+reg rst;
 
 aregno_t regFPCSR = 7'd125;
 aregno_t regSSP = 7'd126;
 aregno_t regIP = 7'd127;
-reg [4:0] ph4;
 reg [9:0] rstcnt;
 reg [3:0] panic;
 reg int_commit;		// IRQ committed
@@ -311,6 +306,7 @@ reg do_bsr_h;
 reg set_pending_ipl;
 reg [5:0] next_pending_ipl;
 wire rat_stallq, ren_stallq, stall_dsp;
+reg sc_stall;
 
 rob_ndx_t [7:0] head;
 rob_ndx_t [11:0] tails, reg_tails;
@@ -391,7 +387,7 @@ wire [3:0] mc_regx0;
 wire [3:0] mc_regx1;
 wire [3:0] mc_regx2;
 wire [3:0] mc_regx3;
-wire [15:0] rs_busy [0:5];
+wire [NRSE-1:0] rs_busy [0:5];
 wire [15:0] cap_rs_busy;
 Qupls5_pkg::reservation_station_entry_t [DISPATCH_WIDTH-1:0] rse;
 Qupls5_pkg::cap_reservation_station_entry_t [0:0] cap_rse;
@@ -864,7 +860,8 @@ reg commit2_idv;
 reg commit3_idv;
 
 // CSRs
-wire [63:0] tick;
+Qupls5_pkg::msr_t msr;
+reg [63:0] tb;
 reg [63:0] canary;
 wire [39:0] ren_stalls, rat_stalls;
 wire [39:0] cpytgts;
@@ -887,6 +884,8 @@ assign asid[0] = asid_reg[15:0];
 assign asid[1] = asid_reg[31:16];
 assign asid[2] = asid_reg[47:32];
 assign asid[3] = asid_reg[63:48];
+srr0_t srr0, hsrr0, usrr0;
+srr1_t srr1, hsrr1, usrr1;
 
 always_comb
 	ipl = cr0.ipl;
@@ -1071,29 +1070,71 @@ begin
 	end
 end
 
-// ----------------------------------------------------------------------------
-// ----------------------------------------------------------------------------
+   // PLLE2_BASE: Base Phase Locked Loop (PLL)
+   //             Artix-7
+   // Xilinx HDL Language Template, version 2025.1
+wire CLKFBOUT;
 
-wire pe_clk;
-edge_det uclked (.rst(irst), .clk(clk5x), .ce(1'b1), .i(clk), .pe(pe_clk), .ne(), .ee());
+PLLE2_BASE #(
+  .BANDWIDTH("OPTIMIZED"),  // OPTIMIZED, HIGH, LOW
+  .CLKFBOUT_MULT(16),       // Multiply value for all CLKOUT, (2-64)
+  .CLKFBOUT_PHASE(0.0),     // Phase offset in degrees of CLKFB, (-360.000-360.000).
+  .CLKIN1_PERIOD(12.800),   // Input clock period in ns to ps resolution (i.e. 78.125 MHz).
+  // CLKOUT0_DIVIDE - CLKOUT5_DIVIDE: Divide amount for each CLKOUT (1-128)
+  .CLKOUT0_DIVIDE(16),			// 78.125 MHz
+  .CLKOUT1_DIVIDE(20),			// 62 MHz
+  .CLKOUT2_DIVIDE(8),				// 200 MHz
+  .CLKOUT3_DIVIDE(5),
+  .CLKOUT4_DIVIDE(5),
+  .CLKOUT5_DIVIDE(5),
+  // CLKOUT0_DUTY_CYCLE - CLKOUT5_DUTY_CYCLE: Duty cycle for each CLKOUT (0.001-0.999).
+  .CLKOUT0_DUTY_CYCLE(0.5),
+  .CLKOUT1_DUTY_CYCLE(0.5),
+  .CLKOUT2_DUTY_CYCLE(0.5),
+  .CLKOUT3_DUTY_CYCLE(0.5),
+  .CLKOUT4_DUTY_CYCLE(0.5),
+  .CLKOUT5_DUTY_CYCLE(0.5),
+  // CLKOUT0_PHASE - CLKOUT5_PHASE: Phase offset for each CLKOUT (-360.000-360.000).
+  .CLKOUT0_PHASE(0.0),
+  .CLKOUT1_PHASE(0.0),
+  .CLKOUT2_PHASE(0.0),
+  .CLKOUT3_PHASE(0.0),
+  .CLKOUT4_PHASE(0.0),
+  .CLKOUT5_PHASE(0.0),
+  .DIVCLK_DIVIDE(1),        // Master division value, (1-56)
+  .REF_JITTER1(0.0),        // Reference input jitter in UI, (0.000-0.999).
+  .STARTUP_WAIT("FALSE")    // Delay DONE until PLL Locks, ("TRUE"/"FALSE")
+)
+PLLE2_BASE_inst (
+  // Clock Outputs: 1-bit (each) output: User configurable clock outputs
+  .CLKOUT0(clk),   // 1-bit output: CLKOUT0
+  .CLKOUT1(dclk),  // 1-bit output: CLKOUT1
+  .CLKOUT2(clk2x), // 1-bit output: CLKOUT2
+  .CLKOUT3(),   // 1-bit output: CLKOUT3
+  .CLKOUT4(),   // 1-bit output: CLKOUT4
+  .CLKOUT5(),   // 1-bit output: CLKOUT5
+  // Feedback Clocks: 1-bit (each) output: Clock feedback ports
+  .CLKFBOUT(CLKFBOUT), // 1-bit output: Feedback clock
+  .LOCKED(clk_locked),     // 1-bit output: LOCK
+  .CLKIN1(clk_i),     // 1-bit input: Input clock
+  // Control Ports: 1-bit (each) input: PLL control ports
+  .PWRDWN(1'b0),     // 1-bit input: Power-down
+  .RST(rst_i),           // 1-bit input: Reset
+  // Feedback Clocks: 1-bit (each) input: Clock feedback ports
+  .CLKFBIN(CLKFBOUT)    // 1-bit input: Feedback clock
+);
 
-always_ff @(posedge clk5x)
-if (irst)
-	ph4 <= 5'b10000;
-else begin
-	if (pe_clk)
-		ph4 <= 5'b10000;
-	else
-		ph4 <= {ph4[3:0],ph4[4]};
-end
+always_comb
+	rst = rst_i | ~clk_locked;
 
+// End of PLLE2_BASE_inst instantiation
 
 // ----------------------------------------------------------------------------
 // cac stage
 // ----------------------------------------------------------------------------
 
 // IRQ fifo signals
-wire irq_wr_clk = clk_i;
+wire irq_wr_clk = clk;
 wire irq_rd_rst;
 wire irq_wr_rst;
 reg advance_irq_fifo, irq_rd_en2;
@@ -1109,9 +1150,9 @@ begin
 	irq2 = irq2_dout;
 end
 always_comb
-	irq_rd_en2 = advance_irq_fifo & ~irst & ~irq_rd_rst;
+	irq_rd_en2 = advance_irq_fifo & ~rst & ~irq_rd_rst;
 always_comb
-	irq_wr_en2 = irq_wr_en & ~irst & ~irq_rd_rst & ~irq_wr_rst;
+	irq_wr_en2 = irq_wr_en & ~rst & ~irq_rd_rst & ~irq_wr_rst;
 
 
 	// This fifo to record IRQs that got disabled after already being fetched.
@@ -1214,7 +1255,7 @@ always_comb
                                      // signal causes data (on dout) to be read from the FIFO. Must be held
                                      // active-low when rd_rst_busy is active high.
 
-      .rst(irst),                     // 1-bit input: Reset: Must be synchronous to wr_clk. The clock(s) can be
+      .rst(rst),                     // 1-bit input: Reset: Must be synchronous to wr_clk. The clock(s) can be
                                      // unstable at the time of applying reset, but reset must be released only
                                      // after the clock(s) is/are stable.
 
@@ -1253,10 +1294,10 @@ always_comb
 always_comb
 	nmi_addr = pc_address_t'(kernel_vectors[cr0.dbg ? 4 : Qupls5_pkg::fnNextOm(cr0.om)].cap.offset);
 
-edge_det unmied1 (.clk(clk), .rst(irst), .ce(advance_pipeline), .i(nmi), .pe(pe_nmi), .ne(), .ee());
+edge_det unmied1 (.clk(clk), .rst(rst), .ce(advance_pipeline), .i(nmi), .pe(pe_nmi), .ne(), .ee());
 
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	irq_sn <= 8'h00;
 else begin
 	if (advance_pipeline) begin
@@ -1268,7 +1309,7 @@ else begin
 end
 
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	ic_nmi <= FALSE;
 else begin
 	if (advance_pipeline)
@@ -1276,7 +1317,7 @@ else begin
 end
 
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	ic_irqf <= FALSE;
 else begin
 	if (advance_pipeline) begin
@@ -1288,7 +1329,7 @@ else begin
 end
 
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	ic_irq <= 6'd0;
 else begin
 	if (advance_pipeline) begin
@@ -1303,7 +1344,7 @@ end
 // interrupts.
 
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	pending_ipl <= 6'd63;
 else begin
 	// RTE and a write to the SR may reset the interrupt level.
@@ -1325,7 +1366,7 @@ else begin
 end
 
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	ipl_ic <= 6'd63;
 	ipl_fet <= 6'd63;
 end
@@ -1340,7 +1381,7 @@ end
 // Read from the outstanding IRQ fifo first.
 
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	advance_msi <= FALSE;
 	advance_irq_fifo <= FALSE;
 end
@@ -1374,7 +1415,7 @@ wire log_nan = (nan0|nan1|nan2|nan3) && do_commit && cmtcnt > 3'd0 && do_log_nan
 generate begin : gNaNTrace
 	if (Qupls5_pkg::SUPPORT_NAN_TRACE) begin
 always_ff @(posedge clk)
-if (irst|q_rst[14]) begin
+if (rst|q_rst[14]) begin
 	nan_log_addr <= 9'd0;;
 end
 else if (log_nan) begin
@@ -1518,10 +1559,10 @@ end
 
       .regcea(1'b1),                 // 1-bit input: Clock Enable for the last register stage on the output data path.
       .regceb(1'b1),                 // 1-bit input: Clock Enable for the last register stage on the output data path.
-      .rsta(irst),                     // 1-bit input: Reset signal for the final port A output register stage. Synchronously resets output port
+      .rsta(rst),                     // 1-bit input: Reset signal for the final port A output register stage. Synchronously resets output port
                                        // douta to the value specified by parameter READ_RESET_VALUE_A.
 
-      .rstb(irst),                     // 1-bit input: Reset signal for the final port B output register stage. Synchronously resets output port
+      .rstb(rst),                     // 1-bit input: Reset signal for the final port B output register stage. Synchronously resets output port
                                        // doutb to the value specified by parameter READ_RESET_VALUE_B.
 
       .sleep(1'b0),                   // 1-bit input: sleep signal to enable the dynamic power saving feature.
@@ -1587,7 +1628,7 @@ icache_qp5
 	.NOP({2'b0,Qupls5_pkg::OP_NOP}))
 uic1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(advance_pipeline),
 	.invce(invce),
@@ -1622,7 +1663,7 @@ uic1
 );
 assign ic_dhit = 1'b1;
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	first_icache <= TRUE;
 else begin
 	if (ihito)
@@ -1643,7 +1684,7 @@ end
 else
 	iuop_num <= iuop_num;
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	ic_irq_sn <= 8'd0;
 else begin
 	if (advance_pipeline) begin
@@ -1665,7 +1706,7 @@ icache_ctrl
 #(.CORENO(CORENO),.CHANNEL(0))
 icctrl1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.wbm_req(ftaim_req),
 	.wbm_resp(ftaim_resp),
@@ -1706,7 +1747,7 @@ Qupls5_pkg::cause_code_t btb_exc, ic_exc, exc_fet, exc_ext;
 
 Qupls5_btb ubtb1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.clk_en(advance_pipeline),
 	.en(1'b1),
@@ -1774,7 +1815,7 @@ Qupls5_btb ubtb1
 );
 
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	ic_excv <= FALSE;
 	ic_exc <= Qupls5_pkg::cause_code_t'(Qupls5_pkg::FLT_NONE);
 end
@@ -1797,7 +1838,7 @@ end
 
 gselectPredictor ugsp1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.en(1'b1),
 	.xbr0(commit_br0),
@@ -1830,7 +1871,7 @@ reg pcf, alt_pcf;
 reg ihit3;
 reg do_bsr2,do_bsr3,do_bsr4,do_bsr5,do_bsr6,do_bsr7;
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	ihit3 <= TRUE;
 	do_bsr2 <= FALSE;
 	do_bsr3 <= FALSE;		// only true while micro-code active
@@ -1861,7 +1902,7 @@ always_ff @(posedge clk) branch_resolved2 <= branch_resolved;
 // Stream state manager
 Qupls5_stream_manager usm1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.alloc(alloc_stream|alloc_irq_stream),
 	.live_stream(live_stream),
@@ -1874,7 +1915,7 @@ wire ext_do_stomp;
 
 Qupls5_stomp ustmp1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.clk2x(clk),
 	.first_icache(FALSE),//first_icache & ~ihit),
@@ -2010,7 +2051,7 @@ end
 always_comb
 	next_cqd = cqd | qd;
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	cqd <= {MWIDTH{1'd0}};
 else begin
 	if (advance_pipeline) begin
@@ -2021,7 +2062,7 @@ else begin
 end
 
 reg allqd;
-edge_det ued1 (.rst(irst), .clk(clk), .ce(advance_pipeline), .i(next_cqd=={MWIDTH{1'b1}}), .pe(pe_allqd), .ne(), .ee());
+edge_det ued1 (.rst(rst), .clk(clk), .ce(advance_pipeline), .i(next_cqd=={MWIDTH{1'b1}}), .pe(pe_allqd), .ne(), .ee());
 
 always_comb
 	fetch_new = (ihito & ~hirq & (pe_allqd|allqd));
@@ -2037,7 +2078,7 @@ if (advance_pipeline)
 // All queued flag.
 
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	allqd <= 1'b1;
 else if(advance_pipeline) begin
 	if (pe_allqd & ~(ihito & ~hirq))
@@ -2055,7 +2096,7 @@ end
 // micro-code.
 /*
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	pc.stream <= 6'd1;
 	pc.bno_f <= 6'd1;
 	pc.pc <= RSTPC;
@@ -2185,7 +2226,7 @@ always_ff @(posedge clk)
 always_ff @(posedge clk)
 	irq_in_ic <= irq_in;
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	prev_ip <= Qupls5_pkg::fnRstIP();
 	/*
 	prev_ip.stream <= 7'd1;
@@ -2206,7 +2247,7 @@ pregno_t pred_reg;
 /*
 Qupls5_instruction_buffer uib1
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.first_icache(first_icache & ~ihito),
 	.ce_i(advance_pipeline),
@@ -2305,7 +2346,7 @@ always_comb
 // pt_dec[0], etc. should be in line with pg_dec.pr[0], etc
 Qupls5_pipeline_ext #(.MWIDTH(MWIDTH)) uiext1
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.flush_fet(flush_fet),
 	.en_i(advance_pipeline),
@@ -2378,7 +2419,7 @@ wire full;
 
 // If the PC is not sequential coming out of the BTB invalidate the uop cache.
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	prev_pc <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
 else begin
 	if (advance_pipeline)
@@ -2394,7 +2435,7 @@ Qupls5_pipeline_mot #(
 )
 umot1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.en(advance_pipeline),
 	.en2(advance_pipeline_seg2),
@@ -2441,8 +2482,7 @@ Qupls5_pipeline_dec #(
 )
 udecstg1
 (
-	.rst_i(rst_i),
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.en(advance_pipeline_seg2),
 	.branch_resolved(branch_resolved),
@@ -2685,7 +2725,7 @@ generate begin : gDRP
 		// of fixed ports is then eight, but we only need three.
 		Qupls5_read_port_select #(.FIXED_PORTS(0), .NPORTO(16), .NPORTI(32)) urps1
 		(
-			.rst(irst),
+			.rst(rst),
 			.clk(clk),
 			.pReg_i(pRs),
 			.pRegv_i(pRsv),
@@ -2737,7 +2777,8 @@ advance_pipeline_seg2 =
 	!sync_ndxv &&			// there is no sync instruction in the re-order buffer
 	!rat_stallq &&			// not stalled on register alias
 	!uop_stall &&			// and the FIFO is not empty
-	room_for_que			// and there is room to queue
+	room_for_que &&		// and there is room to queue
+	!sc_stall					// spr not busy
 	;
 
 always_comb vec_stallq = !ic_dhit || vec_stall2;
@@ -2751,7 +2792,7 @@ always_comb
 	cndx0 = cndx;
 
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	cndx_ren[0] <= {$bits(checkpt_ndx_t){1'b0}};
 	cndx_ren[1] <= {$bits(checkpt_ndx_t){1'b0}};
 	cndx_ren[2] <= {$bits(checkpt_ndx_t){1'b0}};
@@ -2772,7 +2813,7 @@ wire [7:0] enqueue_room;
 
 Qupls5_queue_room uqroom1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.rob(rob),
 	.head0(head[0]),
@@ -2828,14 +2869,14 @@ wire stomp3_r = /*~qd_r[3]||stomp_ren||stomp3b_r||*/(stomp_ren && pg_ren.pr[3].o
 //							 ;
 //;//pt_r[0]||pt_r[1]||pt_r[2]||MWIDTH < 4;
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	stomp0_q <= FALSE;
 else begin
 	if (advance_pipeline)
 		stomp0_q <= stomp0_r;
 end
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	stomp1_q <= FALSE;
 else begin
 	if (advance_pipeline)
@@ -2964,10 +3005,8 @@ value_t [MWIDTH-1:0] cmtaval;
 
 Qupls5_pipeline_ren #(.MWIDTH(MWIDTH)) uren1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
-	.clk5x(clk5x),
-	.ph4(ph4),
 	.en(advance_pipeline_seg2),
 	.nq(nq),
 	.restore(restore),
@@ -3024,11 +3063,9 @@ wire [5:0] freecp_grp;
 
 Qupls5_checkpoint_manager #(.MWIDTH(MWIDTH)) ucpm1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.en(advance_pipeline),
-	.clk5x(clk5x),
-	.ph4(ph4),
 	.fcu_id(fcu_rse.rndx),
 	.mux_hdr_cndx(pg_ext.hdr.cndx),
 	.dec_hdr_cndx(pg_dec.hdr.cndx),
@@ -3058,7 +3095,7 @@ Qupls5_map_dstreg_req umdr
 
 Qupls5_reg_name_supplier4 uns4
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.en(advance_pipeline),
 	.restore(restore),
@@ -3103,7 +3140,7 @@ always_ff @(posedge clk) begin
 end
 */
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	pc0_f <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
 	pc0_f.cap.perms <= 16'hffff;
 	pc0_f.cap.otype <= 18'h3ffff;
@@ -3166,7 +3203,7 @@ if (advance_pipeline)
 /*
 Qupls5_pipeline_que uque1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.en(advance_pipeline),
 	.pg_reg(pg_reg),
@@ -3329,7 +3366,7 @@ generate begin : gFrqSelect
 		)
 		ufrqsel1
 		(
-			.rst(irst),
+			.rst(rst),
 			.clk(clk),
 			.frq_empty(fuq_empty),
 			.upd(frq_upd),
@@ -3349,7 +3386,7 @@ endgenerate
 
 Qupls5_func_result_queue ufrq0
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[0]),
@@ -3369,7 +3406,7 @@ Qupls5_func_result_queue ufrq0
 
 Qupls5_func_result_queue ufrq1
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[1]),
@@ -3391,7 +3428,7 @@ generate begin : gFRQ2
 	if (SUPPORT_XPIPE2)
 Qupls5_func_result_queue ufrq2
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[2]),
@@ -3417,7 +3454,7 @@ generate begin : gFRQ3
 	if (SUPPORT_XPIPE3)
 Qupls5_func_result_queue ufrq3
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[3]),
@@ -3443,7 +3480,7 @@ generate begin : gFRQ4
 	if (SUPPORT_XPIPE4)
 Qupls5_func_result_queue ufrq4
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[4]),
@@ -3469,7 +3506,7 @@ generate begin : gFRQ5
 	if (SUPPORT_XPIPE5)
 Qupls5_func_result_queue ufrq5
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[5]),
@@ -3496,7 +3533,7 @@ generate begin : gCAPFRQ
 	if (SUPPORT_CAPABILITIES)
 Qupls5_cap_func_result_queue ucapfrq1
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(cap_fuq_rd),
@@ -3533,7 +3570,7 @@ endgenerate
 /*
 Qupls5_func_result_queue ufrq2
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[2]),
@@ -3568,7 +3605,7 @@ generate begin : gDivFRQ
 if (Qupls5_pkg::SUPPORT_IDIV) begin
 Qupls5_func_result_queue ufrq3
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[3]),
@@ -3605,7 +3642,7 @@ generate begin : gFMAFRQ
 if (Qupls5_pkg::NFMA > 0) begin
 Qupls5_func_result_queue ufrq4
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[4]),
@@ -3635,7 +3672,7 @@ end
 if (Qupls5_pkg::NFMA > 1) begin
 Qupls5_func_result_queue ufrq5
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[5]),
@@ -3677,7 +3714,7 @@ assign fuq_cp[6] = 4'd0;
 /*
 Qupls5_func_result_queue ufrq7
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[7]),
@@ -3743,7 +3780,7 @@ wire dram0_full, dram1_full;
 /*
 Qupls5_func_result_queue ufrq2
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[2]),
@@ -3766,7 +3803,7 @@ generate begin : gDRAM1q
 	if (Qupls5_pkg::NDATA_PORTS > 1) begin
 Qupls5_func_result_queue ufrq11
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[11]),
@@ -3803,7 +3840,7 @@ generate begin : gFPU0q
 	if (Qupls5_pkg::NFPU > 0) begin
 Qupls5_func_result_queue ufrq8
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[6]),
@@ -3838,7 +3875,7 @@ generate begin : gFPU1q
 	if (Qupls5_pkg::NFPU > 1) begin
 Qupls5_func_result_queue ufrq9
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.stomp_i(robentry_stomp),
 	.rd_i(fuq_rd[7]),
@@ -3928,7 +3965,7 @@ end
 endgenerate
 
 Qupls5_regfileMwNr #(.RPORTS(NREG_RPORTS), .WPORTS(NREG_WPORTS)) urf1 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk), 
 	.wr(wrport0_v),
 	.we(wrport0_we),
@@ -3946,7 +3983,7 @@ Qupls5_regfileMwNr #(.RPORTS(NREG_RPORTS), .WPORTS(NREG_WPORTS)) urf1 (
 generate begin : gCapRegfile
 	if (SUPPORT_CAPABILITIES)
 Qupls5_cap_regfile #(.RPORTS(NREG_RPORTS), .WPORTS(1)) ucaprf1 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk), 
 	.wr(~cap_fuq_empty),
 	.we(cap_fuq_we),
@@ -4081,7 +4118,7 @@ end
 
 Qupls5_copydst ucpydst1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.rob(rob),
 	.fcu_branch_resolved(fcu_branch_resolved),
@@ -4163,7 +4200,7 @@ Qupls5_branchmiss_flag ubmf1
 
 Qupls5_backout_flag ubkoutf1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.fcu_branch_resolved(fcu_branch_resolved),
 	.fcu_rse(fcu_rser),
@@ -4178,7 +4215,7 @@ Qupls5_backout_flag ubkoutf1
 
 Qupls5_restore_flag urstf1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.fcu_branch_resolved(branch_resolved|branch_resolved2),
 	.rse(fcu_rse|fcu_rser),
@@ -4193,14 +4230,14 @@ Qupls5_restore_flag urstf1
 
 reg brtgtvr;
 always_comb
-	branchmiss = irst ? FALSE: (excmiss | fcu_branchmiss);// & ~branchmiss;
+	branchmiss = rst ? FALSE: (excmiss | fcu_branchmiss);// & ~branchmiss;
 
 reg ap2;
 always_ff @(posedge clk)
 	ap2 <= advance_pipeline;
 	
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	branchmissd <= FALSE;
 else begin
 	case(1'b1)
@@ -4211,13 +4248,13 @@ else begin
 end
 
 always_ff @(posedge clk)
-	missid <= irst ? 8'd0 : excmiss ? excid : fcu_rse.rndx;
+	missid <= rst ? 8'd0 : excmiss ? excid : fcu_rse.rndx;
 always_ff @(posedge clk)
-	missid_v <= irst ? 1'b0 : excmiss ? VAL : fcu_rse.v;
+	missid_v <= rst ? 1'b0 : excmiss ? VAL : fcu_rse.v;
 
 
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	misspc <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
 	misspc.stream.stream = 5'd1;
 end
@@ -4235,7 +4272,7 @@ end
 
 /*
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	missir <= {26'd0,Qupls5_pkg::OP_NOP};
 else begin
 //	if (advance_pipeline)
@@ -4258,7 +4295,7 @@ wire s5s7 = (next_pc.pc==misspc.pc && ihit && (rob[fcu_rse.rndx].done==2'b11 || 
 */
 /*
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	branch_state <= Qupls5_pkg::BS_IDLE;
 else begin
 //		if (fcu_rndxv && fcu_idle && branch_state==BS_IDLE)
@@ -4293,7 +4330,7 @@ end
 */
 /*
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	bs_idle_oh <= TRUE;
 else begin
 	case(branch_state)
@@ -4308,7 +4345,7 @@ else begin
 end
 
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	bs_done_oh <= FALSE;
 else begin
 	case(branch_state)
@@ -4395,7 +4432,7 @@ Qupls5_pkg::rob_bitmask_t cpu_request_cancel;
 
 Qupls5_mem_sched umems1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.lsq_head(lsq_head),
 	.cancel(cpu_request_cancel),
@@ -4414,8 +4451,8 @@ Qupls5_mem_sched umems1
 // reservation stations.
 Qupls5_instruction_dispatcher #(.MWIDTH(MWIDTH), .DISPATCH_COUNT(DISPATCH_WIDTH)) uid1
 (
-	.rst(irst),
-	.clk(clk),
+	.rst(rst),
+	.clk(dclk),
 	.stomp(robentry_stomp),
 	.pgh(pgh),
 	.rob(rob),
@@ -4430,8 +4467,8 @@ generate begin : gCapDispatcher
 	if (SUPPORT_CAPABILITIES) begin
 Qupls5_cap_instruction_dispatcher #(.MWIDTH(MWIDTH), .DISPATCH_COUNT(1)) uid1
 (
-	.rst(irst),
-	.clk(clk),
+	.rst(rst),
+	.clk(dclk),
 	.stomp(robentry_stomp),
 	.pgh(pgh),
 	.rob(rob),
@@ -4452,7 +4489,7 @@ generate begin : gDispatcher
 Qupls5_pipeline_dsp #(.MWIDTH(MWIDTH), .DISPATCH_COUNT(DISPATCH_WIDTH))
 udps1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(1'b1),//advance_pipeline), stall_dsp causes a timing loop
 	.stomp(robentry_stomp),
@@ -4524,12 +4561,12 @@ generate begin : gReadCsr
 begin
 	if (SUPPORT_XPIPE0 && SUPPORT_CSR0)
 		always_comb
-			tReadCSR(csr_res0,xpipe_rse[0].argI[15:0]);
+			tReadSPR(csr_res0,xpipe_rse[0].argI[9:0]);
 	else
 		assign csr_res0 = value_zero;
 	if (SUPPORT_XPIPE1 && SUPPORT_CSR1)
 		always_comb
-			tReadCSR(csr_res1,xpipe_rse[1].argI[15:0]);
+			tReadSPR(csr_res1,xpipe_rse[1].argI[9:0]);
 	else
 		assign csr_res1 = value_zero;
 	if (SUPPORT_XPIPE6)
@@ -4551,7 +4588,7 @@ generate begin : gExPipe0
 	if (SUPPORT_XPIPE0)
 Qupls5_expipe01 #(.PIPE(3'd0)) uxpipe0
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.clk3x(clk2x),
 	.idle(),
@@ -4597,7 +4634,7 @@ generate begin : gExPipe1
 	if (SUPPORT_XPIPE1)
 Qupls5_expipe01 #(.PIPE(3'd1)) uxpipe1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.clk3x(clk2x),
 	.idle(),
@@ -4647,7 +4684,7 @@ generate begin : gExPipe2
 	if (SUPPORT_XPIPE2)
 Qupls5_expipe23 #(.PIPE(3'd2)) uxpipe2
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.clk3x(clk2x),
 	.idle(),
@@ -4682,7 +4719,7 @@ generate begin : gExPipe3
 	if (SUPPORT_XPIPE3)
 Qupls5_expipe23 #(.PIPE(3'd3)) uxpipe3
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.clk3x(clk2x),
 	.idle(),
@@ -4717,7 +4754,7 @@ generate begin : gExPipe4
 	if (SUPPORT_XPIPE4)
 Qupls5_expipe45 #(.PIPE(3'd4)) uxpipe4
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.clk3x(clk2x),
 	.idle(),
@@ -4763,7 +4800,7 @@ generate begin : gExPipe5
 	if (SUPPORT_XPIPE5)
 Qupls5_expipe45 #(.PIPE(3'd5)) uxpipe5
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.clk3x(clk2x),
 	.idle(),
@@ -4808,7 +4845,7 @@ generate begin : gExPipe6
 	if (SUPPORT_XPIPE6)
 Qupls5_expipe6 #(.PIPE(3'd6)) uxpipe6
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.clk3x(clk2x),
 	.idle(),
@@ -4841,7 +4878,7 @@ endgenerate
 /*
 Qupls5_meta_alu #(.SAU0(1'b1)) ualu0
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.rse_i(xpipe_rse[0]),
 	.rse_o(xpipe_rseo[0]),
@@ -4868,7 +4905,7 @@ generate begin : gIMul
 if (Qupls5_pkg::SUPPORT_IMUL)
 	Qupls5_meta_imul uimul0
 	(
-		.rst(irst),
+		.rst(rst),
 		.clk(clk),
 		.stomp(robentry_stomp),
 		.rse_i(imul0_rse),
@@ -4895,7 +4932,7 @@ generate begin : gIDiv
 if (Qupls5_pkg::SUPPORT_IDIV)
 Qupls5_meta_idiv uidiv0
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.clk2x(clk2x_i),
 	.ld(idiv0_ld),
@@ -4935,7 +4972,7 @@ generate begin : gALU1
 if (Qupls5_pkg::NSAU > 1) begin
 	Qupls5_meta_alu #(.SAU0(1'b0),.SAU1(1'b1)) ualu1
 	(
-		.rst(irst),
+		.rst(rst),
 		.clk(clk),
 		.rse_i(xpipe_rse[1]),
 		.rse_o(xpipe_rseo[1]),
@@ -4969,7 +5006,7 @@ generate begin : gFMA
 if (Qupls5_pkg::NFMA > 0) begin
 	Qupls5_meta_fma umfma1
 	(
-		.rst(irst),
+		.rst(rst),
 		.clk(clk),
 		.idle(),
 		.stomp(robentry_stomp),
@@ -4995,7 +5032,7 @@ end
 if (Qupls5_pkg::NFMA > 1) begin
 	Qupls5_meta_fma umfma2
 	(
-		.rst(irst),
+		.rst(rst),
 		.clk(clk),
 		.idle(),
 		.stomp(robentry_stomp),
@@ -5027,7 +5064,7 @@ if (Qupls5_pkg::NFPU > 0) begin
 	if (Qupls5_pkg::SUPPORT_QUAD_PRECISION||Qupls5_pkg::SUPPORT_CAPABILITIES) begin
 		Qupls5_meta_fpu #(.WID(128)) ufpu1
 		(
-			.rst(irst),
+			.rst(rst),
 			.clk(clk),
 			.clk3x(clk3x),
 			.rse_i(fpu0_rse),
@@ -5051,7 +5088,7 @@ if (Qupls5_pkg::NFPU > 0) begin
 	else begin
 		Qupls5_meta_fpu #(.WID(64)) ufpu1
 		(
-			.rst(irst),
+			.rst(rst),
 			.clk(clk),
 			.clk3x(clk3x),
 			.rse_i(fpu0_rse),
@@ -5079,7 +5116,7 @@ end
 if (Qupls5_pkg::NFPU > 1) begin
 	Qupls5_meta_fpu #(.WID(64)) ufpu2
 	(
-    .rst(irst),
+    .rst(rst),
     .clk(clk),
     .clk3x(clk3x),
 		.stomp(robentry_stomp),
@@ -5161,7 +5198,7 @@ end
 
 Qupls5_lsq ulsq1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.cmd(lsq_cmd),
 	.pgh(pgh),
@@ -5224,7 +5261,7 @@ for (g = 0; g < Qupls5_pkg::NDATA_PORTS; g = g + 1) begin
 	#(.CORENO(CORENO), .CHANNEL(g+1))
 	udc1
 	(
-		.rst(irst),
+		.rst(rst),
 		.clk(clk),
 		.dce(1'b1),
 		.snoop_adr(snoop_adr),
@@ -5252,7 +5289,7 @@ for (g = 0; g < Qupls5_pkg::NDATA_PORTS; g = g + 1) begin
 	#(.CORENO(CORENO), .CHANNEL(g+1))
 	udcctrl1
 	(
-		.rst_i(irst),
+		.rst_i(rst),
 		.clk_i(clk),
 		.dce(1'b1),
 		.ftam_req(ftadm_req[g]),
@@ -5283,7 +5320,7 @@ for (g = 0; g < Qupls5_pkg::NDATA_PORTS; g = g + 1) begin
 
 	cap_cache ucapcache1
 	(
-		.rst(irst),
+		.rst(rst),
 		.clk(clk),
 		.wr(dramN_store[g]),
 		.wr_tag(dramN_cstore[g]),
@@ -5425,7 +5462,7 @@ Qupls5_pkg::operating_mode_t ic_miss_om;
 
 mmu #(.CORENO(CORENO), .CHANNEL(3)) ummu1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk), 
 	.paging_en(paging_en),
 	.pebble_en(pebble_en),
@@ -5504,19 +5541,19 @@ always_comb
 	dram1_idv =	mem1_lsndxv && !robentry_stomp[dram1_id] && !dram1_idv2 && Qupls5_pkg::NDATA_PORTS > 1;
 
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	dram0_idv2 <= INV;
 else
 	dram0_idv2 <= dram0_idv;
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	dram1_idv2 <= INV;
 else
 	dram1_idv2 <= dram1_idv;
 
 Qupls5_mem_done udrdn1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.load(dram0_work.load|dram0_work.vload|dram0_work.vload_ndx),
 	.store(dram0_work.store|dram0_work.vstore|dram0_work.vstore_ndx),
@@ -5554,7 +5591,7 @@ Qupls5_mem_set_state usms0
 
 Qupls5_mem_state udrst0
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.ack_i(dram0_ack),
 	.more_i(dram0_more & ~page_cross0),
@@ -5565,7 +5602,7 @@ Qupls5_mem_state udrst0
 
 Qupls5_mem_more ummore0
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.state_i(dram0),
 	.sel_i(dram0_sel),
@@ -5579,7 +5616,7 @@ always_comb
 	lsqe1 = lsq[mem1_lsndx.row][mem1_lsndx.col];
 
 Qupls5_set_dram_work #(.CORENO(CORENO), .LSQNO(0)) usdr1 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.rob_i(rob),
 	.stomp_i(robentry_stomp),
@@ -5606,7 +5643,7 @@ generate begin : gMemory2
 
 		Qupls5_mem_done udrdn1
 		(
-			.rst(irst),
+			.rst(rst),
 			.clk(clk),
 			.load(dram1_work.load|dram1_work.vload|dram1_work.vload_ndx),
 			.store(dram1_work.store|dram1_work.vstore|dram1_work.vstore_ndx),
@@ -5634,7 +5671,7 @@ generate begin : gMemory2
 
 		Qupls5_mem_state udrst1
 		(
-			.rst_i(irst),
+			.rst_i(rst),
 			.clk_i(clk),
 			.ack_i(dram1_ack),
 			.more_i(dram1_more & ~page_cross1),
@@ -5645,7 +5682,7 @@ generate begin : gMemory2
 
 		Qupls5_mem_more ummore1
 		(
-			.rst_i(irst),
+			.rst_i(rst),
 			.clk_i(clk),
 			.state_i(dram1),
 			.sel_i(dram1_sel),
@@ -5653,7 +5690,7 @@ generate begin : gMemory2
 		);
 
 		Qupls5_set_dram_work #(.CORENO(CORENO), .LSQNO(1)) usdr2 (
-			.rst_i(irst),
+			.rst_i(rst),
 			.clk_i(clk),
 			.rob_i(rob),
 			.stomp_i(robentry_stomp),
@@ -5724,7 +5761,7 @@ Qupls5_commit_count
 #(.COMMIT_WIDTH(COMMIT_WIDTH))
 ucmtcnt1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.rob(rob),
 	.head0(head[0]),
@@ -5770,7 +5807,7 @@ end
 // Stall for vector load.
 wire pe_vec_stall;
 edge_det edvs1 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(advance_pipeline),
 	.i(rob[head[0]].v && (rob[head[0]].op.decbus.rex || rob[head[0]].excv)),
@@ -5780,7 +5817,7 @@ edge_det edvs1 (
 );
 
 always_ff @(posedge clk)
-if (irst)
+if (rst)
 	vec_stall2 <= FALSE;
 else
 	vec_stall2 <= pe_vec_stall;
@@ -5818,9 +5855,9 @@ Qupls5_reservation_station #(
 )
 uxpipe0st
 (
-	.rst(irst),
-	.clk(clk),
-	.clk2x(clk2x_i),
+	.rst(rst),
+	.clk(dclk),
+	.clk2x(clk2x),
 	.available(xpipe0_available),
 	.busy(rs_busy[0]),
 	.stall(xpipe0_full),
@@ -5866,7 +5903,7 @@ Qupls5_reservation_station #(
 )
 uimulst0
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.available(imul0_available),
 	.busy(rs_busy[2]),
@@ -5905,7 +5942,7 @@ Qupls5_reservation_station #(
 )
 uidivst0
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.available(1'b1),
 	.busy(rs_busy[3]),
@@ -5942,9 +5979,9 @@ generate begin : gXpipe1Station
 		)
 		uxpipe1st
 		(
-			.rst(irst),
-			.clk(clk),
-			.clk2x(clk2x_i),
+			.rst(rst),
+			.clk(dclk),
+			.clk2x(clk2x),
 			.available(xpipe1_available),
 			.busy(rs_busy[1]),
 			.stall(xpipe1_full),
@@ -5992,9 +6029,9 @@ generate begin : gXpipe2Station
 		)
 		uxpipe2st
 		(
-			.rst(irst),
-			.clk(clk),
-			.clk2x(clk2x_i),
+			.rst(rst),
+			.clk(dclk),
+			.clk2x(clk2x),
 			.available(1'b1),
 			.busy(rs_busy[2]),
 			.stall(xpipe2_full),
@@ -6042,9 +6079,9 @@ generate begin : gXpipe3Station
 		)
 		uxpipe3st
 		(
-			.rst(irst),
-			.clk(clk),
-			.clk2x(clk2x_i),
+			.rst(rst),
+			.clk(dclk),
+			.clk2x(clk2x),
 			.available(1'b1),
 			.busy(rs_busy[3]),
 			.stall(xpipe3_full),
@@ -6105,7 +6142,7 @@ generate begin : gFpuStat
 				)
 				ufmast1
 				(
-					.rst(irst),
+					.rst(rst),
 					.clk(clk),
 					.available(fma0_available),
 					.busy(rs_busy[4]),
@@ -6141,7 +6178,7 @@ generate begin : gFpuStat
 				)
 				ufmast2
 				(
-					.rst(irst),
+					.rst(rst),
 					.clk(clk),
 					.available(fma1_available),
 					.busy(rs_busy[5]),
@@ -6181,7 +6218,7 @@ generate begin : gFpuStat
 				)
 				ufpust1
 				(
-					.rst(irst),
+					.rst(rst),
 					.clk(clk),
 					.available(fpu0_available),
 					.busy(rs_busy[2]),
@@ -6216,7 +6253,7 @@ generate begin : gFpuStat
 				)
 				ufpust2
 				(
-					.rst(irst),
+					.rst(rst),
 					.clk(clk),
 					.available(fpu1_available),
 					.busy(rs_busy[3]),
@@ -6266,7 +6303,7 @@ generate begin : gDecimalFloat
 		)
 		udfpust1
 		(
-			.rst(irst),
+			.rst(rst),
 			.clk(clk),
 			.available(fpu0_available),
 			.busy(rs_busy[10]),
@@ -6304,7 +6341,7 @@ Qupls5_reservation_station #(
 )
 ubrast1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.available(1'b1),
 	.busy(rs_busy[7]),
@@ -6341,9 +6378,9 @@ Qupls5_reservation_station #(
 )
 uxpipe4st
 (
-	.rst(irst),
-	.clk(clk),
-	.clk2x(clk2x_i),
+	.rst(rst),
+	.clk(dclk),
+	.clk2x(clk2x),
 	.available(1'b1),
 	.busy(rs_busy[4]),
 	.stall(!agen0_idle||xpipe4_stall),
@@ -6392,9 +6429,9 @@ Qupls5_reservation_station #(
 )
 uxpipe5st
 (
-	.rst(irst),
-	.clk(clk),
-	.clk2x(clk2x_i),
+	.rst(rst),
+	.clk(dclk),
+	.clk2x(clk2x),
 	.available(1'b1),
 	.busy(rs_busy[5]),
 	.stall(!agen1_idle||xpipe5_stall),
@@ -6442,8 +6479,8 @@ Qupls5_cap_reservation_station #(
 )
 ucapxpipest
 (
-	.rst(irst),
-	.clk(clk),
+	.rst(rst),
+	.clk(dclk),
 	.available(1'b1),
 	.busy(cap_rs_busy),
 	.stall(1'b0),
@@ -6511,7 +6548,7 @@ end
 // appear on the prn bus and be picked up by the register validation module.
 Qupls5_lsq_reg_read_req ulrrr1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.lsq_head(lsq_head),
 	.lsqe(lsq[lsq_head.row][lsq_head.col]),
@@ -6602,7 +6639,7 @@ always_ff @(posedge clk)
 // =============================================================================
 
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	rstcnt <= 10'd0;
 end
 else begin
@@ -6645,7 +6682,7 @@ end
 // =============================================================================
 
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	tReset();
 	sync_ndx = 6'd63;
 	sync_ndxv = INV;
@@ -6654,7 +6691,30 @@ if (irst) begin
 	lsq_cmd_ndx = 0;
 end
 else begin
-	
+
+	foreach (pg_dec.pr[n12])
+		if (pg_dec.pr[n12].op.uop.opcode==Qupls5_pkg::OP_PPC_SC && !stomp_dec) begin
+			if (~(msr.busy | srr0.busy | srr1.busy)) begin
+				msr.busy <= TRUE;
+				srr0.busy <= TRUE;
+				srr1.busy <= TRUE;
+			end
+			else
+				sc_stall <= TRUE;
+		end
+	foreach (pg_ren.pr[n12])
+		if (pg_ren.pr[n12].op.uop.opcode==Qupls5_pkg::OP_PPC_SC && stomp_ren) begin
+			begin
+				msr.busy <= FALSE;
+				srr0.busy <= FALSE;
+				srr1.busy <= FALSE;
+				sc_stall <= FALSE;
+			end
+		end
+
+	// Update time base	
+	tb <= tb + 2'd1;
+
 	alloc_irq_stream <= FALSE;
 	lsq_cmd_ndx = 8;
 	foreach (lsq_cmd[n12])
@@ -7946,7 +8006,7 @@ end
 // ----------------------------------------------------------------------------
 
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	foreach(head[n61])
 		head[n61] <= 5'(n61);
 end
@@ -7989,7 +8049,7 @@ end
 // ----------------------------------------------------------------------------
 
 always_ff @(posedge clk)
-if (irst) begin
+if (rst) begin
 	foreach(tails[n62])
 		tails[n62] <= 5'(n62);
 end
@@ -8023,7 +8083,7 @@ always_comb begin cap_tag_resp[1] = resps[5]; end
 
 wb_mux #(.NPORT(6)) utmrmux1
 (
-	.rst_i(irst),
+	.rst_i(rst),
 	.clk_i(clk),
 	.req_i(cmds),
 	.req_o(wb_req),
@@ -8035,20 +8095,9 @@ wb_mux #(.NPORT(6)) utmrmux1
 // Performance statistics
 // ----------------------------------------------------------------------------
 
-counter #(.WID(64)) utick1
-(
-	.rst(irst),
-	.clk(clk),
-	.ce(1'b1),
-	.ld(1'b0),
-	.d(64'd0),
-	.q(tick),
-	.tc()
-);
-
 counter #(.WID(40)) uicact1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(ihito),
 	.ld(1'b0),
@@ -8059,7 +8108,7 @@ counter #(.WID(40)) uicact1
 
 counter #(.WID(40)) uiact1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(ihito),
 	.ld(1'b0),
@@ -8070,7 +8119,7 @@ counter #(.WID(40)) uiact1
 
 count_accum #(.WID($bits(TotInsn))) uratstall1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(rat_stallq),
 	.ld(1'b0),
@@ -8082,7 +8131,7 @@ count_accum #(.WID($bits(TotInsn))) uratstall1
 
 count_accum #(.WID($bits(TotInsn))) urenstall1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(ren_stallq),
 	.ld(1'b0),
@@ -8095,7 +8144,7 @@ count_accum #(.WID($bits(TotInsn))) urenstall1
 // Total instructions committed.
 count_accum #(.WID($bits(TotInsn))) utotins1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(do_commit),
 	.ld(1'b0),
@@ -8108,7 +8157,7 @@ count_accum #(.WID($bits(TotInsn))) utotins1
 // Valid instructions committed.
 Qupls5_tot_valid_insn #(.WID(40)) utvi1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(do_commit),
 	.head(head),
@@ -8119,7 +8168,7 @@ Qupls5_tot_valid_insn #(.WID(40)) utvi1
 
 Qupls5_count_nops #(.WID(40)) ucnops1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(do_commit),
 	.cmtcnt(cmtcnt),
@@ -8130,7 +8179,7 @@ Qupls5_count_nops #(.WID(40)) ucnops1
 
 Qupls5_count_stomped ucs1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(do_commit),
 	.cmtcnt(cmtcnt), 
@@ -8142,7 +8191,7 @@ Qupls5_count_stomped ucs1
 
 Qupls5_cpytgt_count #(.WID(40)) uctc1
 (
-	.rst(irst),
+	.rst(rst),
 	.clk(clk),
 	.ce(do_commit),
 	.cmtcnt(cmtcnt), 
@@ -8237,7 +8286,7 @@ endtask
 
 generate begin : gDisplay
 begin
-always_ff @(posedge clk_i) begin: clock_n_debug
+always_ff @(posedge clk) begin: clock_n_debug
 	integer i;
 	integer j;
 
@@ -8555,18 +8604,18 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 
 	$display("----- Stats -----");	
 `ifndef SYNTHESIS
-	IPC = real'(TotInsn)/real'(tick);
+	IPC = real'(TotInsn)/real'(tb);
 	PIPC = (PIPC > IPC) ? PIPC : IPC;
 `else
 	IPC = 4;
 	PIPC = 4;
 `endif
-	$display("Clock ticks: %d Instructions: %d:%d IPC: %f Peak: %f", tick, TotInsn, TotValidInsn, IPC, PIPC);
+	$display("Clock ticks: %d Instructions: %d:%d IPC: %f Peak: %f", tb, TotInsn, TotValidInsn, IPC, PIPC);
 	$display("Copy targets: %d", cpytgts);
 	$display("Stomped instructions: %d", stomped_insn);
 	$display("Stalls for checkpoints: %d", rat_stalls);
 	$display("Stalls due to renamer: %d", ren_stalls);
-	$display("Stalls due to I-Cache miss: %d", tick - icache_cnt);
+	$display("Stalls due to I-Cache miss: %d", tb - icache_cnt);
 end
 end
 end
@@ -9109,6 +9158,13 @@ endtask
 
 task tReset;
 begin
+	msr <= 65'd0;
+	msr.sf <= TRUE;
+	msr.hv <= TRUE;
+	msr.s <= TRUE;
+	srr0 <= 65'd0;
+	srr1 <= 65'd0;
+	tb <= 64'd0;
 	vl <= 5'd8;
 	for (n14 = 0; n14 < 5; n14 = n14 + 1) begin
 		kernel_vectors[n14].cap.base <= 64'd0;
@@ -9312,6 +9368,7 @@ begin
 	stream_resolved <= 32'hFFFFFFFF;
 	vcfg_num <= 64'd0;
 	vcfg_cat <= 64'd0;
+	sc_stall <= 1'b0;
 end
 endtask
 
@@ -9671,28 +9728,14 @@ begin
 		if (rob[head].argFPCSR_v && rob[head].argFPCSR_vv)
 			fpcsr <= rob[head].argFPCSR;
 		if (!rob[head].op.decbus.cpytgt) begin
-			if (rob[head].op.decbus.csr) begin
-				if (rob[head].op.decbus.Rs2==7'd0)
-					case(rob[head].op.uop.op3[1:0])
-					2'd0:	;	// readCSR
-//					2'd1:	tWriteCSR(rob[head].arg[63:0],{2'b0,rob[head].op.uop.imm2[13:0]});
-//					2'd2:	tSetbitCSR(rob[head].arg[63:0],{2'b0,rob[head].op.uop.imm2[13:0]});
-//					2'd3:	tClrbitCSR(rob[head].arg[63:0],{2'b0,rob[head].op.uop.imm2[13:0]});
-					endcase
-				else if (SUPPORT_CAPABILITIES && rob[head].op.decbus.Rs2==5'd1)
-					case(rob[head].op.uop.op3[1:0])
-					2'd0:	;	// readCSR
-//					2'd1:	tWriteCapCSR(rob[head].arg,{2'b0,rob[head].op.uop.imm2[13:0]});
-					2'd2:	;
-					2'd3:	;
-					endcase
-			end
+			if (rob[head].op.decbus.mtspr)
+				tWriteSPR(rob[head].arg[63:0],rob[head].op.uop.imm[9:0]);
 			else if (rob[head].op.decbus.irq)
 				tProcessHwi(head,rob[head].op.uop.num,{rob[head].op.uop.Rs2[0],rob[head].op.uop.Rs1}==6'd63 ? 4'b0001 : 4'b0010);
 			else if (rob[head].op.decbus.brk)
 				tProcessExc(head,rob[head].op.uop.ip+32'd4,rob[head].op.uop.num);
 			else if (rob[head].op.decbus.sys)
-				tProcessExc(head,rob[head].op.uop.ip+32'd4,rob[head].op.uop.num);
+				tProcessSys(head,rob[head].op.uop.ip+32'd4,rob[head].op.uop.num);
 			else if (rob[head].op.decbus.eret)
 				tProcessEret(rob[head].op[22:19]==5'd2,rob[head].op[23]==1'b1);
 			else if (rob[head].op.decbus.rex)
@@ -9713,80 +9756,53 @@ end
 endtask
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-// CSR Read / Update tasks
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// SPR Read / Update tasks
 //
 // Important to use the correct assignment type for the following, otherwise
 // The read won't happen until the clock cycle.
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-task tReadCSR;
+
+task tReadSPR;
 output value_t res;
-input [15:0] regno;
+input [9:0] regno;
 begin
-	if (Qupls5_pkg::operating_mode_t'(regno[13:12]) <= cr0.om) begin
-		$display("regno: %h, om=%d", regno, cr0.om);
-		casez(regno[15:0])
-		Qupls5_pkg::CSR_VCFG_NUM:	res = vcfg_num;
-		Qupls5_pkg::CSR_VCFG_CAT:	res = vcfg_cat;
-		Qupls5_pkg::CSR_MCORENO:	res = coreno_i;
-		Qupls5_pkg::CSR_SR:		res = cr0;
-		Qupls5_pkg::CSR_TICK:	res = tick;
-		Qupls5_pkg::CSR_ASID:	res = asid_reg;
-		Qupls5_pkg::CSR_THREAD_WEIGHT:	
-			res = {thread_probability[7],thread_probability[6],thread_probability[5],thread_probability[4],
-						thread_probability[3],thread_probability[2],thread_probability[1],thread_probability[0]};
-		16'h3080:	res = sr_stack[0];
-		(Qupls5_pkg::CSR_MEPC+0):	res = pc_stack[0].cap.offset;
-		16'b0011000000110???:	res = kernel_vectors[regno[2:0]].cap.offset;
-		16'b0010000000110???:	res = kernel_vectors[regno[2:0]].cap.offset;
-		16'b0001000000110???:	res = kernel_vectors[regno[2:0]].cap.offset;
-		16'b0011000000111???:	res = syscall_vectors[regno[2:0]].cap.offset;
-		16'b0010000000111???:	res = syscall_vectors[regno[2:0]].cap.offset;
-		16'b0001000000111???:	res = syscall_vectors[regno[2:0]].cap.offset;
-		/*
-		CSR_SCRATCH:	res = scratch[regno[13:12]];
-		CSR_MHARTID: res = hartid_i;
-		CSR_MCR0:	res = cr0|(dce << 5'd30);
-		CSR_PTBR:	res = ptbr;
-		CSR_HMASK:	res = hmask;
-		CSR_KEYS:	res = keys2[regno[0]];
-		CSR_SEMA: res = sema;
-//		CSR_FSTAT:	res = fpscr;
-		CSR_MBADADDR:	res = badaddr[regno[13:12]];
-		CSR_CAUSE:	res = cause[regno[13:12]];
-		CSR_MTVEC:	res = tvec[regno[1:0]];
-		CSR_UCA:
-			if (regno[3:0]==4'd7)
-				res = xip.offs;
-			else if (regno[3:0] < 4'd8)
-				res = xca.offs;
-			else
-				res = 64'd0;
-		CSR_MCA,CSR_HCA,CSR_SCA:
-			if (regno[3:0]==4'd7)
-				res = xip.offs;
-			else
-				res = xca.offs;
-		CSR_MPLSTACK:	res = plStack;
-		CSR_MPMSTACK:	res = pmStack;
-		CSR_MVSTEP:	res = estep;
-		CSR_MVTMP:	res = vtmp;
-		CSR_TIME:	res = wc_time;
-		CSR_MSTATUS:	res = status[3];
-		CSR_MTCB:	res = tcbptr;
-//		CSR_DSTUFF0:	res = stuff0;
-//		CSR_DSTUFF1:	res = stuff1;
-		*/
-		Qupls5_pkg::CSR_TOTINSN:	res = TotInsn;
-		Qupls5_pkg::CSR_TOTVALIDINSN:	res = TotValidInsn;
-		Qupls5_pkg::CSR_CPYDST: res = cpytgts;
-		default:	res = 64'd0;
-		endcase
-	end
-	else
-		res = 64'd0;
+	case(regno)
+	Qupls5_pkg::SPR_PIR:	res = cr0.om==2'd0 ? value_zero : coreno_i;
+	Qupls5_pkg::SPR_PVR:	res = cr0.om==2'd0 ? value_zero : {32'h0,16'h1,16'h0};	// version
+	Qupls5_pkg::SPR_SRR0:	res = cr0.om==2'd0 ? value_zero : srr0;
+	Qupls5_pkg::SPR_SRR1:	res = cr0.om==2'd0 ? value_zero : srr1;
+	Qupls5_pkg::SPR_HSRR0:	res = cr0.om==2'd0 ? value_zero : hsrr0;
+	Qupls5_pkg::SPR_HSRR1:	res = cr0.om==2'd0 ? value_zero : hsrr1;
+	Qupls5_pkg::SPR_USRR0:	res = cr0.om==2'd0 ? value_zero : usrr0;
+	Qupls5_pkg::SPR_USRR1:	res = cr0.om==2'd0 ? value_zero : usrr1;
+	Qupls5_pkg::SPR_TB:			res = tb;
+	Qupls5_pkg::SPR_TBU:		res = {32'd0,tb[31:0]};
+	default:	res = value_zero;
+	endcase
 end
 endtask
+
+task tWriteSPR;
+input value_t res;
+input [9:0] regno;
+begin
+	case(regno)
+	Qupls5_pkg::SPR_SRR0:	if (cr0.om!=2'd0) srr0 <= res;
+	Qupls5_pkg::SPR_SRR1:	if (cr0.om!=2'd0) srr1 <= res;
+	Qupls5_pkg::SPR_HSRR0:	if (cr0.om!=2'd0) hsrr0 <= res;
+	Qupls5_pkg::SPR_HSRR1:	if (cr0.om!=2'd0) hsrr1 <= res;
+	Qupls5_pkg::SPR_USRR0:	if (cr0.om!=2'd0) usrr0 <= res;
+	Qupls5_pkg::SPR_USRR1:	if (cr0.om!=2'd0) usrr1 <= res;
+	Qupls5_pkg::SPR_HTBL:	if (cr0.om!=2'd0) tb[31:0] <= res[31:0];
+	Qupls5_pkg::SPR_HTBU:	if (cr0.om!=2'd0) tb[63:32] <= res[31:0];
+	Qupls5_pkg::SPR_HTBU40:	if (cr0.om!=2'd0) tb[63:24] <= res[39:0];
+	default:	;
+	endcase
+end
+endtask
+
 
 task tReadCapCSR;
 output uc64_capability_t res;
@@ -9813,81 +9829,6 @@ begin
 end
 endtask
 
-task tWriteCSR;
-input value_t val;
-input [15:0] regno;
-begin
-	if (Qupls5_pkg::operating_mode_t'(regno[13:12]) <= cr0.om) begin
-		casez(regno[15:0])
-		Qupls5_pkg::CSR_SR:		
-			begin
-				cr0 <= val;
-				set_pending_ipl <= TRUE;
-				next_pending_ipl <= val[10:5];
-				irq_downcount_base <= 4'd8;
-			end
-		Qupls5_pkg::CSR_ASID: 	asid_reg <= val;
-		Qupls5_pkg::CSR_THREAD_WEIGHT:
-			begin
-				if (val[31:0]==32'd0) begin
-					thread_probability[0] <= 8'h1F;
-					thread_probability[1] <= 8'h1F;
-					thread_probability[2] <= 8'h1F;
-					thread_probability[3] <= 8'h1F;
-					thread_probability[4] <= 8'h1F;
-					thread_probability[5] <= 8'h1F;
-					thread_probability[6] <= 8'h1F;
-					thread_probability[7] <= 8'h1F;
-				end
-				else begin
-					thread_probability[0] <= val[7:4];
-					thread_probability[1] <= val[15:8];
-					thread_probability[2] <= val[23:16];
-					thread_probability[3] <= val[31:24];
-					thread_probability[4] <= val[39:32];
-					thread_probability[5] <= val[47:40];
-					thread_probability[6] <= val[55:48];
-					thread_probability[7] <= val[63:56];
-				end
-			end
-		16'h3080: sr_stack[0] <= val[31:0];
-		Qupls5_pkg::CSR_MEPC:	pc_stack[0] <= val;
-		16'b0011000000110???:	kernel_vectors[regno[2:0]] <= val;
-		16'b0010000000110???:	kernel_vectors[regno[2:0]] <= val;
-		16'b0001000000110???:	kernel_vectors[regno[2:0]] <= val;
-		16'b0011000000111???:	syscall_vectors[regno[2:0]] <= val;
-		16'b0010000000111???:	syscall_vectors[regno[2:0]] <= val;
-		16'b0001000000111???:	syscall_vectors[regno[2:0]] <= val;
-		Qupls5_pkg::CSR_VCFG_NUM:	vcfg_num <= val;
-		Qupls5_pkg::CSR_VCFG_CAT:	vcfg_cat <= val;
-		/*
-		CSR_SCRATCH:	scratch[regno[13:12]] <= val;
-		CSR_MCR0:		cr0 <= val;
-		CSR_PTBR:		ptbr <= val;
-		CSR_HMASK:	hmask <= val;
-		CSR_SEMA:		sema <= val;
-		CSR_KEYS:		keys2[regno[0]] <= val;
-//		CSR_FSTAT:	fpscr <= val;
-		CSR_MBADADDR:	badaddr[regno[13:12]] <= val;
-		CSR_CAUSE:	cause[regno[13:12]] <= val[11:0];
-		CSR_MTVEC:	tvec[regno[1:0]] <= val;
-		CSR_MPLSTACK:	plStack <= val;
-		CSR_MPMSTACK:	pmStack <= val;
-		CSR_MVSTEP:	estep <= val;
-		CSR_MVTMP:	begin new_vtmp <= val; ld_vtmp <= TRUE; end
-//		CSR_DSP:	dsp <= val;
-		CSR_MTIME:	begin wc_time_dat <= val; ld_time <= TRUE; end
-		CSR_MTIMECMP:	begin clr_wc_time_irq <= TRUE; mtimecmp <= val; end
-		CSR_MSTATUS:	status[3] <= val;
-		CSR_MTCB:	tcbptr <= val;
-//		CSR_DSTUFF0:	stuff0 <= val;
-//		CSR_DSTUFF1:	stuff1 <= val;
-		*/
-		default:	;
-		endcase
-	end
-end
-endtask
 
 task tWriteCapCSR;
 input uc64_capability_t val;
@@ -9908,56 +9849,50 @@ begin
 end
 endtask
 
-task tSetbitCSR;
-input value_t val;
-input [15:0] regno;
-begin
-	if (Qupls5_pkg::operating_mode_t'(regno[13:12]) <= cr0.om) begin
-		casez(regno[15:0])
-		Qupls5_pkg::CSR_SR:
-			begin
-				cr0 <= cr0 | val;
-				irq_downcount_base <= 4'd8;
-			end
-		/*
-		CSR_MCR0:			cr0[val[5:0]] <= 1'b1;
-		CSR_SEMA:			sema[val[5:0]] <= 1'b1;
-		CSR_MPMSTACK:	pmStack <= pmStack | val;
-		CSR_MSTATUS:	status[3] <= status[3] | val;
-		*/
-		default:	;
-		endcase
-	end
-end
-endtask
-
-task tClrbitCSR;
-input value_t val;
-input [15:0] regno;
-begin
-	if (Qupls5_pkg::operating_mode_t'(regno[13:12]) <= cr0.om) begin
-		casez(regno[15:0])
-		Qupls5_pkg::CSR_SR:
-			begin
-				cr0 <= cr0 & ~val;
-				irq_downcount_base <= 4'd8;
-			end
-		/*
-		CSR_MCR0:			cr0[val[5:0]] <= 1'b0;
-		CSR_SEMA:			sema[val[5:0]] <= 1'b0;
-		CSR_MPMSTACK:	pmStack <= pmStack & ~val;
-		CSR_MSTATUS:	status[3] <= status[3] & ~val;
-		*/
-		default:	;
-		endcase
-	end
-end
-endtask
-
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // Exception processing tasks.
 //
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+task tProcessSys;
+input rob_ndx_t id;
+input [4:0] retpc;
+input [2:0] uop_num;
+integer bt;
+begin
+	casez({rob[id].op.uop.aa,rob[id].op.uop.lk})
+	2'b1?:
+		begin	
+			srr0 <= rob[id].op.uop.ip + 4'd4;
+			for (bt = 0; bt < 64; bt = bt + 1) begin
+				if ((bt >= 33 && bt <= 36) || (bt >= 42 && bt <= 47))
+					srr1[63-bt] <= 1'b0;
+				if ((bt >= 0 && bt <= 32) || (bt >= 37 && bt <= 41) || (bt >= 48 && bt <= 63))
+		 			srr1[63-bt] <= msr[63-bt];
+			end
+			srr0.busy <= FALSE;
+			srr1.busy <= FALSE;
+		end
+	2'b01:
+		begin
+		end
+	default:	;
+	endcase
+	msr <= rob[id].arg;
+	msr.busy <= FALSE;
+	msr.ir <= 1'b0;
+	msr.dr <= 1'b0;
+	msr.fe0 <= 1'b0;
+	msr.fe1 <= 1'b0;
+	msr.ee <= 1'b0;
+	msr.ri <= 1'b0;
+	// Check LEV field setting.
+	if (rob[id].op.uop.imm[6:0]==7'd1 || rob[id].op.uop.imm[6:0]==7'd2)
+		msr.hv <= 1'b1;
+	//msr.s <= 
+	sc_stall <= FALSE;
+end
+endtask
 
 task tProcessExc;
 input rob_ndx_t id;

@@ -58,13 +58,14 @@ parameter SUPPORT_XPIPE = {Qupls5_pkg::SUPPORT_XPIPE5,Qupls5_pkg::SUPPORT_XPIPE4
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
 parameter SUPPORT_VECTOR = Qupls5_pkg::SUPPORT_VECTOR;
 parameter ROB_ENTRIES = Qupls5_pkg::ROB_ENTRIES;
+parameter NRSE = Qupls5_pkg::NRSE;
 input rst;
 input clk;
 input aregno_t regFPCSR;
 input Qupls5_pkg::pipeline_group_hdr_t [ROB_ENTRIES/MWIDTH-1:0] pgh;
 input Qupls5_pkg::rob_entry_t [ROB_ENTRIES-1:0] rob;
 input [Qupls5_pkg::ROB_ENTRIES-1:0] stomp;
-input [15:0] rse_busy [0:5];
+input [NRSE-1:0] rse_busy [0:5];
 output Qupls5_pkg::reservation_station_entry_t [DISPATCH_COUNT-1:0] rse_o;
 output Qupls5_pkg::rob_bitmask_t rob_dispatched_o;
 output Qupls5_pkg::rob_bitmask_t rob_unimplemented_o;
@@ -86,9 +87,9 @@ reg [5:0] branchno;
 Qupls5_pkg::rob_bitmask_t [DISPATCH_COUNT-1:0] pipe_select;
 reg [5:0] rob_sel [0:DISPATCH_COUNT-1];
 reg [5:0] rob_sel2 [0:DISPATCH_COUNT-1];
-reg [15:0] rse_busy2 [0:5];
-reg [15:0] rse_busy3 [0:5];
-reg [15:0] rse_busy4 [0:5];
+reg [NRSE-1:0] rse_busy2 [0:5];
+reg [NRSE-1:0] rse_busy3 [0:5];
+reg [NRSE-1:0] rse_busy4 [0:5];
 
 always_comb
 begin
@@ -118,7 +119,7 @@ begin
 			!rob_dispatched_o[nn] &&
 			!rob_dispatched2[nn]
 		) begin
-			for (mm = 0; mm < 16; mm = mm + 1)
+			for (mm = 0; mm < NRSE; mm = mm + 1)
 				for (pipe = 0; pipe < $size(pipe_select); pipe = pipe + 1)
 					if ((rob[nn].op.decbus.expipe[pipe] & SUPPORT_XPIPE[pipe]) &&
 						!rob_dispatched[nn] &&
@@ -156,14 +157,14 @@ end
 always_ff @(posedge clk)
 if (rst)
 	foreach(rse_busy3[mm])
-		rse_busy3[mm] <= 16'h0;
+		rse_busy3[mm] <= {NRSE{1'h0}};
 else
 	rse_busy3 <= rse_busy2;
 
 always_ff @(posedge clk)
 if (rst)
 	foreach(rse_busy4[mm])
-		rse_busy4[mm] <= 16'h0;
+		rse_busy4[mm] <= {NRSE{1'h0}};
 else
 	rse_busy4 <= rse_busy3;
 

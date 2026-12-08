@@ -44,8 +44,8 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_ext_decode(ip, instr, bsr, jsr, bra, jmp, bcc, bcc_reg, rtd, nop,
-	bsr_tgt, jsr_tgt, bcc_tgt);
+module Qupls5_ext_decode(ip, instr, bsr, jsr, bra, jmp, bcc, bcc_reg, rtd, sys,
+	nop, bsr_tgt, jsr_tgt, bcc_tgt, sys_tgt);
 input Qupls5_pkg::pc_address_ex_t ip;
 input [31:0] instr;
 output reg bsr;
@@ -55,16 +55,19 @@ output reg jmp;
 output reg bcc;
 output reg bcc_reg;
 output reg rtd;
+output reg sys;
 output reg nop;
 output Qupls5_pkg::pc_address_ex_t bsr_tgt;
 output Qupls5_pkg::pc_address_ex_t jsr_tgt;
 output Qupls5_pkg::pc_address_ex_t bcc_tgt;
+output Qupls5_pkg::pc_address_ex_t sys_tgt;
 
 always_comb nop = instr[31:26]==Qupls5_pkg::fnNop() && instr[25:0]==26'd0;
 always_comb bsr = instr[31:26]==Qupls5_pkg::OP_PPC_B && !instr[1] && instr[0];
 always_comb bra = instr[31:26]==Qupls5_pkg::OP_PPC_B && !instr[1] && !instr[0];
 always_comb jsr = instr[31:26]==Qupls5_pkg::OP_PPC_B && instr[1] && instr[0];
 always_comb jmp = instr[31:26]==Qupls5_pkg::OP_PPC_B && instr[1] && !instr[0];
+always_comb sys = instr[31:26]==Qupls5_pkg::OP_PPC_SC;
 
 // For conditional branches we have to detect if it is a branch-to-register
 // value. If so, the address cannot be predicted at this stage. It will
@@ -77,5 +80,6 @@ always_comb rtd = instr[6:0]==Qupls5_pkg::OP_CAP && instr[31:25]==Qupls5_pkg::CA
 always_comb begin bsr_tgt = ip; bsr_tgt.cap.offset = ip.cap.offset + {{38{instr[25]}},instr[25:2],2'b0}; end
 always_comb begin jsr_tgt = ip; jsr_tgt.cap.offset = {{38{instr[25]}},instr[25:2],2'b0} - ip.cap.base; end
 always_comb begin bcc_tgt = ip; bcc_tgt.cap.offset = ip.cap.offset + {{48{instr[15]}},instr[15:2],2'b0}; end
+always_comb begin sys_tgt = ip; sys_tgt.cap.offset = Qupls5_pkg::SYSCALL_VECT - ip.cap.base; end
 
 endmodule

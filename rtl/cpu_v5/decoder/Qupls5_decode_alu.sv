@@ -66,6 +66,15 @@ begin
 		fnIsAlu = 1'b1;
 	Qupls5_pkg::OP_19:
 		casez(ir.func)
+		Qupls5_pkg::FN19_MCRF,
+		Qupls5_pkg::FN19_CRAND,
+		Qupls5_pkg::FN19_CRNAND,
+		Qupls5_pkg::FN19_CRANDC,
+		Qupls5_pkg::FN19_CROR,
+		Qupls5_pkg::FN19_CRORC,
+		Qupls5_pkg::FN19_CRNOR,
+		Qupls5_pkg::FN19_CRXOR,
+		Qupls5_pkg::FN19_CREQV,
 		10'b?????00010:
 			fnIsAlu = 1'b1;
 		default:

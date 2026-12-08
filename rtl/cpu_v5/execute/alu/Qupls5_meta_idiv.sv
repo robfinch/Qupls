@@ -109,8 +109,23 @@ wire dbz64;
 integer n;
 genvar g,mm,xx;
 
+// Detect signed versus unsigned divide
 always_comb
-	div = rse_i.uop.func==Qupls5_pkg::FN_DIV;
+	case(rse_i.uop.func)
+	Qupls5_pkg::FN31_DIVWEU,
+	Qupls5_pkg::FN31_DIVWU,
+	Qupls5_pkg::FN31_DIVWEUO,
+	Qupls5_pkg::FN31_DIVWUO:
+		div = FALSE;
+	Qupls5_pkg::FN31_DIVWE,
+	Qupls5_pkg::FN31_DIVW,
+	Qupls5_pkg::FN31_DIVWEO,
+	Qupls5_pkg::FN31_DIVWO:
+		div = TRUE;
+	default:
+		div = FALSE;
+	endcase
+//	div = rse_i.uop.func==Qupls5_pkg::FN_DIV;
 
 generate begin : g16
 	if (Qupls5_pkg::SUPPORT_PREC)
@@ -306,7 +321,7 @@ generate begin : gCptgt
 	for (mm = 0; mm < WID/8; mm = mm + 1) begin
     always_comb
     begin
-    	if (rse_o.uop.opcode==Qupls5_pkg::OP_NOP)
+    	if (Qupls5_pkg::fnIsNop(rse_o.uop))
         o[mm*8+7:mm*8] = t1[mm*8+7:mm*8];
       else if (cptgt1[mm])
         o[mm*8+7:mm*8] = z1 ? 8'h00 : t1[mm*8+7:mm*8];

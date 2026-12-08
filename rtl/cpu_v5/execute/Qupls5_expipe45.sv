@@ -40,7 +40,7 @@ import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_expipe45(rst, clk, clk3x, idle, stomp, rse_i, rse_o, rm, ddc,
-	z, cptgt, o, flags_o, sto, ust, otag, we_o, done, exc,
+	z, cptgt, o, flags_o, sto, ust, otag, we_o, done, excv, exc,
 	tlb_v, adr, adrv, agen_v, agen_rse, stall,
 	mem_rse_i, mem_done_i, mem_res_i, mem_flags_i);
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
@@ -51,6 +51,7 @@ parameter PIPE = 3'd4;
 parameter SUPPORT_ISQRT = (PIPE==3'd4 && Qupls5_pkg::SUPPORT_ISQRT4) || (PIPE==3'd5 && Qupls5_pkg::SUPPORT_ISQRT5);
 parameter SUPPORT_FMA = (PIPE==3'd4 && Qupls5_pkg::SUPPORT_FMA4) || (PIPE==3'd5 && Qupls5_pkg::SUPPORT_FMA5);
 parameter SUPPORT_IDIV = (PIPE==3'd4 && Qupls5_pkg::SUPPORT_IDIV4) || (PIPE==3'd5 && Qupls5_pkg::SUPPORT_IDIV5);
+//parameter SUPPORT_IMUL = (PIPE==3'd4 && Qupls5_pkg::SUPPORT_IMUL4) || (PIPE==3'd5 && Qupls5_pkg::SUPPORT_IMUL5);
 input rst;
 input clk;
 input clk3x;
@@ -69,6 +70,7 @@ output reg [WID-1:0] sto;
 output reg ust;
 output reg [WID/8:0] we_o;
 output done;
+output reg excv;
 output Qupls5_pkg::cause_code_t exc;
 input tlb_v;
 output cpu_types_pkg::address_t adr;
@@ -81,7 +83,11 @@ input [WID-1:0] mem_res_i;
 input cpu_types_pkg::flags_t mem_flags_i;
 output stall;
 
+// Variables
 integer n;
+genvar g,mm;
+wire agen_excv;
+Qupls5_pkg::cause_code_t agen_exc;
 Qupls5_pkg::operating_mode_t om;
 Qupls5_pkg::memsz_t prc,prc5;
 Qupls5_pkg::micro_op_t ir,ir5;
@@ -106,15 +112,38 @@ wire idiv_done, tex_done1;
 reg tex_done;
 cpu_types_pkg::flags_t alu_flags, idiv_flags;
 
-reg excv = INV;
 cpu_types_pkg::address_t as, bs, bsv;
 cpu_types_pkg::address_t res1,res2;
-reg [63:0] base;
-reg [64:0] top;
 reg [5:0] shift;
 wire ld_adr;
 wire clr_agen_rse;
 wire done_wait;
+reg [WID/8-1:0] exc128,exc64;
+reg [WID-1:0] o1;
+wire [WID-1:0] o16, o32, o64, o128;
+wire [WID-1:0] sto64;
+wire [0:0] ust64;
+wire [7:0] sr64, sr128;
+reg done16, done32, done64, done128;
+wire isqrt_done;
+wire alu_did_op, alu_did_opd;
+
+// Convenience signal renames, just wire
+always_comb om = rse_o.om;
+always_comb ir = rse_o.uop;
+always_comb a = rse_o.arg[0].val;
+always_comb b = rse_o.arg[1].val;
+always_comb c = rse_o.arg[2].val;
+always_comb d = rse_o.arg[3].val;
+always_comb t = rse_o.arg[4].val;
+always_comb s = rse_o.arg[5].val;
+always_comb i = rse_o.argI;
+always_comb bi = rse_o.arg[1].val|rse_o.argI;
+always_comb aRd_i = rse_o.aRd;
+always_comb prc = rse_o.prc;
+
+
+// State machine controlling pipe operation
 
 Qupls5_expipe45_sm usm1
 (
@@ -143,37 +172,11 @@ always_ff @(posedge clk)
 always_ff @(posedge clk)
 	tex_ld <= lastargd != {a,b,c,d};
 	
-always_comb om = rse_o.om;
-always_comb ir = rse_o.uop;
-always_comb a = rse_o.arg[0].val;
-always_comb b = rse_o.arg[1].val;
-always_comb c = rse_o.arg[2].val;
-always_comb d = rse_o.arg[3].val;
-always_comb t = rse_o.arg[4].val;
-always_comb s = rse_o.arg[5].val;
-always_comb i = rse_o.argI;
-always_comb bi = rse_o.arg[1].val|rse_o.argI;
-always_comb aRd_i = rse_o.aRd;
-always_comb prc = rse_o.prc;
-
-reg [WID/8-1:0] exc128,exc64;
-reg [WID-1:0] o1;
-wire [WID-1:0] o16, o32, o64, o128;
-wire [WID-1:0] sto64;
-wire [0:0] ust64;
-wire [7:0] sr64, sr128;
-reg done16, done32, done64, done128;
-wire isqrt_done;
-wire alu_did_op, alu_did_opd;
-genvar g,mm;
-
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // AGEN logic
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 reg resv1,resv2,resv3,resv4;
-reg [23:0] perms;
-reg tags_bad;
 
 //generate begin : gAgen
 //	if (PIPE==3'd4 || PIPE==3'd5) begin
@@ -194,15 +197,6 @@ always_ff @(posedge clk)
 // imm2 = vlen
 always_ff @(posedge clk)
 	bsv <= rse_o.Rs2z ? value_zero : (rse_o.arg[1].val * {rse_o.uop.vlen,3'b0});
-
-always_ff @(posedge clk)
-	base <= rse_o.Rs1z ? 64'd0 : rse_o.pc.cap.flags[0] || !SUPPORT_CAPABILITIES ? ddc.base : rse_o.cap_arg.val.base;
-always_ff @(posedge clk)
-	top <= rse_o.Rs1z ? 65'h10000000000000000 : rse_o.pc.cap.flags[0] || !SUPPORT_CAPABILITIES  ? ddc.top : rse_o.cap_arg.val.top;
-always_ff @(posedge clk)
-	perms <= rse_o.Rs1z ? 24'h0 : rse_o.pc.cap.flags[0] || !SUPPORT_CAPABILITIES  ? ddc.perms : rse_o.cap_arg.val.perms;
-always_ff @(posedge clk)
-	tags_bad <= !rse_o.cap_arg.flags.cap || rse_o.arg[2].flags.cap;
 
 always_comb
 	case(rse_o.velesz)
@@ -240,47 +234,21 @@ else begin
 		adr <= res1;
 end
 
+// Compute any agen exceptions
 
-always_ff @(posedge clk)
-if (rst) begin
-	excv <= INV;
-	exc <= Qupls5_pkg::FLT_NONE;
-	agen_rse <= {$bits(Qupls5_pkg::reservation_station_entry_t){1'b0}};
-end
-else begin
-	if (clr_agen_rse)
-		agen_rse <= {$bits(reservation_station_entry_t){1'b0}};
-	else if (rse_o.vlsndx|rse_o.vls|rse_o.amo|rse_o.load|rse_o.store) begin
-		agen_rse <= rse_o;
-		excv <= INV;
-		exc <= Qupls5_pkg::FLT_NONE;
-		// If Rs1 is not a capability, or if Rs2 is)
-		if (SUPPORT_CAPABILITIES) begin
-			if (tags_bad) begin
-				excv <= VAL;
-				exc <= Qupls5_pkg::FLT_CTAG;
-				agen_rse.excv <= VAL;
-				agen_rse.exc <= Qupls5_pkg::FLT_CTAG;
-			end
-			else if (res1 < base || res1 >= top) begin
-				excv <= VAL;
-				exc <= Qupls5_pkg::FLT_CBOUNDS;
-				agen_rse.excv <= VAL;
-				agen_rse.exc <= Qupls5_pkg::FLT_CBOUNDS;
-			end
-			else if ((rse_o.load && !perms[2]) || (rse_o.store && !perms[3])) begin	// permit load(2) or store(3)
-				excv <= VAL;
-				exc <= Qupls5_pkg::FLT_CPERMS;
-				agen_rse.excv <= VAL;
-				agen_rse.exc <= Qupls5_pkg::FLT_CPERMS;
-			end
-		end
-	end
-end
+Qupls5_agen_exc uagx1
+(
+	.rst(rst),
+	.clk(clk),
+	.ddc(ddc),
+	.clr_agen_rse(clr_agen_rse),
+	.rse_i(rse_o),
+	.agen_rse(agen_rse),
+	.adr(res1),
+	.excv(agen_excv),
+	.exc(agen_exc)
+);
 
-//end
-//end
-//endgenerate
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -497,25 +465,58 @@ begin
 			done64 = TRUE;
 			o1 = alu_o64;
 			flags_o = alu_flags;
+			exc64 = alu_exc;
 		end
 	Qupls5_pkg::OP_31:
 		begin
-			done64 = TRUE;
-			o1 = alu_o64;
-			flags_o = alu_flags;
+			case(ir.func)
+			Qupls5_pkg::FN31_DIVWEU,
+			Qupls5_pkg::FN31_DIVWE,
+			Qupls5_pkg::FN31_DIVWU,
+			Qupls5_pkg::FN31_DIVW,
+			Qupls5_pkg::FN31_DIVWEUO,
+			Qupls5_pkg::FN31_DIVWEO,
+			Qupls5_pkg::FN31_DIVWUO,
+			Qupls5_pkg::FN31_DIVWO:
+				begin
+					o1 = idiv_o;
+					flags_o = idiv_flags;
+					done64 = idiv_done;
+					exc64 = div_exc;
+				end
+			Qupls5_pkg::FN31_LDX,
+			Qupls5_pkg::FN31_LWZX,
+			Qupls5_pkg::FN31_LDUX,
+			Qupls5_pkg::FN31_LWZUX,
+			Qupls5_pkg::FN31_LBZX,
+			Qupls5_pkg::FN31_LBZUX,
+			Qupls5_pkg::FN31_LHZX,
+			Qupls5_pkg::FN31_LHZUX,
+			Qupls5_pkg::FN31_LWAX,
+			Qupls5_pkg::FN31_LHAX,
+			Qupls5_pkg::FN31_LWAUX,
+			Qupls5_pkg::FN31_LHAUX,
+			Qupls5_pkg::FN31_STBX,
+			Qupls5_pkg::FN31_STHX,
+			Qupls5_pkg::FN31_STWX,
+			Qupls5_pkg::FN31_STDX,
+			Qupls5_pkg::FN31_STBUX,
+			Qupls5_pkg::FN31_STHUX,
+			Qupls5_pkg::FN31_STWUX,
+			Qupls5_pkg::FN31_STDUX:
+				begin
+					o1 = mem_res_i;
+					done64 = mem_done_i;
+				end
+			default:
+				begin
+					done64 = TRUE;
+					o1 = alu_o64;
+					flags_o = alu_flags;
+					exc64 = alu_exc;
+				end
+			endcase
 		end
-	/*
-	Qupls5_pkg::OP_DIVI,Qupls5_pkg::OP_DIVUI:
-		if (SUPPORT_IDIV) begin
-			o1 = idiv_o;
-			done64 = idiv_done;
-			exc64 = div_exc;
-		end
-		else begin
-			o1 = value_zero;
-			done64 = TRUE;
-		end
-	*/
 	Qupls5_pkg::OP_PPC_LBZ,
 	Qupls5_pkg::OP_PPC_LHZ,
 	Qupls5_pkg::OP_PPC_LHA,
@@ -532,6 +533,7 @@ begin
 	Qupls5_pkg::OP_PPC_STB,
 	Qupls5_pkg::OP_PPC_STH,
 	Qupls5_pkg::OP_PPC_STW,
+	Qupls5_pkg::OP_PPC_STD,
 	Qupls5_pkg::OP_PPC_STBU,
 	Qupls5_pkg::OP_PPC_STHU,
 	Qupls5_pkg::OP_PPC_STWU:
@@ -590,7 +592,7 @@ begin
 	for (n = WID-8; n >= 0; n = n - 8)
 		if (Qupls5_pkg::cause_code_t'(exc64 >> n) != Qupls5_pkg::FLT_NONE) begin
 			exc = Qupls5_pkg::cause_code_t'(exc64 >> n);
-			exc_mask = ~((32'd2 << (n >> 3)) - 32'd1);
+			exc_mask = ~((32'd1 << (n >> 3)) - 32'd1);
 		end
 end
 

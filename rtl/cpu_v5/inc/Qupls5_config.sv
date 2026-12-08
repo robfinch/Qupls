@@ -250,8 +250,9 @@ localparam pL1DCacheWays = `L1DCacheWays;
 
 localparam INSN_LEN = 8'd6;
 
-const cpu_types_pkg::pc_address_t RSTPC	= 32'hFFFFFD80;
-const cpu_types_pkg::address_t RSTSP = 32'hFFFF9000;
+const cpu_types_pkg::pc_address_t RSTPC	= 64'h00000100;
+const cpu_types_pkg::address_t RSTSP = 32'h00009000;
+const cpu_types_pkg::pc_address_t SYSCALL_VECT = 64'h00000C00;
 
 
 // =============================================================================
@@ -381,7 +382,7 @@ localparam SUPPORT_RSB = 0;
 localparam ISTACK_DEPTH = 16;
 
 // Default number of reservation station entries in a reservation station.
-localparam NRSE = 1;
+localparam NRSE = 2;
 // Numbers of RSE's for specific pipes
 localparam NRSE_XPIPE0 = 1;
 localparam NRSE_XPIPE1 = 2;

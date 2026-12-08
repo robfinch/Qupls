@@ -46,6 +46,7 @@ package Qupls5_pkg;
 `undef IS_SIM
 parameter SIM = 1'b1;
 `define IS_SIM	1
+parameter POW = 1'b1;
 
 `include "Qupls5_config.sv"
 `include "Qupls5_pkg_ppc.sv"

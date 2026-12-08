@@ -37,7 +37,7 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_checkpoint_allocator(rst, clk, en, clk5x, ph4, alloc_chkpt, br, chkptn,
+module Qupls5_checkpoint_allocator(rst, clk, en, alloc_chkpt, br, chkptn,
 	free_chkpt_i, fchkpt_i, free_chkpt2, fchkpt2, chkpts_to_free, stall);
 // GROUP_ALLOC if (TRUE) allocates a single checkpoint for the instruction group.
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
@@ -45,8 +45,6 @@ parameter GROUP_ALLOC = 1'b0;
 input rst;
 input clk;
 input en;
-input clk5x;
-input [4:0] ph4;
 input [MWIDTH-1:0] alloc_chkpt;
 input [3:0] br;
 output checkpt_ndx_t [MWIDTH-1:0] chkptn;
@@ -60,18 +58,7 @@ output reg stall;
 integer nn;
 reg [Qupls5_pkg::NCHECK-1:0] avail_chkpts [0:3];
 checkpt_ndx_t [MWIDTH-1:0] avail_chkpt;
-reg [2:0] wcnt;
 checkpt_ndx_t head_chkpt;
-
-always_ff @(posedge clk5x)
-if (rst)
-	wcnt <= 3'd0;
-else begin
-	if (ph4[1])
-		wcnt <= 3'd0;
-	else if (wcnt < 3'd4)
-		wcnt <= wcnt + 2'd1;
-end
 
 // Checkpoint allocator / deallocator
 // A bitmap is used indicating which checkpoints are available. When a branch

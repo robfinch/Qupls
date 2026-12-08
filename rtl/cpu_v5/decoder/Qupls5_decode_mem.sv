@@ -75,12 +75,16 @@ begin
 		Qupls5_pkg::FN31_LWZUX,
 		Qupls5_pkg::FN31_LWAUX,
 		Qupls5_pkg::FN31_LWAX,
+		Qupls5_pkg::FN31_LDX,
+		Qupls5_pkg::FN31_LDUX,
 		Qupls5_pkg::FN31_STBX,
 		Qupls5_pkg::FN31_STHX,
 		Qupls5_pkg::FN31_STWX,
 		Qupls5_pkg::FN31_STBUX,
 		Qupls5_pkg::FN31_STHUX,
-		Qupls5_pkg::FN31_STWUX:
+		Qupls5_pkg::FN31_STWUX,
+		Qupls5_pkg::FN31_STDX,
+		Qupls5_pkg::FN31_STDUX:
 			fnIsMem = 1'b1;
 		default:
 			fnIsMem = 1'b0;

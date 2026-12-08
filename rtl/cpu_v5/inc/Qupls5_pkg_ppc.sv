@@ -476,6 +476,45 @@ typedef struct packed
 	logic uie;					// user interrupt enable
 } status_reg_t;				// 32 bits
 
+typedef struct packed {
+	logic busy;
+	logic sf;						//1=64-bit mode,0=32-bit
+	logic [1:0] resv1;
+	logic hv;						// 1=hypervisor state
+	logic resv2;
+	logic zero;					// should be kept at zero by software
+	logic [31:0] resv3;	// reserved bits
+	logic vec;					// 1=vector instructions available
+	logic resv4;
+	logic vsx;
+	logic s;						// 0=not secure
+	logic [5:0] resv5;
+	logic ee;						// external interrupt enable
+	logic pr;						// 0=thread is in privileged state
+	logic fp;						// 0=no floating point
+	logic me;						// machine check enable
+	logic fe0;					// floating-point exception mode
+	logic [1:0] te;			// trace enable
+	logic fe1;
+	logic [1:0] resv6;
+	logic ir;						// instruction relocate
+	logic dr;						// data relocate
+	logic resv7;
+	logic pmm;					// performance monitor mark
+	logic ri;						// 1=recoverable interrupt
+	logic le;						// 1=little endian mode
+} msr_t;
+
+typedef struct packed {
+	logic busy;
+	logic [63:0] data;
+} srr0_t;
+
+typedef struct packed {
+	logic busy;
+	logic [63:0] data;
+} srr1_t;
+
 typedef enum logic [2:0] {
 	RND_NE = 3'd0,		// nearest ties to even
 	RND_ZR = 3'd1,		// round to zero (truncate)
@@ -857,7 +896,20 @@ typedef enum logic [6:0] {
 } func_e;
 
 typedef enum logic [9:0] {
+	FN19_MCRF = 10'd0,
 	FN19_BCLR = 10'd16,
+	FN19_RFI = 10'd18,
+	FN19_CRNOR = 10'd33,
+	FN19_RFSCV = 10'd82,
+	FN19_CRANDC = 10'd129,
+	FN19_CRXOR = 10'd193,
+	FN19_CRNAND = 10'd225,
+	FN19_CRAND = 10'd257,
+	FN19_HRFI = 10'd274,
+	FN19_CREQV = 10'd289,
+	FN19_URFI = 10'd306,
+	FN19_CRORC = 10'd417,
+	FN19_CROR = 10'd449,
 	FN19_BCCTR = 10'd528,
 	FN19_BCTAR = 10'd560
 } func19_e;
@@ -895,6 +947,7 @@ typedef enum logic [9:0] {
 	FN31_BRW = 10'd155,
 	FN31_PDEPD = 10'd156,
 	FN31_ADDEX = 10'd170,
+	FN31_STDUX = 10'd181,
 	FN31_STWUX = 10'd183,
 	FN31_PRTYD = 10'd186,
 	FN31_BRD = 10'd187,
@@ -966,6 +1019,26 @@ typedef enum logic [9:0] {
 typedef enum logic [4:0] {
 	FN63_FRCPA = 5'd24
 } op63_e;
+
+typedef enum logic [9:0] {
+	SPR_XER = 10'b0000100000,
+	SPR_LR 	= 10'b0100000000,
+	SPR_CTR = 10'b0100100000,
+	SPR_TB 	= 10'b0110001000,
+	SPR_TBU	= 10'b0110001001,
+	SPR_TAR = 10'b0111011001,
+	SPR_SRR0 = 10'b1101000000,
+	SPR_SRR1 = 10'b1101000001,
+	SPR_HSRR0 = 10'b1101001001,
+	SPR_HSRR1 = 10'b1101101001,
+	SPR_USRR0 = 10'b1101001111,
+	SPR_USRR1 = 10'b1101101111,
+	SPR_HTBL 	= 10'b1110001000,
+	SPR_HTBU 	= 10'b1110101000,
+	SPR_HTBU40 = 10'b1111001000,
+	SPR_PVR = 10'b1111101000,
+	SPR_PIR = 10'b1111111111
+} spr_e;
 
 typedef enum logic [6:0] {
 	R1_CNTLZ = 7'd0,
@@ -1626,6 +1699,7 @@ typedef struct packed		// about 156 bits
 	logic [5:0] mb;				// mask begin
 	logic [5:0] me;				// mask end
 	logic [33:0] imm;			// immediate / displacement / mask
+	logic has_prefix;			// the instruction has a prefix
 	logic prefix;					// instruction is a prefix
 	logic inc;						// increment / decrement for conditional branch, record bit for floats
 	logic iprel;					// ip relative addressing (base register)
@@ -1649,9 +1723,9 @@ typedef struct packed		// about 156 bits
 	logic l;							// 'l' bit found in some instructions
 	logic aa;
 	logic lk;
-	logic [4:0] bi;
-	logic [4:0] bo;
-	logic [1:0] bh;				// branch hint
+	logic [4:0] bi;				// Also BA
+	logic [4:0] bo;				// Also BT
+	logic [4:0] bh;				// branch hint also BB
 	logic [9:0] func;			// primary function code / branch condition
 	logic [6:0] opcode;		// primary opcode
 } micro_op_t;
@@ -1979,9 +2053,9 @@ typedef struct packed
 	logic we;
 	logic [6:0] expipe;		// execution pipe
 	logic [2:0] fclass;		// class of instruction for FENCE
-	logic csr;				// CSR instruction
+	logic mtspr;			// PowerISA MTSPR
 	logic nop;				// NOP semantics
-	logic move;
+	logic move;				// move semantics eg. ORI r1,r2,#0
 	logic fc;					// flow control op
 	logic backbr;			// backwards target branch
 	bts_t bts;				// branch target source
@@ -2960,6 +3034,13 @@ begin
 	case(ir.opcode)
 	OP_PPC_STB,OP_PPC_STH,OP_PPC_STW:
 		fnIsStore = 1'b1;
+	OP_31:
+		case(ir.func)
+		FN31_STBX,FN31_STHX,FN31_STWX:
+			fnIsStore = 1'b1;
+		default:
+			fnIsStore = 1'b0;
+		endcase
 	default:
 		fnIsStore = 1'b0;
 	endcase
@@ -3212,7 +3293,7 @@ endfunction
 function fnSourceRdv;
 input micro_op_t ir;
 begin
-	fnSourceRdv = ~ir.dst;
+	fnSourceRdv = ~ir.dst & ~fnIsStore(ir);
 end
 endfunction
 
@@ -3314,6 +3395,15 @@ begin
 			fnMapRawToUop.src[0] = raw[0];
 			fnMapRawToUop.dst = raw[0];
 		end
+	Qupls5_pkg::OP_PPC_SC:
+		begin
+			fnMapRawToUop.lk = raw[0];
+			fnMapRawToUop.aa = raw[1];
+			fnMapRawToUop.Rd = 6'd33;	// link register
+			fnMapRawToUop.imm = raw[11:5];	// imm = LEV field
+			fnMapRawToUop.src[0] = 1'b1;
+			fnMapRawToUop.dst = 1'b1;
+		end
 	Qupls5_pkg::OP_PPC_BC:
 		begin
 			fnMapRawToUop.lk = raw[0];
@@ -3371,7 +3461,31 @@ begin
 				fnMapRawToUop.src[0] = 1'b1;
 				fnMapRawToUop.src[3] = raw[0];
 				fnMapRawToUop.dst = raw[0];
-			end	
+			end
+		Qupls5_pkg::FN19_MCRF,
+		Qupls5_pkg::FN19_CRAND,
+		Qupls5_pkg::FN19_CRNAND,
+		Qupls5_pkg::FN19_CRANDC,
+		Qupls5_pkg::FN19_CROR,
+		Qupls5_pkg::FN19_CRORC,
+		Qupls5_pkg::FN19_CRNOR,
+		Qupls5_pkg::FN19_CRXOR,
+		Qupls5_pkg::FN19_CREQV:
+			begin
+				fnMapRawToUop.func = raw[10:1];
+				fnMapRawToUop.Rd = 6'd32;					// CR
+				fnMapRawToUop.Rs1 = 6'd32;
+				fnMapRawToUop.bh = raw[15:11];
+				fnMapRawToUop.bi = raw[20:16];
+				fnMapRawToUop.bo = raw[25:21];
+				fnMapRawToUop.src[0] = 1'b1;
+				fnMapRawToUop.src[3] = 1'b1;
+				fnMapRawToUop.dst = 1'b1;
+			end
+		Qupls5_pkg::FN19_RFSCV:
+			begin
+				fnMapRawToUop.func = raw[10:1];
+			end
 		10'b?????00010:
 			begin
 				fnMapRawToUop.func = raw[10:1];
@@ -3388,6 +3502,7 @@ begin
 				fnMapRawToUop.func = raw[10:1];
 				fnMapRawToUop.Rs1 = raw[25:21];
 				fnMapRawToUop.spr = raw[20:11];
+				fnMapRawToUop.imm = raw[20:11];	// for CSR instructions
 				fnMapRawToUop.src[0]=1'b1;
 				fnMapRawToUop.src[3]=1'b1;
 				fnMapRawToUop.dst = 1'b1;
@@ -3397,6 +3512,7 @@ begin
 				fnMapRawToUop.func = raw[10:1];
 				fnMapRawToUop.Rs1 = raw[25:21];
 				fnMapRawToUop.spr = raw[20:11];
+				fnMapRawToUop.imm = raw[20:11];
 				fnMapRawToUop.src[0]=1'b1;
 				fnMapRawToUop.src[3]=1'b1;
 				fnMapRawToUop.dst = 1'b1;
@@ -3422,6 +3538,34 @@ begin
 				fnMapRawToUop.rc = raw[0];
 				fnMapRawToUop.src[0]=1'b1;
 				fnMapRawToUop.src[1]=1'b1;
+				fnMapRawToUop.src[3]=1'b1;
+				fnMapRawToUop.dst = 1'b1;
+			end
+		FN31_SLW,
+		FN31_SRW:
+			begin
+				fnMapRawToUop.func = raw[10:1];
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.rc = raw[0];
+				fnMapRawToUop.src[0]=1'b1;
+				fnMapRawToUop.src[1]=1'b1;
+				fnMapRawToUop.src[3]=1'b1;
+				fnMapRawToUop.dst = 1'b1;
+			end
+		FN31_SRAWI,
+		FN31_SRAW:
+			begin
+				fnMapRawToUop.func = raw[10:1];
+				fnMapRawToUop.Rd = raw[25:21];
+				fnMapRawToUop.Rs1 = raw[20:16];
+				fnMapRawToUop.Rs2 = raw[15:11];
+				fnMapRawToUop.Rs3 = 8'd36;				// XER
+				fnMapRawToUop.rc = raw[0];
+				fnMapRawToUop.src[0]=1'b1;
+				fnMapRawToUop.src[1]=1'b1;
+				fnMapRawToUop.src[2]=1'b1;
 				fnMapRawToUop.src[3]=1'b1;
 				fnMapRawToUop.dst = 1'b1;
 			end
