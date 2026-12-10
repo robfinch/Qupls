@@ -983,7 +983,7 @@ address_t ic_miss_adr;
 asid_t ic_miss_asid;
 wire [1:0] ic_wway;
 
-wire [511:0] ic_line;
+wire [1023:0] ic_line;
 reg insnq0,insnq1,insnq2,insnq3;
 reg [MWIDTH-1:0] qd, cqd;
 reg [MWIDTH-1:0] qd_x,qd_d,qd_r,qd_q;
@@ -1918,6 +1918,7 @@ Qupls5_stomp ustmp1
 	.rst(rst),
 	.clk(clk),
 	.clk2x(clk),
+	.restore(restore),
 	.first_icache(FALSE),//first_icache & ~ihit),
 	.ihit(is_buffered),
 	.advance_icache(advance_pipeline),
@@ -2207,12 +2208,12 @@ always_comb pc0 = pcs[fet_stream];
 
 wire flush_fet;
 Qupls5_pkg::pc_address_ex_t misspc_fet, prev_ip;
-wire [511:0] ic_line_fet;
+wire [1023:0] ic_line_fet;
 pc_address_t ic_hwipc, hwipc_fet;
 wire micro_machine_active_fet;
 wire [31:0] carry_mod_fet;
 wire [2:0] uop_num_fet;
-reg [511:0] inj_cline;
+reg [1023:0] inj_cline;
 reg irq_ic;
 seqnum_t irq_sn_fet;
 Qupls5_pkg::irq_info_packet_t irq_in_ic;
@@ -2762,7 +2763,7 @@ Qupls5_pkg::lsq_ndx_t lsq_tail, lsq_tail0;
 
 always_comb
 advance_pipeline =
-	branchmissd || (
+	branchmissd || restore || (
 		rstcnt[9] &&			// not resetting
 		ihit &&						// and there is a hit on the instruction cache
 		!sync_ndxv &&			// there is no sync instruction in the re-order buffer
@@ -2773,12 +2774,14 @@ advance_pipeline =
 
 always_comb
 advance_pipeline_seg2 =
-	rstcnt[9] &&
-	!sync_ndxv &&			// there is no sync instruction in the re-order buffer
-	!rat_stallq &&			// not stalled on register alias
-	!uop_stall &&			// and the FIFO is not empty
-	room_for_que &&		// and there is room to queue
-	!sc_stall					// spr not busy
+	restore || (
+		rstcnt[9] &&
+		!sync_ndxv &&			// there is no sync instruction in the re-order buffer
+		!rat_stallq &&			// not stalled on register alias
+		!uop_stall &&			// and the FIFO is not empty
+		room_for_que &&		// and there is room to queue
+		!sc_stall					// spr not busy
+	)
 	;
 
 always_comb vec_stallq = !ic_dhit || vec_stall2;
@@ -3012,6 +3015,7 @@ Qupls5_pipeline_ren #(.MWIDTH(MWIDTH)) uren1
 	.restore(restore),
 	.tail0(tails[0]),
 	.rob(rob),
+	.stomp_dec(stomp_dec),
 	.stomp_ren(stomp_ren),
 	.live_stream(live_stream),
 	.avail_reg(ns_avail),

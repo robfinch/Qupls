@@ -643,7 +643,7 @@ always_comb
 begin
 	o1 = zero;
 	flags_o = 8'h00;
-	exc1 = Qupls5_pkg::FLT_NONE;
+	exc1 = {8{Qupls5_pkg::FLT_NONE}};
 	if (Qupls5_pkg::SUPPORT_PREC) begin
 		case({isflt,issimd})
 		2'b00:
@@ -682,9 +682,10 @@ begin
 	end
 	else begin
 		if (WID==64) begin
-			o1 = o64|ro64;
+			o1 = o64;//|ro64;
 			flags_o = flags64;
-			exc1 = exc64;
+			if (rse_i.v)
+				exc1 = {8{exc64[7:0]}};
 		end
 		else begin
 			o1 = o128;

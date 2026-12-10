@@ -1,6 +1,6 @@
 // ============================================================================
 //        __
-//   \\__/ o\    (C) 2024-2025  Robert Finch, Waterloo
+//   \\__/ o\    (C) 2024-2026  Robert Finch, Waterloo
 //    \  __ /    All rights reserved.
 //     \/_//     robfinch<remove>@finitron.ca
 //       ||
@@ -55,6 +55,22 @@ output [Qupls5_pkg::PREGS-1:0] doutb;
 
 wire clka = clk;
 wire clkb = clk;
+
+reg rsta;
+reg [7:0] rstcnt;
+wire dinaa = {PREGS{1'b1}};
+wire rstdone = rstcnt==Qupls5_pkg::NCHECK;
+
+always_ff @(posedge clk)
+	rsta <= rst;
+
+always_ff @(posedge clk)
+begin
+	if (!rst & rsta)
+		rstcnt <= 8'd0;
+	if (!rstdone)
+		rstcnt <= rstcnt + 2'd1;
+end
 
 // XPM_MEMORY instantiation template for Simple Dual Port RAM configurations
 // Refer to the targeted device family architecture libraries guide for XPM_MEMORY documentation
@@ -376,7 +392,7 @@ wire clkb = clk;
       .sbiterrb(),             // 1-bit output: Status signal to indicate single bit error occurrence
                                        // on the data output of port B.
 
-      .addra(addra),                   // ADDR_WIDTH_A-bit input: Address for port A write operations.
+      .addra(rstdone?addra:rstcnt),    // ADDR_WIDTH_A-bit input: Address for port A write operations.
       .addrb(addrb),                   // ADDR_WIDTH_B-bit input: Address for port B read operations.
       .clka(clka),                     // 1-bit input: Clock signal for port A. Also clocks port B when
                                        // parameter CLOCKING_MODE is "common_clock".
@@ -385,8 +401,8 @@ wire clkb = clk;
                                        // "independent_clock". Unused when parameter CLOCKING_MODE is
                                        // "common_clock".
 
-      .dina(dina),                     // WRITE_DATA_WIDTH_A-bit input: Data input for port A write operations.
-      .ena(ena),                       // 1-bit input: Memory enable signal for port A. Must be high on clock
+      .dina(rstdone ? dina : dinaa),   // WRITE_DATA_WIDTH_A-bit input: Data input for port A write operations.
+      .ena(ena||!rstdone),             // 1-bit input: Memory enable signal for port A. Must be high on clock
                                        // cycles when write operations are initiated. Pipelined internally.
 
       .enb(enb),                       // 1-bit input: Memory enable signal for port B. Must be high on clock
@@ -408,7 +424,7 @@ wire clkb = clk;
                                        // parameter READ_RESET_VALUE_B.
 
       .sleep(1'b0),                   // 1-bit input: sleep signal to enable the dynamic power saving feature.
-      .wea(wea)                        // WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector
+      .wea(wea||!rstdone)              // WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector
                                        // for port A input data port dina. 1 bit wide when word-wide writes are
                                        // used. In byte-wide write configurations, each bit controls the
                                        // writing one byte of dina to address addra. For example, to

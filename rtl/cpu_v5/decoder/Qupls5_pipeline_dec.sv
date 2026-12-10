@@ -61,7 +61,7 @@ input clk;
 input en;
 input aregno_t regFPCSR;
 input new_cline_ext;
-input [511:0] cline;
+input [1023:0] cline;
 input Qupls5_pkg::status_reg_t cr0;
 input [4:0] uop_num;
 input stomp_dec;

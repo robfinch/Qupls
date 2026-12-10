@@ -50,7 +50,8 @@ module Qupls5_pipeline_ren(
 	rst, clk, en, nq, restore,
 	unavail_list,
 	chkpt_amt, tail0, rob, avail_reg, branch_resolved,
-	stomp_ren, live_stream, flush_dec, flush_ren,
+	stomp_dec, stomp_ren, 
+	live_stream, flush_dec, flush_ren,
 	prn_i, prnv,
 	Rt0_ren, Rt0_renv, 
 	pg_dec, pg_ren,
@@ -92,6 +93,7 @@ input rob_ndx_t tail0;
 input Qupls5_pkg::rob_entry_t [Qupls5_pkg::ROB_ENTRIES-1:0] rob;
 input [Qupls5_pkg::PREGS-1:0] avail_reg;
 input branch_resolved;
+input stomp_dec;
 input stomp_ren;
 input pc_stream_t live_stream;
 input pregno_t [NRENAME-1:0] prn_i;
@@ -224,7 +226,6 @@ begin
 	end
 end
 
-
 generate begin : gRAT
 	if (SUPPORT_RAT) begin
 Qupls5_reg_name_supplier9 uns4
@@ -232,10 +233,14 @@ Qupls5_reg_name_supplier9 uns4
 	.rst(rst),
 	.clk(clk),
 	.en(en),
+	.alloc_chkpt(alloc_chkpt),
+	.cndx(cndx),
+	.restore(restore),
+	.miss_cp(miss_cp),
 	.aregno(aRd_dec),
 	.tags2free(tags2free),
 	.freevals(freevals),
-	.ns_alloc_req(aRd_decv & ~is_move),
+	.ns_alloc_req(aRd_decv & ~is_move & ~{4{stomp_dec}}),
 	.ns_dstreg(pRd_dec),
 	.ns_dstregv(pRd_decv),
 	.avail(),							// available registers list
@@ -272,7 +277,7 @@ urat1
 	.prn_i(prn_i),
 	.prv(prnv),
 	.is_move(is_move),
-	.wr(pRd_decv),		// && !stomp0 && ~pg_ren.pr[0].decbus.Rtz),
+	.wr(pRd_decv & ~{4{ns_stall}}),		// && !stomp0 && ~pg_ren.pr[0].decbus.Rtz),
 	.wra(aRd_dec),
 	.wrra(pRd_dec),
 	.wra_cp(rcndx),
@@ -356,7 +361,7 @@ else begin
 		pg_ren <= pg_dec;
 		pg_ren.hdr.cndx <= cndx;
 		pg_ren.hdr.cndxv <= VAL;
-		if (stomp_ren)
+		if (stomp_ren|restore)
 			pg_ren.hdr.v <= INV;
 			// These still need to update the regfile.
 //			if (pg_ren.pr[0].op.decbus.bsr|pg_ren.pr[0].op.decbus.jsr)

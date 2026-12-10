@@ -253,7 +253,7 @@ begin
 	for (n = WID-8; n >= 0; n = n - 8)
 		if (Qupls5_pkg::cause_code_t'(alu_exc >> n) != Qupls5_pkg::FLT_NONE) begin
 			exc = Qupls5_pkg::cause_code_t'(alu_exc >> n);
-			exc_mask = ~((32'd1 << (n >> 3)) - 32'd1);
+			exc_mask = ((32'd1 << (n >> 3)) - 32'd1);
 		end
 end
 

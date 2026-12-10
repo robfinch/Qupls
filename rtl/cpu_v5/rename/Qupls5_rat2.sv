@@ -248,6 +248,7 @@ Qupls5_pkg::checkpoint_t cpram_in;
 reg [Qupls5_pkg::PREGS-1:0] currentRegvalid;
 wire [Qupls5_pkg::PREGS-1:0] regvalid_ram_o;
 wire [MWIDTH-1:0] cdcmtav;
+reg restore2;
 
 reg cpvram_we;
 reg [Qupls5_pkg::PREGS-1:0] cpvram_in;
@@ -261,6 +262,9 @@ reg [Qupls5_pkg::PREGS-1:0] valid [0:Qupls5_pkg::NCHECK-1];
 wire rmr_alloc_chkpt;
 checkpt_ndx_t rmr_cndx;
 
+always_comb
+	restore2 = restore & ~restored;
+	
 // There are four "extra" bits in the data to make the size work out evenly.
 // There is also an extra write bit. These are defaulted to prevent sim issues.
 
@@ -286,7 +290,7 @@ Qupls5_set_current_map uscm1
 	.rst(rst),
 	.clk(clk),
 	.en(en2),
-	.restore(restore),
+	.restore(restore2),
 	.wr(wr),
 	.arn(wra),
 	.prn(wrra),
@@ -317,7 +321,7 @@ Qupls5_set_history_map ushm1
 	.rst(rst),
 	.clk(clk),
 	.en(en2),
-	.restore(restore),
+	.restore(restore2),
 	.cmt(cdcmtav),
 	.arn(cmtaa),
 	.prn(cmtap),
@@ -389,7 +393,7 @@ Qupls5_set_reg_valid usrv1
 	.rst(rst),
 	.clk(clk),
 	.en(en2),
-	.restore(restore),
+	.restore(restore2),
 	.bo_wr(bo_wr),
 	.bo_nreg(bo_nreg),
 	.wrport_v(wrport_v),

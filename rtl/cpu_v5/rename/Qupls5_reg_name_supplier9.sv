@@ -54,14 +54,19 @@ import const_pkg::*;
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_reg_name_supplier9(rst,clk,en,aregno,tags2free,freevals,
-	ns_alloc_req, ns_dstreg, ns_dstregv,avail,stall
+module Qupls5_reg_name_supplier9(rst,clk,en,alloc_chkpt,cndx,restore,miss_cp,
+	aregno,tags2free,freevals,ns_alloc_req, ns_dstreg, ns_dstregv,avail,stall
 );
 parameter NFTAGS = 4;			// Number of register freed per clock.
 parameter PREGS = Qupls5_pkg::PREGS;
+parameter NCHECK = Qupls5_pkg::NCHECK;
 input rst;
 input clk;
 input en;
+input alloc_chkpt;
+input checkpt_ndx_t cndx;
+input restore;
+input checkpt_ndx_t miss_cp;
 input aregno_t [3:0] aregno;
 input cpu_types_pkg::pregno_t [NFTAGS-1:0] tags2free;		// register tags to free
 input [NFTAGS-1:0] freevals;					// bitmnask indicating which tags to free
@@ -71,13 +76,16 @@ output reg [3:0] ns_dstregv;
 output reg [7:0] avail [0:PREGS/8-1];
 output reg stall;											// stall enqueue while waiting for register availability
 
-integer n1,n2,n3,n4;
+integer n1,n2,n3,n4,n5,n6,n7;
 genvar g;
 
+reg [7:0] avail2 [0:NCHECK-1][0:PREGS/8-1];
 pregno_t [3:0] o;
 reg [3:0] ov;
 reg next_stall;
 cpu_types_pkg::pregno_t [NFTAGS-1:0] rtags2free;
+cpu_types_pkg::pregno_t [3:0] dstreg;
+reg [3:0] dstregv;
 reg [3:0] fpop = 4'd0;
 reg stalla0 = 1'b0;
 reg stalla1 = 1'b0;
@@ -93,12 +101,21 @@ reg [3:0] ffree;
 reg [3:0] fpush;
 reg [3:0] ovr;
 reg [3:0] nofree;
+reg restore1,restore2;
 localparam MSB = $bits(aregno_t)-1;
 localparam NFFO = (PREGS+7)/8;
 
-always_comb next_stall = stalla0|stalla1|stalla2|stalla3;
 always_ff @(posedge clk)
+	restore1 <= restore;
+always_comb
+	restore2 = restore & ~restore1;
+
+always_comb next_stall = stalla0|stalla1|stalla2|stalla3;
+always_ff @(posedge clk) begin
 	stall <= next_stall;
+	dstregv <= ns_dstregv;
+	dstreg <= ns_dstreg;
+end
 /*
 always_comb
 if (Qupls5_pkg::PREGS != 1312 && Qupls5_pkg::PREGS != 1024 && Qupls5_pkg::PREGS != 512 && Qupls5_pkg::PREGS != 256 && Qupls5_pkg::PREGS != 128) begin
@@ -112,14 +129,14 @@ begin
 	// Not a stall if not allocating.
 	// Stall if same register name choosen on more than one port. It means there
 	// were not enough register names available.
-	stalla0 = ((~avail[o[0][$bits(pregno_t)-1:3]][o[0][2:0]]|nofree[0]) & ns_alloc_req[0]);// || (ns_alloc_req[0] && (o[0]==o[2] || o[0]==o[3] || o[0]==o[1]));
-	stalla1 = ((~avail[o[1][$bits(pregno_t)-1:3]][o[1][2:0]]|nofree[1]) & ns_alloc_req[1]);// || (ns_alloc_req[1] && (o[1]==o[2] || o[1]==o[3] || o[1]==o[0]));
-	stalla2 = ((~avail[o[2][$bits(pregno_t)-1:3]][o[2][2:0]]|nofree[2]) & ns_alloc_req[2]);// || (ns_alloc_req[2] && (o[2]==o[0] || o[2]==o[1] || o[2]==o[3]));
-	stalla3 = ((~avail[o[3][$bits(pregno_t)-1:3]][o[3][2:0]]|nofree[3]) & ns_alloc_req[3]);// || (ns_alloc_req[3] && (o[3]==o[0] || o[3]==o[1] || o[3]==o[2]));
-	ov[0] = ((avail[o[0][$bits(pregno_t)-1:3]][o[0][2:0]] & ns_alloc_req[0]) | (ovr[0] & ~en));
-	ov[1] = ((avail[o[1][$bits(pregno_t)-1:3]][o[1][2:0]] & ns_alloc_req[1]) | (ovr[1] & ~en));
-	ov[2] = ((avail[o[2][$bits(pregno_t)-1:3]][o[2][2:0]] & ns_alloc_req[2]) | (ovr[2] & ~en));
-	ov[3] = ((avail[o[3][$bits(pregno_t)-1:3]][o[3][2:0]] & ns_alloc_req[3]) | (ovr[3] & ~en));
+	stalla0 = ((~avail[o[0][MSB+2:3]][o[0][2:0]]|nofree[0]) & ns_alloc_req[0]);// || (ns_alloc_req[0] && (o[0]==o[2] || o[0]==o[3] || o[0]==o[1]));
+	stalla1 = ((~avail[o[1][MSB+2:3]][o[1][2:0]]|nofree[1]) & ns_alloc_req[1]);// || (ns_alloc_req[1] && (o[1]==o[2] || o[1]==o[3] || o[1]==o[0]));
+	stalla2 = ((~avail[o[2][MSB+2:3]][o[2][2:0]]|nofree[2]) & ns_alloc_req[2]);// || (ns_alloc_req[2] && (o[2]==o[0] || o[2]==o[1] || o[2]==o[3]));
+	stalla3 = ((~avail[o[3][MSB+2:3]][o[3][2:0]]|nofree[3]) & ns_alloc_req[3]);// || (ns_alloc_req[3] && (o[3]==o[0] || o[3]==o[1] || o[3]==o[2]));
+	ov[0] = ((avail[o[0][MSB+2:3]][o[0][2:0]] & ns_alloc_req[0]) | (ovr[0] & ~en));
+	ov[1] = ((avail[o[1][MSB+2:3]][o[1][2:0]] & ns_alloc_req[1]) | (ovr[1] & ~en));
+	ov[2] = ((avail[o[2][MSB+2:3]][o[2][2:0]] & ns_alloc_req[2]) | (ovr[2] & ~en));
+	ov[3] = ((avail[o[3][MSB+2:3]][o[3][2:0]] & ns_alloc_req[3]) | (ovr[3] & ~en));
 end
 
 // Do not do a pop if stalling on another slot.
@@ -179,11 +196,12 @@ default:
 		wire [3:0] ffo1 [0:NFFO-1];
 		wire [3:0] ffo2 [0:NFFO-1];
 		wire [3:0] ffo3 [0:NFFO-1];
+
 		for (g = 0; g < NFFO; g = g + 1) begin
-			ffo12 uffo0 (.i({8'h0,avail[g]}), .o(ffo0[g]));
-			ffo12 uffo1 (.i({8'h0,avail[g] & ~(12'd1 << ffo0[g])}), .o(ffo1[g]));
-			ffo12 uffo2 (.i({8'h0,avail[g] & ~(12'd1 << ffo1[g])}), .o(ffo2[g]));
-			ffo12 uffo3 (.i({8'h0,avail[g] & ~(12'd1 << ffo2[g])}), .o(ffo3[g]));
+			find_one8 uffo0 (.which(1), .i(avail[g]), .o(ffo0[g]));
+			find_one8 uffo1 (.which(2), .i(avail[g]), .o(ffo1[g]));
+			find_one8 uffo2 (.which(3), .i(avail[g]), .o(ffo2[g]));
+			find_one8 uffo3 (.which(4), .i(avail[g]), .o(ffo3[g]));
 		end
 
 		always_comb o[0] = {aregno[0][MSB:1],ffo0[aregno[0][MSB:1]][2:0]};
@@ -289,7 +307,10 @@ end
 
 always_comb
 begin
-	next_avail = avail;
+	if (restore2)
+		next_avail = avail2[miss_cp];
+	else
+		next_avail = avail;
 
 	if (ov[0] & en) next_avail[o[0][MSB+2:3]][o[0][2:0]] = 1'b0;
 	if (ov[1] & en) next_avail[o[1][MSB+2:3]][o[1][2:0]] = 1'b0;
@@ -300,6 +321,12 @@ begin
 	if (fpush[1]) next_avail[rtags2free[1][MSB+2:3]][rtags2free[1][2:0]] = 1'b1;
 	if (fpush[2]) next_avail[rtags2free[2][MSB+2:3]][rtags2free[2][2:0]] = 1'b1;
 	if (fpush[3]) next_avail[rtags2free[3][MSB+2:3]][rtags2free[3][2:0]] = 1'b1;
+
+	// If there was a stall mark the register that were allocated as available.
+	if (stall)
+		for (n5 = 0; n5 < 4; n5 = n5 + 1)
+			if (dstregv[n5])
+				next_avail[dstreg[n5][MSB+2:3]][dstreg[n5][2:0]] = 1'b1;
 
 end
 
@@ -319,5 +346,16 @@ if (rst) begin
 end
 else
 	avail <= next_avail;
+
+always_ff @(posedge clk)
+if (rst) begin
+	for (n6 = 0; n6 < NCHECK; n6 = n6 + 1)
+		for (n7 = 0; n7 < PREGS/8; n7 = n7 + 1)
+			avail2[n6][n7] <= 8'hEE;
+end
+else begin
+	if (alloc_chkpt)
+		avail2[cndx] <= avail;
+end
 
 endmodule

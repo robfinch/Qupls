@@ -41,7 +41,7 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_stomp(rst, clk, clk2x, ihit, first_icache,
+module Qupls5_stomp(rst, clk, clk2x, restore, ihit, first_icache,
 	advance_pipeline, advance_pipeline_seg2, 
 	advance_icache, advance_fetch, advance_extract, advance_mot, advance_decode,
 	advance_rename, advance_enqueue,
@@ -60,6 +60,7 @@ parameter XSTREAMS = Qupls5_pkg::XSTREAMS;
 input rst;
 input clk;
 input clk2x;
+input restore;
 input ihit;
 input first_icache;
 //input irq_in_pipe;

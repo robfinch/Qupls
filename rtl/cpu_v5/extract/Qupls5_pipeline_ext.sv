@@ -80,8 +80,8 @@ input reglist_active;
 input branchmiss;
 input Qupls5_pkg::pc_address_ex_t misspc_fet;
 input flush_fet;
-input [511:0] cline_fet;
-output reg [511:0] cline_ext;
+input [1023:0] cline_fet;
+output reg [1023:0] cline_ext;
 output reg new_cline_ext;
 input [2:0] grp_i;
 output reg [2:0] grp_o;
@@ -212,7 +212,7 @@ reg [63:0] adr;
 always_comb 
 begin
 	adr = fnUcGetAddress(pc0_fet.cap);
-	ic_line_aligned = {{16{fnRibo(fnNopInsn())}},cline_fet} >> {adr[5:2],5'd0};
+	ic_line_aligned = {{32{fnRibo(fnNopInsn())}},cline_fet} >> {adr[5:2],5'd0};
 //	ic_line_aligned = cline_fet;// >> {adr[3:2],5'd0};
 end
 
@@ -229,11 +229,11 @@ else begin
 	end
 end
 
-reg [511:0] cline_ext_r;
+reg [1023:0] cline_ext_r;
 always_ff @(posedge clk_i)
 if (rst_i) begin
-	cline_ext <= 512'd0;
-	cline_ext_r <= 512'd0;
+	cline_ext <= 1024'd0;
+	cline_ext_r <= 1024'd0;
 end
 else begin
 	if (en) begin

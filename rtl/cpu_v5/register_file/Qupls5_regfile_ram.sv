@@ -70,8 +70,9 @@ generate begin : gRegfileRam
 begin
 
 	for (g = 0; g < WID/8; g = g + 1)
-	always_ff @(posedge clka)
+	always_ff @(posedge clka) begin
 		if (ena & wea[g]) mem[addra][g*8+7:g*8] <= dina[g*8+7:g*8];
+	end
 
 	always_ff @(posedge clkb)
 		raddrb <= addrb;

@@ -118,7 +118,7 @@ reg [5:0] shift;
 wire ld_adr;
 wire clr_agen_rse;
 wire done_wait;
-reg [WID/8-1:0] exc128,exc64;
+reg [WID:0] exc128,exc64;
 reg [WID-1:0] o1;
 wire [WID-1:0] o16, o32, o64, o128;
 wire [WID-1:0] sto64;
@@ -465,7 +465,7 @@ begin
 			done64 = TRUE;
 			o1 = alu_o64;
 			flags_o = alu_flags;
-			exc64 = alu_exc;
+			exc64 = {8{alu_exc[7:0]}};
 		end
 	Qupls5_pkg::OP_31:
 		begin
@@ -482,7 +482,7 @@ begin
 					o1 = idiv_o;
 					flags_o = idiv_flags;
 					done64 = idiv_done;
-					exc64 = div_exc;
+					exc64 = {8{div_exc[7:0]}};
 				end
 			Qupls5_pkg::FN31_LDX,
 			Qupls5_pkg::FN31_LWZX,
@@ -513,7 +513,8 @@ begin
 					done64 = TRUE;
 					o1 = alu_o64;
 					flags_o = alu_flags;
-					exc64 = alu_exc;
+					if (rse_o.v)
+						exc64 = {8{alu_exc[7:0]}};
 				end
 			endcase
 		end
@@ -545,6 +546,8 @@ begin
 		begin
 			o1 = alu_o64;
 			flags_o = alu_flags;
+			if (rse_o.v)
+				exc64 = {8{alu_exc[7:0]}};
 			done64 = TRUE;
 		end
 	endcase
@@ -592,7 +595,7 @@ begin
 	for (n = WID-8; n >= 0; n = n - 8)
 		if (Qupls5_pkg::cause_code_t'(exc64 >> n) != Qupls5_pkg::FLT_NONE) begin
 			exc = Qupls5_pkg::cause_code_t'(exc64 >> n);
-			exc_mask = ~((32'd1 << (n >> 3)) - 32'd1);
+			exc_mask = ((32'd1 << (n >> 3)) - 32'd1);
 		end
 end
 
