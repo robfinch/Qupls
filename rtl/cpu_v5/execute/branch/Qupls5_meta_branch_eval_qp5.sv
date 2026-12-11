@@ -38,7 +38,7 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_meta_branch_eval(rst, clk, instr, a, b, c, irq, takb);
+module Qupls5_meta_branch_eval_qp5(rst, clk, instr, a, b, c, irq, takb);
 parameter WID=64;
 input rst;
 input clk;
@@ -50,7 +50,7 @@ input irq;
 output reg takb;
 
 wire takb8, takb16, takb32, takb64;
-Qupls5_branch_eval #(.WID(64)) u64 (instr, a[71:0], b[63:0], c[63:0], irq, takb64);
+Qupls5_branch_eval_qp5 #(.WID(64)) u64 (instr, a[71:0], b[63:0], c[63:0], irq, takb64);
 
 always_ff @(posedge clk)
 if (rst) begin

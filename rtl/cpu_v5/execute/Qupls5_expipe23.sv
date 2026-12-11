@@ -43,6 +43,8 @@ import Qupls5_pkg::*;
 module Qupls5_expipe23(rst, clk, clk3x, idle, stomp, rse_i, rse_o, rm,
 	z, cptgt, o, flags_o, sto, ust, otag, we_o, done, exc,
 	tlb_v, adr, adrv, agen_rse);
+parameter QP5 = Qupls5_pkg::QP5;
+parameter POW = Qupls5_pkg::POW;
 parameter WID=Qupls5_pkg::SUPPORT_QUAD_PRECISION|Qupls5_pkg::SUPPORT_CAPABILITIES ? 128 : 64;
 parameter PIPE = 3'd2;
 parameter SUPPORT_IMUL = (PIPE==3'd2 && Qupls5_pkg::SUPPORT_IMUL2) || (PIPE==3'd3 && Qupls5_pkg::SUPPORT_IMUL3);
@@ -351,39 +353,39 @@ delay5 #(.WID($bits(Qupls5_pkg::reservation_station_entry_t))) udly7 (.clk(clk),
 always_comb
 begin
 	flags_o = 8'h00;
-	case(ir5.opcode)
-	Qupls5_pkg::OP_PPC_MULLI:
-		begin
-			o1 = imul_res;
-			flags_o = imul_flags;
-		end
-	Qupls5_pkg::OP_31:
-		case(ir5.func)
-		Qupls5_pkg::FN31_MULLW,
-		Qupls5_pkg::FN31_MULHWU,
-		Qupls5_pkg::FN31_MULHW:
+		case(ir5.opcode)
+		Qupls5_pkg::OP_PPC_MULLI:
 			begin
 				o1 = imul_res;
 				flags_o = imul_flags;
 			end
+		Qupls5_pkg::OP_31:
+			case(ir5.func)
+			Qupls5_pkg::FN31_MULLW,
+			Qupls5_pkg::FN31_MULHWU,
+			Qupls5_pkg::FN31_MULHW:
+				begin
+					o1 = imul_res;
+					flags_o = imul_flags;
+				end
+			default:
+				begin
+					o1 = alu_od;
+					flags_o = alu_flags;
+				end
+			endcase
+		Qupls5_pkg::OP_63:
+			case(ir5.func)
+			FN63_FRCPA:	o1 = frcpa_od;
+			default:
+				o1 = alu_od;
+			endcase
 		default:
-			begin
+		 begin
 				o1 = alu_od;
 				flags_o = alu_flags;
 			end
 		endcase
-	Qupls5_pkg::OP_63:
-		case(ir5.func)
-		FN63_FRCPA:	o1 = frcpa_od;
-		default:
-			o1 = alu_od;
-		endcase
-	default:
-	 begin
-			o1 = alu_od;
-			flags_o = alu_flags;
-		end
-	endcase
 end
 
 // Copy only the lanes specified in the mask to the target.

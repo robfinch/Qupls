@@ -43,7 +43,7 @@ import const_pkg::*;
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_imul(rst, clk, issue, ir, a, b, bi, c, i, t, o, mul_done);
+module Qupls5_imul_qp5(rst, clk, issue, ir, a, b, bi, c, i, t, o, flags_o, mul_done);
 parameter ALU0 = 1'b1;
 parameter WID=64;
 parameter LANE=0;
@@ -58,6 +58,7 @@ input [WID-1:0] c;
 input [WID-1:0] i;
 input [WID-1:0] t;
 output reg [WID-1:0] o;
+output cpu_types_pkg::flags_t flags_o;
 output reg mul_done;
 
 wire [WID:0] zero = {WID+1{1'b0}};
@@ -115,6 +116,9 @@ begin
 	default:	bus = zero;
 	endcase
 end
+
+always_comb
+	flags_o = 8'h00;
 
 always_ff @(posedge clk)
 	o2 = bus;

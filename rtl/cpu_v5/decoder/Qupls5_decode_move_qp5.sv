@@ -36,7 +36,7 @@
 
 import Qupls5_pkg::*;
 
-module Qupls5_decode_move(instr, move);
+module Qupls5_decode_move_qp5(instr, move);
 input Qupls5_pkg::micro_op_t instr;
 output move;
 

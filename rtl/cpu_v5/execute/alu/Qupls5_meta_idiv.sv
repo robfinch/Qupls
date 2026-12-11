@@ -112,6 +112,11 @@ genvar g,mm,xx;
 // Detect signed versus unsigned divide
 always_comb
 	case(rse_i.uop.func)
+	Qupls5_pkg::FN_DIVU:
+		div = FALSE;
+	Qupls5_pkg::FN_DIV:
+		div = TRUE;
+	/*
 	Qupls5_pkg::FN31_DIVWEU,
 	Qupls5_pkg::FN31_DIVWU,
 	Qupls5_pkg::FN31_DIVWEUO,
@@ -122,6 +127,7 @@ always_comb
 	Qupls5_pkg::FN31_DIVWEO,
 	Qupls5_pkg::FN31_DIVWO:
 		div = TRUE;
+	*/
 	default:
 		div = FALSE;
 	endcase

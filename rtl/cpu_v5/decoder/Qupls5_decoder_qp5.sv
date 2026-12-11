@@ -38,7 +38,7 @@
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_decoder(rst, clk, regFPCSR, en, ip, om, ipl, instr, instr_raw, dbo);
+module Qupls5_decoder_qp5(rst, clk, regFPCSR, en, ip, om, ipl, instr, instr_raw, dbo);
 parameter SUPPORT_CANARY = Qupls5_pkg::SUPPORT_CANARY;
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
 input rst;
@@ -150,13 +150,13 @@ Qupls5_decode_nop unop1
 	.nop(dbo.nop)
 );
 
-Qupls5_decode_move umv1
+Qupls5_decode_move_qp5 umv1
 (
 	.instr(instr),
 	.move(dbo.move)
 );
 
-Qupls5_decode_fc ufc1
+Qupls5_decode_fc_qp5 ufc1
 (
 	.instr(instr),
 	.fc(dbo.fc)
@@ -168,7 +168,7 @@ Qupls5_decode_cjb ucjb1
 	.cjb(dbo.cjb)
 );
 
-Qupls5_decode_conditional_branch udecbr
+Qupls5_decode_conditional_branch_qp5 udecbr
 (
 	.instr(instr),
 	.branch(dbo.br),
@@ -215,7 +215,7 @@ Stark_decode_branch_tgt_src udbts1
 );
 */
 
-Qupls5_decode_alu usaudec1
+Qupls5_decode_alu_qp5 usaudec1
 (
 	.instr(instr),
 	.alu(dbo.sau)
@@ -264,7 +264,7 @@ Qupls5_decode_divu udivu1
 	.divu(dbo.diva)
 );
 
-Qupls5_decode_load udecld1
+Qupls5_decode_load_qp5 udecld1
 (
 	.instr(instr),
 	.load(dbo.load),
@@ -272,13 +272,13 @@ Qupls5_decode_load udecld1
 	.vload_ndx(dbo.vload_ndx)
 );
 
-Qupls5_decode_loadz udecldz1
+Qupls5_decode_loadz_qp5 udecldz1
 (
 	.instr(instr),
 	.loadz(dbo.loadz)
 );
 
-Qupls5_decode_store udecst1
+Qupls5_decode_store_qp5 udecst1
 (
 	.instr(instr),
 	.store(dbo.store),

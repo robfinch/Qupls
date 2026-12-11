@@ -225,7 +225,7 @@ begin
 end
 endfunction
 
-Qupls5_meta_fcu ufcu1
+Qupls5_meta_fcu_qp5 ufcu1
 (
 	.rst(rst),
 	.clk(clk),
@@ -279,7 +279,7 @@ generate begin : g8
 reg [WID-1:0] c1;
 	if (Qupls5_pkg::SUPPORT_PREC)
 	for (g = 0; g < WID/8; g = g + 1)
-		Qupls5_alu #(.WID(8), .PIPE(PIPE), .LANE(g)) ualu8
+		Qupls5_alu_qp5 #(.WID(8), .PIPE(PIPE), .LANE(g)) ualu8
 		(
 			.rst(rst),
 			.clk(clk),
@@ -389,7 +389,7 @@ generate begin : g16
 reg [WID-1:0] c1;
 	if (Qupls5_pkg::SUPPORT_PREC)
 	for (g = 0; g < WID/16; g = g + 1)
-		Qupls5_alu #(.WID(16), .PIPE(PIPE), .LANE(g)) ualu16
+		Qupls5_alu_qp5 #(.WID(16), .PIPE(PIPE), .LANE(g)) ualu16
 		(
 			.rst(rst),
 			.clk(clk),
@@ -476,7 +476,7 @@ generate begin : g32
 reg [WID-1:0] c1;
 	if (Qupls5_pkg::SUPPORT_PREC)
 	for (g = 0; g < WID/32; g = g + 1)
-		Qupls5_alu #(.WID(32), .PIPE(PIPE), .LANE(g)) usau32
+		Qupls5_alu_qp5 #(.WID(32), .PIPE(PIPE), .LANE(g)) usau32
 		(
 			.rst(rst),
 			.clk(clk),
@@ -541,7 +541,7 @@ generate begin : g64
 reg [WID-1:0] c1;
 	if (Qupls5_pkg::SUPPORT_PREC || WID==64)
 	for (g = 0; g < WID/64; g = g + 1)
-		Qupls5_alu #(.WID(64), .PIPE(PIPE), .LANE(g)) usau64
+		Qupls5_alu_qp5 #(.WID(64), .PIPE(PIPE), .LANE(g)) usau64
 		(
 			.rst(rst),
 			.clk(clk),
@@ -606,7 +606,7 @@ endgenerate
 generate begin : g128
 	if (WID==128)
 	for (g = 0; g < WID/128; g = g + 1)
-		Qupls5_alu #(.WID(128), .PIPE(PIPE), .LANE(g)) usau128
+		Qupls5_alu_qp5 #(.WID(128), .PIPE(PIPE), .LANE(g)) usau128
 		(
 			.rst(rst),
 			.clk(clk),

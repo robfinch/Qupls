@@ -37,7 +37,7 @@
 // Multiplex micro-code instructions into the instruction stream.
 // Modify instructions for register bit lists.
 //
-// 4000 LUTs / 4300 FFs / 250 MHz
+// 4600 LUTs / 3800 FFs / 235 MHz
 // ============================================================================
 
 import const_pkg::*;
@@ -58,6 +58,8 @@ module Qupls5_pipeline_ext(rst_i, clk_i, en_i,
 	alloc_chkpt, cndx, restore, rst_cp);
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 parameter THREADS = Qupls5_pkg::THREADS;
+parameter QP5 = Qupls5_pkg::QP5;
+parameter POW = Qupls5_pkg::POW;
 input rst_i;
 input clk_i;
 input irq_fet;
@@ -293,7 +295,27 @@ Qupls5_pkg::pc_address_ex_t [MWIDTH-1:0] bsr_tgts,jsr_tgts,bcc_tgts,btgts,sys_tg
 
 generate begin : gExtDecode
 	for (g = 0; g < MWIDTH; g = g + 1) begin
+		if (POW)
 		Qupls5_ext_decode usd1
+			(
+				.ip(pc_fet[g]),
+				.instr(fnRibo(ic_line_aligned[g*32+31:g*32])),
+				.bsr(bsr[g]),
+				.jsr(jsr[g]),
+				.bra(bra[g]),
+				.jmp(jmp[g]),
+				.bcc(bcc[g]),
+				.bcc_reg(bcc_reg[g]),
+				.rtd(rtd[g]),
+				.sys(sys[g]),
+				.nop(nop[g]),
+				.bsr_tgt(bsr_tgts[g]),
+				.jsr_tgt(jsr_tgts[g]),
+				.bcc_tgt(bcc_tgts[g]),
+				.sys_tgt(sys_tgts[g])
+			);
+		else
+		Qupls5_ext_decode_qp5 usd1
 			(
 				.ip(pc_fet[g]),
 				.instr(fnRibo(ic_line_aligned[g*32+31:g*32])),
@@ -418,16 +440,17 @@ begin
 	end
 end
 
+// New checkpoints are needed only for conditional branches.
 always_comb
 begin
 	next_alloc_chkpt = 4'b0;
-	if (chgflow0|chgflowi)
+	if ((chgflow0|chgflowi) && (bcc[0]||bcc_reg[0]))
 		next_alloc_chkpt[0] = TRUE;
-	if (chgflow1)
+	if ((chgflow1) && (bcc[1]||bcc_reg[1]))
 		next_alloc_chkpt[1] = TRUE;
-	if (chgflow2)
+	if ((chgflow2) && (bcc[2]||bcc_reg[2]))
 		next_alloc_chkpt[2] = TRUE;
-	if (chgflow3)
+	if ((chgflow3) && (bcc[3]||bcc_reg[3]))
 		next_alloc_chkpt[3] = TRUE;
 end
 

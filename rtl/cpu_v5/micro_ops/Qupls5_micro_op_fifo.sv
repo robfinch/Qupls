@@ -32,7 +32,7 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
-// 17700 LUTs / 17300 FFs / 102 MHz
+// 17700 LUTs / 17200 FFs / 110 MHz
 // ============================================================================
 
 import const_pkg::*;
@@ -45,7 +45,7 @@ parameter MWIDTH = Qupls5_pkg::MWIDTH;
 parameter MAX_MICROOPS = 8;
 parameter MICROOPS_PER_INSTR = Qupls5_pkg::MICROOPS_PER_INSTR;
 parameter MICROOP_CACHE_SIZE = 4;
-parameter ROWS = 8;
+parameter ROWS = 4;
 input rst;
 input clk;
 // FIFO control and status
@@ -111,6 +111,7 @@ always_comb
 		$finish;
 	end
 
+
 initial begin
 	foreach (mem[n2])
 		for(n3 = 0; n3 < 16; n3 = n3 + 1)
@@ -120,8 +121,7 @@ end
 function isNop;
 input Qupls5_pkg::micro_op_t uop;
 begin
-	isNop = (uop.opcode==Qupls5_pkg::fnNop() && uop.Rd==6'd0 && uop.Rs1==6'd0 && uop.imm==34'd0) ||
-		uop.opcode==Qupls5_pkg::OP_PPC_NOP;
+	isNop = fnIsNop(uop);
 end
 endfunction
 

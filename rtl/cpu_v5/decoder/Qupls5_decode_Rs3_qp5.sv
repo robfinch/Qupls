@@ -38,7 +38,7 @@
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_decode_Rs3(om, instr, instr_raw, has_immc, Rs3, Rs3z);
+module Qupls5_decode_Rs3_qp5(om, instr, instr_raw, has_immc, Rs3, Rs3z);
 input Qupls5_pkg::operating_mode_t om;
 input Qupls5_pkg::micro_op_t instr;
 input [335:0] instr_raw;

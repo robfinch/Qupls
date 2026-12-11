@@ -1070,11 +1070,17 @@ begin
 	end
 end
 
+// ----------------------------------------------------------------------------
+// Clocking
+// ----------------------------------------------------------------------------
+
    // PLLE2_BASE: Base Phase Locked Loop (PLL)
    //             Artix-7
    // Xilinx HDL Language Template, version 2025.1
 wire CLKFBOUT;
-
+wire clk0,clk1,clk2,clk3;
+wire clk01,clk23;
+/*
 PLLE2_BASE #(
   .BANDWIDTH("OPTIMIZED"),  // OPTIMIZED, HIGH, LOW
   .CLKFBOUT_MULT(16),       // Multiply value for all CLKOUT, (2-64)
@@ -1084,9 +1090,9 @@ PLLE2_BASE #(
   .CLKOUT0_DIVIDE(16),			// 78.125 MHz
   .CLKOUT1_DIVIDE(20),			// 62 MHz
   .CLKOUT2_DIVIDE(8),				// 200 MHz
-  .CLKOUT3_DIVIDE(5),
-  .CLKOUT4_DIVIDE(5),
-  .CLKOUT5_DIVIDE(5),
+  .CLKOUT3_DIVIDE(32),			// 
+  .CLKOUT4_DIVIDE(64),
+  .CLKOUT5_DIVIDE(128),
   // CLKOUT0_DUTY_CYCLE - CLKOUT5_DUTY_CYCLE: Duty cycle for each CLKOUT (0.001-0.999).
   .CLKOUT0_DUTY_CYCLE(0.5),
   .CLKOUT1_DUTY_CYCLE(0.5),
@@ -1108,7 +1114,7 @@ PLLE2_BASE #(
 PLLE2_BASE_inst (
   // Clock Outputs: 1-bit (each) output: User configurable clock outputs
   .CLKOUT0(clk),   // 1-bit output: CLKOUT0
-  .CLKOUT1(dclk),  // 1-bit output: CLKOUT1
+  .CLKOUT1(),  // 1-bit output: CLKOUT1
   .CLKOUT2(clk2x), // 1-bit output: CLKOUT2
   .CLKOUT3(),   // 1-bit output: CLKOUT3
   .CLKOUT4(),   // 1-bit output: CLKOUT4
@@ -1123,6 +1129,34 @@ PLLE2_BASE_inst (
   // Feedback Clocks: 1-bit (each) input: Clock feedback ports
   .CLKFBIN(CLKFBOUT)    // 1-bit input: Feedback clock
 );
+*/
+assign clk = clk_i;
+assign dclk = clk_i;
+assign clk2x = clk_i;
+assign clk_locked = 1'b1;
+
+/*
+BUFGMUX_CTRL uclksel1 (
+  .O(clk01),   // 1-bit output: Clock output
+  .I0(clk0), // 1-bit input: Clock input (S=0)
+  .I1(clk1)), // 1-bit input: Clock input (S=1)
+  .S(1'b0)    // 1-bit input: Clock select
+);
+
+BUFGMUX_CTRL uclksel2 (
+  .O(clk23),   // 1-bit output: Clock output
+  .I0(clk2), // 1-bit input: Clock input (S=0)
+  .I1(clk3)), // 1-bit input: Clock input (S=1)
+  .S(1'b0)    // 1-bit input: Clock select
+);
+
+BUFGMUX_CTRL uclksel3 (
+  .O(clk),   // 1-bit output: Clock output
+  .I0(clk01), // 1-bit input: Clock input (S=0)
+  .I1(clk23)), // 1-bit input: Clock input (S=1)
+  .S(1'b0)    // 1-bit input: Clock select
+);
+*/
 
 always_comb
 	rst = rst_i | ~clk_locked;
@@ -3360,7 +3394,7 @@ cpu_types_pkg::checkpt_ndx_t cap_fuq_cp;
 wire cap_xpipe_full;
 
 // Look for queues containing values, and select from a queue using a rotating selector.
-// DEAD code
+
 generate begin : gFrqSelect
 	if (Qupls5_pkg::NFRQ > NREG_WPORTS)
 		Qupls5_frq_select
@@ -6540,7 +6574,7 @@ Qupls5_pkg::operand_t store_operi, store_opero, store_opero1;
 always_comb
 begin
 	store_operi = {$bits(Qupls5_pkg::operand_t){1'b0}};
-	store_operi.v = lsq[lsq_head.row][lsq_head.col].datav;
+	store_operi.v = store_opero.v;//lsq[lsq_head.row][lsq_head.col].datav;
 	store_operi.val = store_opero.val;
 	store_operi.flags = 8'h00;
 	store_operi.aRn = lsq[lsq_head.row][lsq_head.col].aRc;
@@ -6574,11 +6608,26 @@ uvLSsrcC
 	.oper_i(store_operi),
 	.oper_o(store_opero1),
 	.bypass_i({$bits(Qupls5_pkg::operand_t){1'b0}}),
-	.wp_hist_i(wp_tap)
+	.wp_hist_i()//wp_tap)
 );
 
+lsq_ndx_t lsndx;
+reg tlsndx;
 always_ff @(posedge clk)
-	store_opero <= store_opero1;
+	lsndx <= lsq_head;
+always_ff @(posedge clk)
+	tlsndx <= lsndx != lsq_head;
+
+always_ff @(posedge clk)
+if (rst)
+	store_opero <= {$bits(Qupls5_pkg::operand_t){1'b0}};
+else begin
+	if (!lsq[lsq_head.row][lsq_head.col].datav && lsq[lsq_head.row][lsq_head.col].v)
+		store_opero <= store_opero1;
+	// negative transition on datav means store is finished.
+	if (tlsndx)
+		store_opero <= {$bits(Qupls5_pkg::operand_t){1'b0}};
+end
 
 /*
 	.arn(arn),
@@ -7370,7 +7419,7 @@ else begin
 			*/
 			rob[agen0_id].done <= {VAL,VAL};
 			rob[agen0_id].out[0] <= {INV,INV};
-			agen0_idv <= INV;
+//			agen0_idv <= INV;
 		end
 		if (rob[agen0_rse.rndx].lsq) begin
 			rob[agen0_rse.rndx].done[0] <= 1'b1;
@@ -7950,6 +7999,7 @@ else begin
 			tBranchInvalidate(n3,robentry_cpydst[n3]);
 	end
 
+/* Dead code
 	// This bit to aid the scheduler. There are a lot of bits that must be true
 	// before an instruction can issue. These are pre-computed here to reduce the
 	// logic levels in the scheduler. It does add a cycle or two of latency, but 
@@ -7963,7 +8013,7 @@ else begin
 					rob[n3].cmt==2'b00
 				&& !robentry_stomp[n3]
 				&& !(&rob[n3].done)
-				&& (rob[n3].op.decbus.cpytgt ? (rob[n3].argT_v /*|| rob[g].op.nRt==9'd0*/) : rob[n3].all_args_valid && rob[n3].pred_bit)
+				&& (rob[n3].op.decbus.cpytgt ? (rob[n3].argT_v || rob[g].op.nRt==9'd0) : rob[n3].all_args_valid && rob[n3].pred_bit)
 				&& (rob[n3].op.decbus.mem ? !rob[n3].fc_dep : TRUE)
 				&& (Qupls5_pkg::SERIALIZE ? (rob[(n3+Qupls5_pkg::ROB_ENTRIES-1)%Qupls5_pkg::ROB_ENTRIES].done==2'b11 || rob[(n3+Qupls5_pkg::ROB_ENTRIES-1)%Qupls5_pkg::ROB_ENTRIES].v==INV) : 1'b1)
 				//&& !fnPriorFalsePred(g)
@@ -7984,7 +8034,7 @@ else begin
 				;
 		end
 	end
-
+*/
 	//  Adjust interrupt position to first micro-op of instruction
 	// Interrupts are not allowed in the middle of a micro-op stream for
 	// instructions.
@@ -8352,8 +8402,8 @@ always_ff @(posedge clk) begin: clock_n_debug
 	*/
 	if (1) begin	
 	$display("----- Physical Registers -----");
-	for (i=0; i< 511; i=i+8)
-		if (i < 64 || i >= 240 && i < 256)
+	for (i=0; i < 192; i=i+8)
+		if (i < 160)// || i >= 240 && i < 256)
 	    $display("%d: %h%c %d: %h%c %d: %h%c %d: %h%c %d: %h%c %d: %h%c %d: %h%c %d: %h%c #",
 	    	i[9:0]+10'd0, fnRegVal(i+0), gRAT.genblk1.fnPregv(i+0) ? "v" : " ",
 	    	i[9:0]+10'd1, fnRegVal(i+1), gRAT.genblk1.fnPregv(i+1) ? "v" : " ",
@@ -8457,10 +8507,10 @@ always_ff @(posedge clk) begin: clock_n_debug
 			rob[i].op.uop.opcode, 
 			rob[i].op.decbus.Rd, rob[i].op.nRd, rob[i].exc);
 		$display("Rs%d/%d %h%c Rs1%d/%d=%h %c Rs2%d/%d=%h %c Rs3%d/%d=%h %c I=%h %h.%h.%h cp:%h ins=%h #",
-			rob[i].op.decbus.Rd, rob[i].op.pRd, fnArchRegVal(rob[i].op.decbus.Rd), rob[i].argT_v?"v":" ",
-			rob[i].op.decbus.Rs1, rob[i].op.pRs1, fnArchRegVal(rob[i].op.decbus.Rs1), rob[i].argA_v?"v":" ",
-			rob[i].op.decbus.Rs2, rob[i].op.pRs2, fnArchRegVal(rob[i].op.decbus.Rs2), rob[i].argB_v?"v":" ",
-			rob[i].op.decbus.Rs3, rob[i].op.pRs3, fnArchRegVal(rob[i].op.decbus.Rs3), rob[i].argC_v?"v":" ",
+			rob[i].op.decbus.Rd, rob[i].op.pRd, fnRegVal(rob[i].op.pRd), rob[i].argT_v?"v":" ",
+			rob[i].op.decbus.Rs1, rob[i].op.pRs1, fnRegVal(rob[i].op.pRs1), rob[i].argA_v?"v":" ",
+			rob[i].op.decbus.Rs2, rob[i].op.pRs2, fnRegVal(rob[i].op.pRs2), rob[i].argB_v?"v":" ",
+			rob[i].op.decbus.Rs3, rob[i].op.pRs3, fnRegVal(rob[i].op.pRs3), rob[i].argC_v?"v":" ",
 			rob[i].op.decbus.immb,//argI,
 			rob[i].op.uop.stream.thread, rob[i].op.uop.stream.stream, rob[i].op.uop.ip,
 			rob[i].op.uop.checkpoint,
@@ -9320,8 +9370,6 @@ begin
 	fpu1_stomp <= FALSE;
 	dram0_stomp <= FALSE;
 	dram1_stomp <= FALSE;
-	agen0_idv <= INV;
-	agen1_idv <= INV;
 	stompstr <= "(stomped)";
 	no_stompstr <= "         ";
 	vgm <= 64'hFFFFFFFFFFFFFFFF;
@@ -9532,8 +9580,8 @@ begin
 		(fnSourceCiv(ins))
 		;
 	*/
-	rob[tail].could_issue <= FALSE;
-	rob[tail].could_issue_nm <= FALSE;
+//	rob[tail].could_issue <= FALSE;
+//	rob[tail].could_issue_nm <= FALSE;
 	// "static" fields, these fields remain constant after enqueue
 	rob[tail].grp <= grp;
 	rob[tail].brtgt <= Qupls5_pkg::fnTargetIP(robe.op.uop.ip,db.immc);

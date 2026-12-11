@@ -63,8 +63,8 @@ pregno_t [3:0] wrport_Rt2;
 // It takes three clocks to do a register read, so we do not want the valid 
 // bit setting to register as true for three clock cycles after the register
 // is updated.
-delay3 #(4) udly1 (.clk(clk), .ce(1'b1), .i(wrport_v), .o(wrport_v2));
-delay3 #($bits(pregno_t)*4) udly2 (.clk(clk), .ce(1'b1), .i(wrport_Rt), .o(wrport_Rt2));
+delay2 #(4) udly1 (.clk(clk), .ce(1'b1), .i(wrport_v), .o(wrport_v2));
+delay2 #($bits(pregno_t)*4) udly2 (.clk(clk), .ce(1'b1), .i(wrport_Rt), .o(wrport_Rt2));
 
 always_ff @(posedge clk)
 if (rst)
@@ -99,6 +99,10 @@ else begin
 			foreach (wr[n14]) begin
 				if (wr[n14])
 					reg_valid[prn[n14]] <= INV;
+				if (prn[n14]==10'd8) begin
+					$display("8 inv");
+					$finish;
+				end
 			end
 		end
 		

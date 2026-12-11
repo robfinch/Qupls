@@ -37,7 +37,7 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_decode_alu(instr, alu);
+module Qupls5_decode_alu_qp5(instr, alu);
 input Qupls5_pkg::micro_op_t instr;
 output alu;
 

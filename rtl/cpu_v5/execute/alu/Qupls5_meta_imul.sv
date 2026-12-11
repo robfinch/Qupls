@@ -91,7 +91,7 @@ genvar g,mm,xx;
 generate begin : g16
 	if (Qupls5_pkg::SUPPORT_PREC)
 	for (g = 0; g < WID/16; g = g + 1)
-		Qupls5_imul #(.WID(16)) uimul16
+		Qupls5_imul_qp5 #(.WID(16)) uimul16
 		(
 			.rst(rst),
 			.clk(clk),
@@ -112,7 +112,7 @@ endgenerate
 generate begin : g32
 	if (Qupls5_pkg::SUPPORT_PREC)
 	for (g = 0; g < WID/32; g = g + 1)
-		Qupls5_imul #(.WID(32)) uimul32
+		Qupls5_imul_qp5 #(.WID(32)) uimul32
 		(
 			.rst(rst),
 			.clk(clk),
@@ -133,7 +133,7 @@ endgenerate
 generate begin : g64
 	if (Qupls5_pkg::SUPPORT_PREC || WID==64)
 	for (g = 0; g < WID/64; g = g + 1)
-		Qupls5_imul #(.WID(64)) uimul64
+		Qupls5_imul_qp5 #(.WID(64)) uimul64
 		(
 			.rst(rst),
 			.clk(clk),
@@ -155,7 +155,7 @@ endgenerate
 generate begin : g128
 	if (WID==128)
 	for (g = 0; g < WID/128; g = g + 1)
-		Qupls5_imul #(.WID(128)) uimul128
+		Qupls5_imul_qp5 #(.WID(128)) uimul128
 		(
 			.rst(rst),
 			.clk(clk),

@@ -36,7 +36,7 @@
 
 import Qupls5_pkg::*;
 
-module Qupls5_decode_store(instr, store, vstore, vstore_ndx);
+module Qupls5_decode_store_qp5(instr, store, vstore, vstore_ndx);
 input Qupls5_pkg::micro_op_t instr;
 output store;
 output vstore;

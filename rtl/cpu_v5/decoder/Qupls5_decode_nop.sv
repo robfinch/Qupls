@@ -41,15 +41,6 @@ module Qupls5_decode_nop(instr, nop);
 input Qupls5_pkg::micro_op_t instr;
 output nop;
 
-function fnIsNop;
-input Qupls5_pkg::micro_op_t ir;
-begin
-	case(ir.opcode)
-	default:	fnIsNop = 1'b0;
-	endcase
-end
-endfunction
-
 assign nop = instr.v ? fnIsNop(instr) : TRUE;
 
 endmodule

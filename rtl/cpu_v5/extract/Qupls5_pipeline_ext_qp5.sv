@@ -37,14 +37,14 @@
 // Multiplex micro-code instructions into the instruction stream.
 // Modify instructions for register bit lists.
 //
-// 4000 LUTs / 4300 FFs / 250 MHz
+// 4600 LUTs / 3800 FFs / 235 MHz
 // ============================================================================
 
 import const_pkg::*;
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_pipeline_ext(rst_i, clk_i, en_i,
+module Qupls5_pipeline_ext_qp5(rst_i, clk_i, en_i,
 	kept_stream, stomp_ext, nop_o, carry_mod_fet, ssm_flag, hwipc_fet,
 	irq_fet, irq_in_fet, irq_sn_fet, ipl_fet, pt_ext, pt_dec, p_override, po_bno,
 	branchmiss, misspc_fet, flush_fet, active_irq_vector, irq_i,
@@ -58,6 +58,8 @@ module Qupls5_pipeline_ext(rst_i, clk_i, en_i,
 	alloc_chkpt, cndx, restore, rst_cp);
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 parameter THREADS = Qupls5_pkg::THREADS;
+parameter QP5 = Qupls5_pkg::QP5;
+parameter POW = Qupls5_pkg::POW;
 input rst_i;
 input clk_i;
 input irq_fet;
@@ -123,7 +125,7 @@ input restore;
 input checkpt_ndx_t rst_cp;
 
 genvar g;
-integer nn,hh,n1,n2,n3,n4,n5,n6,n7;
+integer nn,hh,n1,n2,n3,n4,n5,n6,n7,n8;
 reg [MWIDTH-1:0] next_alloc_chkpt;
 Qupls5_pkg::pc_address_ex_t [MWIDTH:0] pc_fet;
 Qupls5_pkg::pc_address_ex_t [MWIDTH-1:0] pc_ext;
@@ -133,21 +135,22 @@ cpu_types_pkg::seqnum_t irq_sn_ext;
 reg irq_ext;
 wire [5:0] jj;
 reg [5:0] kk;
-wire clk = clk_i;
 wire en = en_i;// & !mux_stallq;
 wire ls_bmf = ls_bmf_i;
 wire pack_regs = pack_regs_i;
 cpu_types_pkg::aregno_t regcnt;
 Qupls5_pkg::rob_entry_t [MWIDTH-1:0] ins_ext;
 Qupls5_pkg::rob_entry_t [MWIDTH-1:0] ins_fet;
-reg [255:0] ic_line_aligned;
-reg [255:0] prev_ic_line_aligned;
+reg [127:0] ic_line_aligned;
+reg [127:0] prev_ic_line_aligned;
 reg ld;
 reg [2:0] override_pos;
 reg p_overrided;
-reg [7:0] seq_num;
+reg [7:0] seqnum;
 checkpt_ndx_t next_checkpoint;
 checkpt_ndx_t rst_cp2;
+Qupls5_pkg::micro_op_t [MWIDTH-1:0] uop;
+reg prev_ssm_flag;
 
 wire [MWIDTH-1:0] bsr;
 wire [MWIDTH-1:0] jsr;
@@ -156,14 +159,36 @@ wire [MWIDTH-1:0] jmp;
 wire [MWIDTH-1:0] bcc;
 wire [MWIDTH-1:0] bcc_reg;
 wire [MWIDTH-1:0] rtd;
+wire [MWIDTH-1:0] sys;
 wire [MWIDTH-1:0] nop;
 reg bcr;
 reg [MWIDTH-1:0] nop_lead;	// NOP out leading instructions
 reg chgflow,chgflow0,chgflow1,chgflow2,chgflow3,chgflowi;
 reg p_override0123,p_override123,p_override23,p_override3;
+Qupls5_pkg::micro_op_t prev_xop;
+Qupls5_pkg::pc_address_ex_t prev_xop_addr;
+reg xop_v;
+reg p_override_dummy;
+reg [6:0] po_bno_dummy;
 
 
-delay2 #(.WID($bits(checkpt_ndx_t))) udly1 (.clk(clk), .ce(en), .i(rst_cp), .o(rst_cp2));
+delay2 #(.WID($bits(checkpt_ndx_t))) udly1 (.clk(clk_i), .ce(en), .i(rst_cp), .o(rst_cp2));
+
+always_ff @(posedge clk_i)
+if (rst_i)
+	seqnum <= 8'd0;
+else begin
+	if (en)
+		seqnum <= seqnum + MWIDTH;
+end
+
+always_ff @(posedge clk_i)
+if (rst_i)
+	prev_ssm_flag <= 1'b0;
+else begin
+	if (en)
+		prev_ssm_flag <= ssm_flag;
+end
 
 always_comb
 begin
@@ -173,7 +198,7 @@ begin
 	end
 end
 
-always_ff @(posedge clk)
+always_ff @(posedge clk_i)
 if (rst_i) begin
 	foreach(pc_ext[n6])
 		pc_ext[n6] <= fnRstIP();
@@ -189,14 +214,14 @@ reg [63:0] adr;
 always_comb 
 begin
 	adr = fnUcGetAddress(pc0_fet.cap);
-//	ic_line_aligned = {{16{fnRibo(fnNopInsn())}},cline_fet} >> {adr[5:2],5'd0};
-	ic_line_aligned = cline_fet >> {adr[5:2],5'd0};
+	ic_line_aligned = {{32{fnRibo(fnNopInsn())}},cline_fet} >> {adr[5:2],5'd0};
+//	ic_line_aligned = cline_fet;// >> {adr[3:2],5'd0};
 end
 
 Qupls5_pkg::pc_address_ex_t prev_pc0_fet;
 always_ff @(posedge clk_i)
 if (rst_i) begin
-	prev_ic_line_aligned <= 256'd0;
+	prev_ic_line_aligned <= 128'd0;
 	prev_pc0_fet <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
 end
 else begin
@@ -221,37 +246,12 @@ end
 always_comb
 	new_cline_ext = cline_ext_r != cline_ext;
 
-// Map instructions to micro-ops
-// Set instruction valid bit.
-
-Qupls5_pkg::rob_entry_t [MWIDTH-1:0] pr_ext;
-Qupls5_pkg::micro_op_t prev_xop;
-Qupls5_pkg::pc_address_ex_t prev_xop_addr;
-reg xop_v;
-
-Qupls5_ext_set_pr #(.MWIDTH(MWIDTH)) usetpr1
-(
-	.rst(rst_i),
-	.clk(clk_i),
-	.en(en),
-	.irq(irq_fet),
-	.stomp(stomp_ext),
-	.carry_mod(carry_mod_fet),
-	.prev_xop_v(xop_v),
-	.prev_xop(prev_xop),
-	.ic_line(ic_line_aligned[MWIDTH*32-1:0]),
-	.ssm_flag(ssm_flag),
-	.pc(pc_fet),
-	.pr(pr_ext)
-);
 
 /* Under construction
 reg [3:0] p_override1, p_override2;
 reg [4:0] po_bno1 [0:3];
 reg [4:0] po_bno2 [0:3];
 */
-reg p_override_dummy;
-reg [6:0] po_bno_dummy;
 
 /* under construction
 always_ff @(posedge clk_i)
@@ -291,11 +291,11 @@ reg jsrr0,jsrr1,jsrr2,jsrr3;
 reg jsri0,jsri1,jsri2,jsri3;
 reg jmpr0,jmpr1,jmpr2,jmpr3;
 reg jmpi0,jmpi1,jmpi2,jmpi3;
-Qupls5_pkg::pc_address_ex_t [MWIDTH-1:0] bsr_tgts,jsr_tgts,bcc_tgts,btgts;
+Qupls5_pkg::pc_address_ex_t [MWIDTH-1:0] bsr_tgts,jsr_tgts,bcc_tgts,btgts,sys_tgts;
 
 generate begin : gExtDecode
 	for (g = 0; g < MWIDTH; g = g + 1) begin
-		Qupls5_ext_decode usd1
+		Qupls5_ext_decode_qp5 usd1
 			(
 				.ip(pc_fet[g]),
 				.instr(fnRibo(ic_line_aligned[g*32+31:g*32])),
@@ -306,10 +306,12 @@ generate begin : gExtDecode
 				.bcc(bcc[g]),
 				.bcc_reg(bcc_reg[g]),
 				.rtd(rtd[g]),
+				.sys(sys[g]),
 				.nop(nop[g]),
 				.bsr_tgt(bsr_tgts[g]),
 				.jsr_tgt(jsr_tgts[g]),
-				.bcc_tgt(bcc_tgts[g])
+				.bcc_tgt(bcc_tgts[g]),
+				.sys_tgt(sys_tgts[g])
 			);
 			
 		always_comb
@@ -320,6 +322,7 @@ generate begin : gExtDecode
 			jmp[g]: btgts[g] = jsr_tgts[g];
 			bcc[g]: btgts[g] = bcc_tgts[g];
 			bcc_reg[g]: btgts[g] = pc_fet[g+1];
+			sys[g]:	btgts[g] = sys_tgts[g];
 			default:	btgts[g] = Qupls5_pkg::RSTPC;
 			endcase
 	end
@@ -340,10 +343,10 @@ assign jsrr1 = Qupls5_pkg::fnDecJsrr(ins_ext[1].op);
 assign jsrr2 = Qupls5_pkg::fnDecJsrr(ins_ext[2].op);
 assign jsrr3 = Qupls5_pkg::fnDecJsrr(ins_ext[3].op);
 
-assign chgflow0 = bsr[0] | jsr[0] | bcc[0] | bra[0] | jmp[0] | bcc_reg[0];
-assign chgflow1 = bsr[1] | jsr[1] | bcc[1] | bra[1] | jmp[1] | bcc_reg[1];
-assign chgflow2 = bsr[2] | jsr[2] | bcc[2] | bra[2] | jmp[2] | bcc_reg[2];
-assign chgflow3 = bsr[3] | jsr[3] | bcc[3] | bra[3] | jmp[3] | bcc_reg[3];
+assign chgflow0 = bsr[0] | jsr[0] | bcc[0] | bra[0] | jmp[0] | bcc_reg[0] | sys[0];
+assign chgflow1 = bsr[1] | jsr[1] | bcc[1] | bra[1] | jmp[1] | bcc_reg[1] | sys[1];
+assign chgflow2 = bsr[2] | jsr[2] | bcc[2] | bra[2] | jmp[2] | bcc_reg[2] | sys[2];
+assign chgflow3 = bsr[3] | jsr[3] | bcc[3] | bra[3] | jmp[3] | bcc_reg[3] | sys[3];
 assign chgflowi = irq_i > ipl_fet || irq_i==6'd63;
 assign chgflow = chgflow0|chgflow1|chgflow2|chgflow3 | chgflowi;
 
@@ -417,16 +420,17 @@ begin
 	end
 end
 
+// New checkpoints are needed only for conditional branches.
 always_comb
 begin
 	next_alloc_chkpt = 4'b0;
-	if (chgflow0|chgflowi)
+	if ((chgflow0|chgflowi) && (bcc[0]||bcc_reg[0]))
 		next_alloc_chkpt[0] = TRUE;
-	if (chgflow1)
+	if ((chgflow1) && (bcc[1]||bcc_reg[1]))
 		next_alloc_chkpt[1] = TRUE;
-	if (chgflow2)
+	if ((chgflow2) && (bcc[2]||bcc_reg[2]))
 		next_alloc_chkpt[2] = TRUE;
-	if (chgflow3)
+	if ((chgflow3) && (bcc[3]||bcc_reg[3]))
 		next_alloc_chkpt[3] = TRUE;
 end
 
@@ -490,7 +494,7 @@ else begin
 		po_bno[n7] = pc0_fet.stream.stream;
 end
 
-always_ff @(posedge clk)
+always_ff @(posedge clk_i)
 if (rst_i) begin
 	prev_xop <= {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	prev_xop_addr <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
@@ -499,8 +503,8 @@ else begin
 	if (en) begin
 		// If there was a XOP at the end of the previous bundle record for future
 		// use. Otherwise clear the XOP.
-		if (pr_ext[MWIDTH-1].op.uop.prefix && !chgflow) begin
-			prev_xop <= pr_ext[MWIDTH-1].op.uop;
+		if (uop[MWIDTH-1].prefix && !chgflow) begin
+			prev_xop <= uop[MWIDTH-1];
 			prev_xop_addr <= pc_fet[MWIDTH-1];
 		end
 		else begin
@@ -515,7 +519,7 @@ always_comb
 	xop_v = prev_xop_addr==pc_fet[0].cap.offset-4'd4 && prev_xop.prefix;
 
 reg [5:0] rstreg,resetreg;
-always_ff @(posedge clk)
+always_ff @(posedge clk_i)
 if (rst_i)
 	rstreg <= 6'd00;
 else begin
@@ -524,13 +528,17 @@ else begin
 	else if (en)
 		rstreg <= {rstreg,1'b0};
 end
-always_ff @(posedge clk)
+always_ff @(posedge clk_i)
 if (rst_i)
 	resetreg <= 6'h3f;
 else begin
 	if (en)
 		resetreg <= {resetreg,1'b0};
 end
+
+always_comb
+	for (n8 = 0; n8 < MWIDTH; n8 = n8+1)
+		uop[n8] = Qupls5_pkg::fnMapRawToUop(fnRibo(32'(ic_line_aligned[MWIDTH*32-1:0] >> {n8[2:0],5'b0})));
 
 // Set the pipeline register.
 // On reset the pipeline is loaded with NOPs. Otherwise it is advanced based on
@@ -539,10 +547,8 @@ end
 // Invalidating the pipeline here is simple because there have been no renamed
 // registers assigned. Therefore, we can just mark invalidated by setting the
 // done and stomp status.
-always_ff @(posedge clk)
+always_ff @(posedge clk_i)
 if (rst_i) begin
-    n2 = 0;
-	seq_num <= 8'd0;
 	pg_ext <= {$bits(Qupls5_pkg::pipeline_group_reg_t){1'b0}};
 	foreach (pg_ext.pr[n2])
 		pg_ext.pr[n2] <= fnROBNop();
@@ -551,91 +557,147 @@ end
 else begin
 	if (en) begin
 		pg_ext <= {$bits(Qupls5_pkg::pipeline_group_reg_t){1'b0}};
-		pg_ext.flush <= flush_fet;
 		// Fill in the header.
-		pg_ext.hdr <= {$bits(Qupls5_pkg::pipeline_group_hdr_t){1'b0}};
 		pg_ext.hdr.v <= !stomp_ext;
 		pg_ext.hdr.irq_sn <= irq_sn_ext;
 		pg_ext.hdr.irq <= irq_in_ext;
 		pg_ext.hdr.old_ipl <= ipl_ext;
 		pg_ext.hdr.hwi <= irq_ext;
-		pg_ext.hdr.sn <= seq_num;
-		seq_num <= seq_num + 2'd1;
-		// Fill in the pipeline slots.
-		foreach (pg_ext.pr[n2]) begin
-			if (resetreg[1])
-				pg_ext.pr[n2] <= fnROBNop();
-			else begin
-				pg_ext.pr[n2] <= pr_ext[n2];	
-				pg_ext.pr[n2].ip_stream <= pc0_fet.stream;
-				if (stomp_ext || (branch_resolved && (pc0_fet.stream.thread == live_stream.thread && pc0_fet.stream.stream != live_stream.stream))) begin
+		pg_ext.hdr.sn <= seqnum;
+		// Allow only one instruction through when single stepping.
+		// ToDo: fix single stepping to allow prefixes.
+		if (ssm_flag & ~prev_ssm_flag) begin
+			pg_ext.pr[0].op.uop.seqnum <= seqnum;
+			pg_ext.pr[0].op.cli <= pc_fet[0].cap.offset[6:0];
+			pg_ext.pr[0].op.uop <= uop[0];
+			pg_ext.pr[0].op.uop.ip = fnUcGetAddress(pc_fet[0].cap);
+			for (n1 = 1; n1 < MWIDTH; n1 = n1 + 1) begin
+				pg_ext.pr[n1] <= fnROBNop();
+				pg_ext.pr[n1].op.uop.seqnum <= seqnum + n1;
+				pg_ext.pr[n1].op.ssm <= TRUE;
+				pg_ext.pr[n1].op.uop.stream <= pc_fet[n1].stream.stream;
+				pg_ext.pr[n1].op.uop.ip = fnUcGetAddress(pc_fet[0].cap) + (n1*4);
+			end
+		end
+		else if (ssm_flag) begin
+			for (n1 = 0; n1 < MWIDTH; n1 = n1 + 1) begin
+				pg_ext.pr[n1] <= fnROBNop();
+				pg_ext.pr[n1].op.uop.seqnum <= seqnum + n1;
+				pg_ext.pr[n1].op.ssm <= TRUE;
+				pg_ext.pr[n1].op.uop.stream <= pc_fet[n1].stream.stream;
+			end
+		end
+		else begin
+			pg_ext.flush <= flush_fet;
+			// Fill in the pipeline slots.
+			for (n2 = 0; n2 < MWIDTH; n2 = n2 + 1) begin
+				if (resetreg[1])
+					pg_ext.pr[n2] <= fnROBNop();
+				else begin
+					pg_ext.pr[n2] <= {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
+					pg_ext.pr[n2].v <= VAL;
+					pg_ext.pr[n2].wh <= n1;
+					pg_ext.pr[n2].this_ndx <= 6'd0;
+					pg_ext.pr[n2].pghn <= 5'd0;
+					pg_ext.pr[n2].pghn_irq <= 5'd0;
+					pg_ext.pr[n2].eip_offs <= n2*4;
+					pg_ext.pr[n2].predrndx <= 6'd63;
+					pg_ext.pr[n2].lsqndx <= 6'd63;
+					pg_ext.pr[n2].brtgt <= Qupls5_pkg::RSTPC;
+					pg_ext.pr[n2].exc <= Qupls5_pkg::FLT_NONE;
+					pg_ext.pr[n2].om <= Qupls5_pkg::OM_SECURE;
+					pg_ext.pr[n2].op.cli <= fnUcGetAddress(pc_fet[0].cap) + (n2 * 4);
+					tCopyUop(n2,uop[n2]);
+					pg_ext.pr[n2].op.uop.v <= VAL;
+					pg_ext.pr[n2].op.uop.seqnum <= seqnum + n2;
+					pg_ext.pr[n2].op.uop.ip <= fnUcGetAddress(pc_fet[0].cap) + (n2 * 4);
+					pg_ext.pr[n2].op.uop.stream <= pc_fet[n2].stream;
+					pg_ext.pr[n2].done <= 2'b00;
+					pg_ext.pr[n2].stomped <= FALSE;
+					pg_ext.pr[n2].op.decbus.cause <= Qupls5_pkg::FLT_NONE;
+
+					if (stomp_ext || (branch_resolved && (pc_fet[n2].stream.thread == live_stream.thread && pc_fet[n2].stream.stream != live_stream.stream))) begin
+						pg_ext.pr[n2].done <= 2'b11;
+						pg_ext.pr[n2].op.v <= INV;
+					end
+					else begin
+						pg_ext.pr[n2].done <= 2'b00;
+						pg_ext.pr[n2].op.v <= VAL;
+					end
+				end
+				pg_ext.hdr.bt[n2] <= takb_fet[n2];
+				pg_ext.pr[n2].op.bt <= takb_fet[n2];
+				pg_ext.pr[n2].op.decbus.cause <= Qupls5_pkg::FLT_NONE;
+				if (stomp_ext || nop_lead[n2] || nop[n2] || bra[n2] || jmp[n2])
 					pg_ext.pr[n2].done <= 2'b11;
-					pg_ext.pr[n2].op.v <= INV;
+				pg_ext.pr[n2].wh <= n2;
+				pg_ext.pr[n2].op.uop.stream <= pc_fet[n2].stream;
+				// Point the EIP to the previous instruction if it was a prefix instruction.
+				// Should maybe use capability for EIP.
+				if (n2==0) begin
+					if (xop_v)
+						pg_ext.pr[n2].eip_offs <= -5'd4;//(n2*6);
+					else
+						pg_ext.pr[n2].eip_offs <= 5'd0;//(n2*6);
 				end
 				else begin
-					pg_ext.pr[n2].done <= 2'b00;
-					pg_ext.pr[n2].op.v <= VAL;
+					if (uop[n2-1].prefix)
+						pg_ext.pr[n2].eip_offs <= -5'd4;//(n2*6);
+					else
+						pg_ext.pr[n2].eip_offs <= 5'd0;//(n2*6);
 				end
-			end
-			pg_ext.hdr.bt[n2] <= takb_fet[n2];
-			pg_ext.pr[n2].op.bt <= takb_fet[n2];
-			pg_ext.pr[n2].op.decbus.cause <= Qupls5_pkg::FLT_NONE;
-			if (stomp_ext || nop_lead[n2] || nop[n2] || bra[n2] || jmp[n2])
-				pg_ext.pr[n2].done <= 2'b11;
-			pg_ext.pr[n2].wh <= n2;
-			pg_ext.pr[n2].ip_stream <= pc_fet[n2].stream;
-			// Point the EIP to the previous instruction if it was a prefix instruction.
-			// Should maybe use capability for EIP.
-			if (n2==0) begin
-				if (xop_v)
-					pg_ext.pr[n2].eip_offs <= -5'd4;//(n2*6);
-				else
-					pg_ext.pr[n2].eip_offs <= 5'd0;//(n2*6);
-			end
-			else begin
-				if (pr_ext[n2-1].op.uop.prefix)
-					pg_ext.pr[n2].eip_offs <= -5'd4;//(n2*6);
-				else
-					pg_ext.pr[n2].eip_offs <= 5'd0;//(n2*6);
-			end
-			// Branches need to set the pipeline invalid if the instruction stream
-			// does not match the one resolved to be active. Note the thread must
-			// also match. If the stream is for a different thread we do not want to
-			// invalidate.
-			if (branch_resolved &&
-				pc_fet[n2].stream.thread==live_stream.thread && pc_fet[n2].stream.stream != live_stream.stream) begin
-				tBranchStomp(n2);
-			end
-			// Jumps and branches are done as they do not need to update the regfile.
-			// They are also resolved already as they are unconditional.
-			else begin
-				if (bra[n2]|jmp[n2])
+				// Branches need to set the pipeline invalid if the instruction stream
+				// does not match the one resolved to be active. Note the thread must
+				// also match. If the stream is for a different thread we do not want to
+				// invalidate.
+				if (branch_resolved &&
+					pc_fet[n2].stream.thread==live_stream.thread && pc_fet[n2].stream.stream != live_stream.stream) begin
 					tBranchStomp(n2);
-				else if (nop[n2])
-					tNopStomp(n2,pg_ext,pg_ext);
-			// Exception earlier in the pipeline? (Bad IP detected in BTB)
-			// Consume the exception.
-			// We want this last in the priority tree, as if the instruction stream
-			// got invalidated (stomp or branch) then we do not care about this
-			// exception.
-				else if (excv_i) begin
-					pg_ext.pr[n2].excv <= VAL;
-					pg_ext.pr[n2].exc <= exc_i;
-					pg_ext.pr[n2].stomped <= TRUE;
-					pg_ext.pr[n2].done <= 2'b11;
-					pg_ext.pr[n2].op.v <= 1'b0;
 				end
+				// Jumps and branches are done as they do not need to update the regfile.
+				// They are also resolved already as they are unconditional.
+				else begin
+					if (bra[n2]|jmp[n2])
+						tBranchStomp(n2);
+					else if (nop[n2])
+						tNopStomp(n2,pg_ext,pg_ext);
+				// Exception earlier in the pipeline? (Bad IP detected in BTB)
+				// Consume the exception.
+				// We want this last in the priority tree, as if the instruction stream
+				// got invalidated (stomp or branch) then we do not care about this
+				// exception.
+					else if (excv_i) begin
+						pg_ext.pr[n2].excv <= VAL;
+						pg_ext.pr[n2].exc <= exc_i;
+						pg_ext.pr[n2].stomped <= TRUE;
+						pg_ext.pr[n2].done <= 2'b11;
+						pg_ext.pr[n2].op.v <= 1'b0;
+					end
+				end
+				// Stomp on instructions following the one causing a change of flow.
+				// If it is an unconditional branch we will always stomp on following
+				// instructions. If it is a conditional branch instructions will be
+				// stomped on only if the branch is predicted taken.
+				if (override_pos != 3'd7 && n2 > override_pos && p_override && (!bcc[override_pos] ||
+					takb_fet[override_pos])) begin
+					tBranchStomp(n2);
+				end
+				pg_ext.pr[n2].op.uop.stream <= pc_fet[n2].stream;
+				pg_ext.pr[n2].op.uop.ip <= fnUcGetAddress(pc_fet[n2].cap);
 			end
-			// Stomp on instructions following the one causing a change of flow.
-			// If it is an unconditional branch we will always stomp on following
-			// instructions. If it is a conditional branch instructions will be
-			// stomped on only if the branch is predicted taken.
-			if (override_pos != 3'd7 && n2 > override_pos && p_override && (!bcc[override_pos] ||
-				takb_fet[override_pos])) begin
-				tBranchStomp(n2);
+		end
+		if (prev_xop.prefix && xop_v)
+			tPrefix(prev_xop,0);
+		// Fuse a prefix into the next instruction.
+		for (n1 = 0; n1 < MWIDTH; n1 = n1 + 1) begin
+			if (n1 < MWIDTH-1 && uop[n1].prefix) begin
+				tPrefix(uop[n1],n1+1);
+				pg_ext.pr[n1].done <= 2'b11;
 			end
-			pg_ext.pr[n2].op.uop.stream <= pc_fet[n2].stream;
-			pg_ext.pr[n2].op.uop.ip <= fnUcGetAddress(pc_fet[n2].cap);
+			// Prefix was last in bundle. Cannot fuse into next, but it will be
+			// fetched for the next bundle. So, just mark done in this bundle.
+			else if (uop[n1].prefix)
+				pg_ext.pr[n1].done <= 2'b11;
 		end
 		// Currently only one checkpoint is supported for an instruction group.
 		begin
@@ -668,6 +730,18 @@ else begin
 				next_checkpoint <= cndx[3];
 			end
 		end
+		// If an NMI or IRQ is happening, invalidate instruction and mark as
+		// interrupted by external hardware.
+		if (!(!(irq_fet) && !stomp_ext && !(ssm_flag && !(ssm_flag && !prev_ssm_flag)))) begin
+			pg_ext.pr[0].v <= INV;
+			pg_ext.pr[0].done <= 2'b11;
+		end
+		for (n4 = 1; n4 < MWIDTH; n4 = n4 + 1)
+			if (!(!irq_fet && !stomp_ext && !ssm_flag)) begin
+				pg_ext.pr[n4].v <= INV;
+				pg_ext.pr[n4].done <= 2'b11;
+			end
+		pg_ext.pr[0].op.carry_mod <= carry_mod_fet;
 	end
 end
 
@@ -676,13 +750,13 @@ always_comb
 
 // Advance the IRQ signals in the pipeline.
 // These could maybe be moved into the pipeline group register.
-always_ff @(posedge clk) if (rst_i) irq_sn_ext <= {$bits(cpu_types_pkg::seqnum_t){1'b0}}; else if (en) irq_sn_ext <= irq_sn_fet;
-always_ff @(posedge clk) if (rst_i) irq_in_ext <= {$bits(Qupls5_pkg::irq_info_packet_t){1'b0}}; else if (en) irq_in_ext <= irq_in_fet;
-always_ff @(posedge clk) if (rst_i) irq_ext <= 1'b0; else if (en) irq_ext <= irq_fet;
-always_ff @(posedge clk) if (rst_i) ipl_ext <= 6'd0; else if (en) ipl_ext <= ipl_fet;
-always_ff @(posedge clk) if (rst_i) nop_o <= TRUE; else if (en) nop_o <= stomp_ext;
+always_ff @(posedge clk_i) if (rst_i) irq_sn_ext <= {$bits(cpu_types_pkg::seqnum_t){1'b0}}; else if (en) irq_sn_ext <= irq_sn_fet;
+always_ff @(posedge clk_i) if (rst_i) irq_in_ext <= {$bits(Qupls5_pkg::irq_info_packet_t){1'b0}}; else if (en) irq_in_ext <= irq_in_fet;
+always_ff @(posedge clk_i) if (rst_i) irq_ext <= 1'b0; else if (en) irq_ext <= irq_fet;
+always_ff @(posedge clk_i) if (rst_i) ipl_ext <= 6'd0; else if (en) ipl_ext <= ipl_fet;
+always_ff @(posedge clk_i) if (rst_i) nop_o <= TRUE; else if (en) nop_o <= stomp_ext;
 
-always_ff @(posedge clk)
+always_ff @(posedge clk_i)
 if (rst_i)
 	uop_num_ext <= 3'b0;
 else begin
@@ -690,7 +764,7 @@ else begin
 		uop_num_ext <= uop_num_fet;
 end
 
-always_ff @(posedge clk)
+always_ff @(posedge clk_i)
 if (rst_i)
 	pt_dec <= 4'h0;
 else begin
@@ -701,7 +775,7 @@ end
 // We just want p_override to pulse for long enough that the new address is set
 // in the BTB. This is the next pipeline advance.
 // Produce this signal locally.
-always_ff @(posedge clk)
+always_ff @(posedge clk_i)
 if (rst_i)
 	p_overrided <= TRUE;
 else begin
@@ -719,6 +793,44 @@ always_comb
 		pc_fet[0].stream==pg_ext.hdr.ip.stream) && !p_overrided;
 always_comb
 	do_stomp = p_override & ~bcr;
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// Helper tasks
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+task tPrefix;
+input Qupls5_pkg::micro_op_t prefix;
+input integer ndx;
+begin
+	case(prefix.opcode)
+	Qupls5_pkg::OP_EXTOP:
+	begin
+		pg_ext.pr[ndx].op.uop.Rs3 = prefix.Rs3;
+		pg_ext.pr[ndx].op.uop.Rs4 = prefix.Rs4;
+		pg_ext.pr[ndx].op.uop.vlen = prefix.vlen;
+		pg_ext.pr[ndx].op.uop.vn[3:2] = prefix.vn[3:2];
+		pg_ext.pr[ndx].op.uop.sc = prefix.sc;
+		pg_ext.pr[ndx].op.uop.op3 = prefix.op3;
+		pg_ext.pr[ndx].op.uop.ms[3:2] = prefix.ms[3:2];
+		pg_ext.pr[ndx].op.uop.src[2] = prefix.src[2];
+		pg_ext.pr[ndx].op.uop.src[4] = prefix.src[4];
+	end
+	Qupls5_pkg::OP_NDX:
+	begin
+		pg_ext.pr[ndx].op.uop.Rs2 = prefix.Rs2;
+		pg_ext.pr[ndx].op.uop.Rs3 = prefix.Rs3;
+		pg_ext.pr[ndx].op.uop.vlen = prefix.vlen;
+		pg_ext.pr[ndx].op.uop.vn[2:1] = prefix.vn[2:1];
+		pg_ext.pr[ndx].op.uop.sc = prefix.sc;
+		pg_ext.pr[ndx].op.uop.op3 = prefix.op3;
+		pg_ext.pr[ndx].op.uop.ms[2:1] = prefix.ms[2:1];
+		pg_ext.pr[ndx].op.uop.src[1] = prefix.src[1];
+		pg_ext.pr[ndx].op.uop.src[2] = prefix.src[2];
+	end
+	default:	;
+	endcase
+end
+endtask
 
 task tBranchStomp;
 input integer n2;
@@ -745,6 +857,40 @@ begin
 	pg_ext_o.pr[n2].op.excv <= INV;
 	pg_ext_o.pr[n2].done <= 2'b11;
 	pg_ext_o.pr[n2].op.v <= 1'b0;
+end
+endtask
+
+task tCopyUop;
+input integer nn;
+input Qupls5_pkg::micro_op_t uop;
+begin
+	pg_ext.pr[nn].op.uop.exc <= Qupls5_pkg::FLT_NONE;
+	pg_ext.pr[nn].op.uop.lead <= uop.lead;
+	pg_ext.pr[nn].op.uop.last <= uop.last;
+	pg_ext.pr[nn].op.uop.num <= uop.num;
+	pg_ext.pr[nn].op.uop.vlen <= uop.vlen;
+	pg_ext.pr[nn].op.uop.ble <= uop.ble;
+	pg_ext.pr[nn].op.uop.byteno <= uop.byteno;
+	pg_ext.pr[nn].op.uop.imm <= uop.imm;
+	pg_ext.pr[nn].op.uop.prefix <= uop.prefix;
+	pg_ext.pr[nn].op.uop.inc <= uop.inc;
+	pg_ext.pr[nn].op.uop.iprel <= uop.iprel;
+	pg_ext.pr[nn].op.uop.sc <= uop.sc;
+	pg_ext.pr[nn].op.uop.prc <= uop.prc;
+	pg_ext.pr[nn].op.uop.ms <= uop.ms;
+	pg_ext.pr[nn].op.uop.Rm <= uop.Rm;
+	pg_ext.pr[nn].op.uop.Rs4 <= uop.Rs4;
+	pg_ext.pr[nn].op.uop.Rs3 <= uop.Rs3;
+	pg_ext.pr[nn].op.uop.Rs2 <= uop.Rs2;
+	pg_ext.pr[nn].op.uop.Rs1 <= uop.Rs1;
+	pg_ext.pr[nn].op.uop.Rd <= uop.Rd;
+	pg_ext.pr[nn].op.uop.vn <= uop.vn;
+	pg_ext.pr[nn].op.uop.src <= uop.src;
+	pg_ext.pr[nn].op.uop.dst <= uop.dst;
+	pg_ext.pr[nn].op.uop.rmd <= uop.rmd;
+	pg_ext.pr[nn].op.uop.op3 <= uop.op3;
+	pg_ext.pr[nn].op.uop.func <= uop.func;
+	pg_ext.pr[nn].op.uop.opcode <= uop.opcode;
 end
 endtask
 

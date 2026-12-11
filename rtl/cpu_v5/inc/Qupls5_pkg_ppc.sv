@@ -2546,8 +2546,8 @@ typedef struct packed {
 	cpu_types_pkg::pregno_t updDreg;
 	*/
 	logic all_args_valid;			// 1 if all args are valid
-	logic could_issue;				// 1 if instruction ready to issue
-	logic could_issue_nm;			// 1 if instruction ready to issue NOP
+//	logic could_issue;				// 1 if instruction ready to issue
+//	logic could_issue_nm;			// 1 if instruction ready to issue NOP
 	logic prior_sync;					// 1 if instruction has sync prior to it
 	logic prior_fc;						// 1 if instruction has fc prior to it
 	/*

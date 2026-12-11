@@ -43,6 +43,8 @@ module Qupls5_expipe45(rst, clk, clk3x, idle, stomp, rse_i, rse_o, rm, ddc,
 	z, cptgt, o, flags_o, sto, ust, otag, we_o, done, excv, exc,
 	tlb_v, adr, adrv, agen_v, agen_rse, stall,
 	mem_rse_i, mem_done_i, mem_res_i, mem_flags_i);
+parameter QP5 = Qupls5_pkg::QP5;
+parameter POW = Qupls5_pkg::POW;
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
 parameter SUPPORT_VECTOR = Qupls5_pkg::SUPPORT_VECTOR;
 parameter SUPPORT_GRAPHICS = Qupls5_pkg::SUPPORT_GRAPHICS;
@@ -456,101 +458,163 @@ begin
 	done64 = FALSE;
 	exc64 = {8{Qupls5_pkg::FLT_NONE}};
 	flags_o = 8'h00;
-	case(ir.opcode)
-	Qupls5_pkg::OP_PPC_ADDI,Qupls5_pkg::OP_PPC_ADDIS,
-	Qupls5_pkg::OP_PPC_ANDI,Qupls5_pkg::OP_PPC_ANDIS,
-	Qupls5_pkg::OP_PPC_ORI,Qupls5_pkg::OP_PPC_ORIS,
-	Qupls5_pkg::OP_PPC_XORI,Qupls5_pkg::OP_PPC_XORIS:
-		begin
-			done64 = TRUE;
-			o1 = alu_o64;
-			flags_o = alu_flags;
-			exc64 = {8{alu_exc[7:0]}};
-		end
-	Qupls5_pkg::OP_31:
-		begin
-			case(ir.func)
-			Qupls5_pkg::FN31_DIVWEU,
-			Qupls5_pkg::FN31_DIVWE,
-			Qupls5_pkg::FN31_DIVWU,
-			Qupls5_pkg::FN31_DIVW,
-			Qupls5_pkg::FN31_DIVWEUO,
-			Qupls5_pkg::FN31_DIVWEO,
-			Qupls5_pkg::FN31_DIVWUO,
-			Qupls5_pkg::FN31_DIVWO:
-				begin
-					o1 = idiv_o;
-					flags_o = idiv_flags;
-					done64 = idiv_done;
-					exc64 = {8{div_exc[7:0]}};
-				end
-			Qupls5_pkg::FN31_LDX,
-			Qupls5_pkg::FN31_LWZX,
-			Qupls5_pkg::FN31_LDUX,
-			Qupls5_pkg::FN31_LWZUX,
-			Qupls5_pkg::FN31_LBZX,
-			Qupls5_pkg::FN31_LBZUX,
-			Qupls5_pkg::FN31_LHZX,
-			Qupls5_pkg::FN31_LHZUX,
-			Qupls5_pkg::FN31_LWAX,
-			Qupls5_pkg::FN31_LHAX,
-			Qupls5_pkg::FN31_LWAUX,
-			Qupls5_pkg::FN31_LHAUX,
-			Qupls5_pkg::FN31_STBX,
-			Qupls5_pkg::FN31_STHX,
-			Qupls5_pkg::FN31_STWX,
-			Qupls5_pkg::FN31_STDX,
-			Qupls5_pkg::FN31_STBUX,
-			Qupls5_pkg::FN31_STHUX,
-			Qupls5_pkg::FN31_STWUX,
-			Qupls5_pkg::FN31_STDUX:
-				begin
-					o1 = mem_res_i;
-					done64 = mem_done_i;
-				end
-			default:
-				begin
-					done64 = TRUE;
-					o1 = alu_o64;
-					flags_o = alu_flags;
-					if (rse_o.v)
-						exc64 = {8{alu_exc[7:0]}};
-				end
-			endcase
-		end
-	Qupls5_pkg::OP_PPC_LBZ,
-	Qupls5_pkg::OP_PPC_LHZ,
-	Qupls5_pkg::OP_PPC_LHA,
-	Qupls5_pkg::OP_PPC_LWZ,
-	Qupls5_pkg::OP_PPC_LWA,
-	Qupls5_pkg::OP_PPC_LBZU,
-	Qupls5_pkg::OP_PPC_LHZU,
-	Qupls5_pkg::OP_PPC_LHAU,
-	Qupls5_pkg::OP_PPC_LWZU:
-		begin
-			o1 = mem_res_i;
-			done64 = mem_done_i;
-		end
-	Qupls5_pkg::OP_PPC_STB,
-	Qupls5_pkg::OP_PPC_STH,
-	Qupls5_pkg::OP_PPC_STW,
-	Qupls5_pkg::OP_PPC_STD,
-	Qupls5_pkg::OP_PPC_STBU,
-	Qupls5_pkg::OP_PPC_STHU,
-	Qupls5_pkg::OP_PPC_STWU:
-		begin
-			o1 = value_zero;
-			done64 = mem_done_i;
-		end
-	default:
-		begin
-			o1 = alu_o64;
-			flags_o = alu_flags;
-			if (rse_o.v)
+	if (POW)
+		case(ir.opcode)
+		Qupls5_pkg::OP_PPC_ADDI,Qupls5_pkg::OP_PPC_ADDIS,
+		Qupls5_pkg::OP_PPC_ANDI,Qupls5_pkg::OP_PPC_ANDIS,
+		Qupls5_pkg::OP_PPC_ORI,Qupls5_pkg::OP_PPC_ORIS,
+		Qupls5_pkg::OP_PPC_XORI,Qupls5_pkg::OP_PPC_XORIS:
+			begin
+				done64 = TRUE;
+				o1 = alu_o64;
+				flags_o = alu_flags;
 				exc64 = {8{alu_exc[7:0]}};
-			done64 = TRUE;
-		end
-	endcase
+			end
+		Qupls5_pkg::OP_31:
+			begin
+				case(ir.func)
+				Qupls5_pkg::FN31_DIVWEU,
+				Qupls5_pkg::FN31_DIVWE,
+				Qupls5_pkg::FN31_DIVWU,
+				Qupls5_pkg::FN31_DIVW,
+				Qupls5_pkg::FN31_DIVWEUO,
+				Qupls5_pkg::FN31_DIVWEO,
+				Qupls5_pkg::FN31_DIVWUO,
+				Qupls5_pkg::FN31_DIVWO:
+					begin
+						o1 = idiv_o;
+						flags_o = idiv_flags;
+						done64 = idiv_done;
+						exc64 = {8{div_exc[7:0]}};
+					end
+				Qupls5_pkg::FN31_LDX,
+				Qupls5_pkg::FN31_LWZX,
+				Qupls5_pkg::FN31_LDUX,
+				Qupls5_pkg::FN31_LWZUX,
+				Qupls5_pkg::FN31_LBZX,
+				Qupls5_pkg::FN31_LBZUX,
+				Qupls5_pkg::FN31_LHZX,
+				Qupls5_pkg::FN31_LHZUX,
+				Qupls5_pkg::FN31_LWAX,
+				Qupls5_pkg::FN31_LHAX,
+				Qupls5_pkg::FN31_LWAUX,
+				Qupls5_pkg::FN31_LHAUX,
+				Qupls5_pkg::FN31_STBX,
+				Qupls5_pkg::FN31_STHX,
+				Qupls5_pkg::FN31_STWX,
+				Qupls5_pkg::FN31_STDX,
+				Qupls5_pkg::FN31_STBUX,
+				Qupls5_pkg::FN31_STHUX,
+				Qupls5_pkg::FN31_STWUX,
+				Qupls5_pkg::FN31_STDUX:
+					begin
+						o1 = mem_res_i;
+						done64 = mem_done_i;
+					end
+				default:
+					begin
+						done64 = TRUE;
+						o1 = alu_o64;
+						flags_o = alu_flags;
+						if (rse_o.v)
+							exc64 = {8{alu_exc[7:0]}};
+					end
+				endcase
+			end
+		Qupls5_pkg::OP_PPC_LBZ,
+		Qupls5_pkg::OP_PPC_LHZ,
+		Qupls5_pkg::OP_PPC_LHA,
+		Qupls5_pkg::OP_PPC_LWZ,
+		Qupls5_pkg::OP_PPC_LWA,
+		Qupls5_pkg::OP_PPC_LBZU,
+		Qupls5_pkg::OP_PPC_LHZU,
+		Qupls5_pkg::OP_PPC_LHAU,
+		Qupls5_pkg::OP_PPC_LWZU:
+			begin
+				o1 = mem_res_i;
+				done64 = mem_done_i;
+			end
+		Qupls5_pkg::OP_PPC_STB,
+		Qupls5_pkg::OP_PPC_STH,
+		Qupls5_pkg::OP_PPC_STW,
+		Qupls5_pkg::OP_PPC_STD,
+		Qupls5_pkg::OP_PPC_STBU,
+		Qupls5_pkg::OP_PPC_STHU,
+		Qupls5_pkg::OP_PPC_STWU:
+			begin
+				o1 = value_zero;
+				done64 = mem_done_i;
+			end
+		default:
+			begin
+				o1 = alu_o64;
+				flags_o = alu_flags;
+				if (rse_o.v)
+					exc64 = {8{alu_exc[7:0]}};
+				done64 = TRUE;
+			end
+		endcase
+	else
+		case(ir.opcode)
+		Qupls5_pkg::OP_ADDI,
+		Qupls5_pkg::OP_ANDI,
+		Qupls5_pkg::OP_ORI,
+		Qupls5_pkg::OP_XORI:
+			begin
+				done64 = TRUE;
+				o1 = alu_o64;
+				flags_o = alu_flags;
+				exc64 = {8{alu_exc[7:0]}};
+			end
+		Qupls5_pkg::OP_R3O:
+			begin
+				case(ir.func)
+				Qupls5_pkg::FN_DIV,
+				Qupls5_pkg::FN_DIVU:
+					begin
+						o1 = idiv_o;
+						flags_o = idiv_flags;
+						done64 = idiv_done;
+						exc64 = {8{div_exc[7:0]}};
+					end
+				default:
+					begin
+						done64 = TRUE;
+						o1 = alu_o64;
+						flags_o = alu_flags;
+						if (rse_o.v)
+							exc64 = {8{alu_exc[7:0]}};
+					end
+				endcase
+			end
+		Qupls5_pkg::OP_LDB,
+		Qupls5_pkg::OP_LDBU,
+		Qupls5_pkg::OP_LDW,
+		Qupls5_pkg::OP_LDWU,
+		Qupls5_pkg::OP_LDT,
+		Qupls5_pkg::OP_LDTU,
+		Qupls5_pkg::OP_LDO:
+			begin
+				o1 = mem_res_i;
+				done64 = mem_done_i;
+			end
+		Qupls5_pkg::OP_STB,
+		Qupls5_pkg::OP_STW,
+		Qupls5_pkg::OP_STT,
+		Qupls5_pkg::OP_STO:
+			begin
+				o1 = value_zero;
+				done64 = mem_done_i;
+			end
+		default:
+			begin
+				o1 = alu_o64;
+				flags_o = alu_flags;
+				if (rse_o.v)
+					exc64 = {8{alu_exc[7:0]}};
+				done64 = TRUE;
+			end
+		endcase
 end
 
 always_comb done16 = TRUE;

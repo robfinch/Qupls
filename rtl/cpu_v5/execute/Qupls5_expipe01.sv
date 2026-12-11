@@ -154,7 +154,7 @@ always_comb
 
 generate begin : gFCU
 	if (PIPE==3'd1 ? SUPPORT_BRANCH1 : SUPPORT_BRANCH0)
-Qupls5_meta_fcu ufcu1
+Qupls5_meta_fcu_qp5 ufcu1
 (
 	.rst(rst),
 	.clk(clk),

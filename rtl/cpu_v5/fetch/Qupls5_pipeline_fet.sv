@@ -69,9 +69,9 @@ input stomp_fet;
 input pc_stream_t kept_stream;
 input [31:0] ic_carry_mod;
 input inject_cl;
-input [511:0] ic_line_i;
-input [511:0] inj_line_i;
-output reg [511:0] ic_line_fet;
+input [1023:0] ic_line_i;
+input [1023:0] inj_line_i;
+output reg [1023:0] ic_line_fet;
 input nmi_i;
 output reg [31:0] carry_mod_fet;
 input excv_i;
@@ -128,11 +128,11 @@ always_comb
 
 always_ff @(posedge clk)
 if (rst)
-	ic_line_fet <= {16{Qupls5_pkg::fnNopInsn()}};
+	ic_line_fet <= {32{Qupls5_pkg::fnNopInsn()}};
 else begin
 	if (en|inject_cl) begin
 		if (inject_cl)
-			ic_line_fet <= {{16{Qupls5_pkg::fnRibo(Qupls5_pkg::fnNopInsn())}},inj_line_i};
+			ic_line_fet <= {{32{Qupls5_pkg::fnRibo(Qupls5_pkg::fnNopInsn())}},inj_line_i};
 //		else if (en2)
 //			ic_line_fet <= {32{fnRibo(fnNopInsn())}};
 		else

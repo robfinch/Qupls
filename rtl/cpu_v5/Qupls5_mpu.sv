@@ -155,7 +155,7 @@ begin
 end
 */
 
-Qupls5
+Qupls5_qp5
 #(
 	.CORENO(6'd1),
 	.CHANNEL(6'd1)

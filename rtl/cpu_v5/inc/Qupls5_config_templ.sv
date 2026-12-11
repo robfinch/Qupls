@@ -35,6 +35,9 @@
 //
 // ============================================================================
 
+localparam QP5 = TRUE;
+localparam POW = FALSE;
+
 // Comment out to remove the sigmoid approximate function
 //`define SIGMOID	1
 

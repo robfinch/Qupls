@@ -42,14 +42,15 @@ import  cpu_types_pkg::*;
 package Qupls5_pkg;
 `define PowerISA	1
 `define QUPLS5	1'b1
-`define STARK_PKG 1'b1
 `undef IS_SIM
 parameter SIM = 1'b1;
 `define IS_SIM	1
-parameter POW = 1'b1;
+parameter QP5 = 1'b1;
+parameter POW = 1'b0;
 
 `include "Qupls5_config.sv"
-`include "Qupls5_pkg_ppc.sv"
+`include "Qupls5_pkg_qp5.sv"
+//`include "Qupls5_pkg_ppc.sv"
 
 // Reverse the order of instruction bytes coning in for convenience.
 function [31:0] fnRibo;

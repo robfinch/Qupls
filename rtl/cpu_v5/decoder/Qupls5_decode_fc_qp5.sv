@@ -36,7 +36,7 @@
 
 import Qupls5_pkg::*;
 
-module Qupls5_decode_fc(instr, fc);
+module Qupls5_decode_fc_qp5(instr, fc);
 input Qupls5_pkg::micro_op_t instr;
 output fc;
 

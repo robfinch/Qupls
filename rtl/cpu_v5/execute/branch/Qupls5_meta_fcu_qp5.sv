@@ -40,7 +40,7 @@ import capability_pkg::*;
 import Qupls5_pkg::*;
 
 
-module Qupls5_meta_fcu(rst, clk, rse_i, rse_o, cr0, ic_irq, irq_sn, takb, res, we_o);
+module Qupls5_meta_fcu_qp5(rst, clk, rse_i, rse_o, cr0, ic_irq, irq_sn, takb, res, we_o);
 parameter WID = 64;
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
 input rst;
@@ -78,7 +78,7 @@ always_comb pc = rse_i.pc.cap.offset;
 always_comb ch = cpu_types_pkg::capability_high64_t'(c);
 always_comb dh = cpu_types_pkg::capability_high64_t'(d);
 
-Qupls5_meta_branch_eval ube1
+Qupls5_meta_branch_eval_qp5 ube1
 (
 	.rst(rst),
 	.clk(clk),

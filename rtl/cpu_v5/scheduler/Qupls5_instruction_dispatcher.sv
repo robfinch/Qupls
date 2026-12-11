@@ -42,7 +42,7 @@
 // will not try and dispatch two flow controls in the same cycle.
 //
 // 2200 LUTs / 2400 FFs / 205 MHz (old)
-//	LUTs / FFs / 120 MHz
+// 24700 LUTs / 3120 FFs / 75 MHz
 // ============================================================================
 
 import const_pkg::*;
@@ -236,7 +236,7 @@ begin
 	// branch specific
 	rse[kk].bt = rob[nn].bt;
 	rse[kk].bcc = rob[nn].op.decbus.br;
-	rse[kk].bcc_reg = rob[nn].op.decbus.br & rob[nn].op.decbus.br_reg;
+//	rse[kk].bcc_reg = rob[nn].op.decbus.br & rob[nn].op.decbus.br_reg;
 	rse[kk].mbcc = rob[nn].op.decbus.br & rob[nn].op.uop.opcode==Qupls5_pkg::OP_MBCC;
 	rse[kk].cjb = rob[nn].op.decbus.cjb;
 	rse[kk].bsr = rob[nn].op.decbus.bsr;

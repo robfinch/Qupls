@@ -40,7 +40,7 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_microop_mem(rst, clk, en, om, ir, num, carry_reg, carry_out, carry_in,
+module Qupls5_microop_mem_qp5(rst, clk, en, om, ir, num, carry_reg, carry_out, carry_in,
 	vlen_i, velsz_i, count, uop, thread, stomp, pg_ext, pg_trn, live_stream,
 	branch_resolved);
 parameter MICROOPS_PER_INSTR = Qupls5_pkg::MICROOPS_PER_INSTR;

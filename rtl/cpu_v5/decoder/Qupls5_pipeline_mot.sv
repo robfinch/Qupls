@@ -49,6 +49,8 @@ module Qupls5_pipeline_mot(rst, clk, en, en2, vcfg_num, vcfg_cat,
 	pc_mot, branch_resolved, live_stream, pc_fet,
   pg_ext, pg_trn, pg_moq1, pg_moq2, pg_mot, pg_mot1,
   advance_ext, uop_buf, uop_mark, head);
+parameter QP5 = Qupls5_pkg::QP5;
+parameter POW = Qupls5_pkg::POW;
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 parameter MICROOPS_PER_INSTR = Qupls5_pkg::MICROOPS_PER_INSTR;
 parameter MAX_MICROOPS = 8;
@@ -185,6 +187,34 @@ always_comb velsz = {
 
 generate begin : gMicroopMem
 	for (g = 0; g < MWIDTH; g = g + 1)
+	if (QP5)
+Qupls5_microop_mem_qp5 #(
+	.COMB(COMB),
+	.MICROOPS_PER_INSTR(MICROOPS_PER_INSTR),
+	.WHICH(g)
+) uuop1
+(
+	.rst(rst),
+  .clk(clk),
+  .en(en),
+	.om(pg_ext.pr[g].op.om),
+	.ir(pg_ext.pr[g].op.uop),
+	.num(5'd0),
+	.vlen_i(vlen),
+	.velsz_i(velsz), 
+	.carry_reg(8'd0),
+	.carry_out(1'b0),
+	.carry_in(1'b0),
+	.count(uop_count[g]),
+	.uop(uop[g]),
+	.thread(pg_ext.pr[g].op.uop.stream.thread),
+	.stomp(stomp_trn),
+  .pg_ext(pg_ext),
+	.pg_trn(pg_trn2[g]),
+	.live_stream(live_stream),
+	.branch_resolved(branch_resolved)
+);
+	else
 Qupls5_microop_mem #(
 	.COMB(COMB),
 	.MICROOPS_PER_INSTR(MICROOPS_PER_INSTR),

@@ -36,7 +36,7 @@
 
 import Qupls5_pkg::*;
 
-module Qupls5_decode_loadz(instr, loadz);
+module Qupls5_decode_loadz_qp5(instr, loadz);
 input Qupls5_pkg::micro_op_t instr;
 output loadz;
 

@@ -36,7 +36,7 @@
 
 import Qupls5_pkg::*;
 
-module Qupls5_decode_expipe(instr, expipe);
+module Qupls5_decode_expipe_qp5(instr, expipe);
 input Qupls5_pkg::micro_op_t instr;
 output [6:0] expipe;
 

@@ -96,6 +96,7 @@ usdo1
 always_ff @(posedge clk_i)
 if (rst_i) begin
 	dram_work_o <= {$bits(Qupls5_pkg::dram_work_t){1'b0}};
+	dram_work_o.exc <= Qupls5_pkg::FLT_NONE;
 end
 else begin
 	
@@ -132,7 +133,7 @@ else begin
 		else if (Qupls5_pkg::SUPPORT_STORE_FORWARDING && lsq_i.load && lsq_i.state==2'b11)
 			;
 	  else begin
-  		if (lsndxv_i && !stomp_i[lsq_i.rndx] && !dram_idv_i && !dram_idv2_i) begin
+  		if (lsndxv_i && !stomp_i[lsq_i.rndx] && dram_idv_i && !dram_idv2_i) begin
 				dram_work_o.exc <= Qupls5_pkg::FLT_NONE;
 				dram_work_o.rndx <= lsq_i.rndx;
 				dram_work_o.rndxv <= VAL;

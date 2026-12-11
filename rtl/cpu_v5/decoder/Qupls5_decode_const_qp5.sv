@@ -44,7 +44,7 @@ import fp16Pkg::*;
 import fp32Pkg::*;
 import fp64Pkg::*;
 
-module Qupls5_decode_const(instr_raw, ip, ins, imma, immb, immc, immd,
+module Qupls5_decode_const_qp5(instr_raw, ip, ins, imma, immb, immc, immd,
 	has_imma, has_immb, has_immc, has_immd);
 parameter SUPPORT_POSTFIX = Qupls5_pkg::SUPPORT_POSTFIX;
 input cpu_types_pkg::pc_address_t ip;

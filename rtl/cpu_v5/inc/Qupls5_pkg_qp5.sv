@@ -1433,6 +1433,11 @@ typedef struct packed		// about 156 bits
 	logic v;
 	logic exc;
 	logic lead;						// 1=first micro-op of instruction
+	logic last;						// 1=last micro-op of instruction
+	cpu_types_pkg::pc_stream_t stream;	// instruction fetch stream number
+	logic [39:0] ip;			// instruction pointer
+	cpu_types_pkg::seqnum_t seqnum;
+	cpu_types_pkg::checkpt_ndx_t checkpoint;	
 	logic [3:0] num;			// ordinal number of micro-op within instruction
 	logic [5:0] vlen;			// vector length
 	logic [8:0] ble;			// byte lane enable
@@ -2335,6 +2340,7 @@ typedef struct packed
 	logic v;														// group header is valid
 	cpu_types_pkg::seqnum_t sn;					// sequence number, decrements when instructions que
 	cpu_types_pkg::seqnum_t irq_sn;			// sequence number, increments for each interrupt
+	logic bt;
 	reg [5:0] old_ipl;
 	logic hwi;													// hardware interrupt occured during fetch
 	irq_info_packet_t irq;							// the level of the hardware interrupt
@@ -2361,6 +2367,87 @@ typedef struct packed
 // ============================================================================
 // Support Functions
 // ============================================================================
+
+function automatic Qupls5_pkg::pc_address_ex_t fnRstIP;
+begin
+	fnRstIP = {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
+	fnRstIP.cap.perms = 24'hffffff;
+	fnRstIP.cap.otype = 24'hffffff;
+	fnRstIP.cap.top = 65'h10000000000000000;
+	fnRstIP.cap.base = 64'd0;
+	fnRstIP.cap.offset = 64'(Qupls5_pkg::RSTPC);
+	fnRstIP.stream.stream = 5'd1;
+	fnRstIP.stream.thread = 3'd0;
+end
+endfunction
+
+function automatic [6:0] fnNop;
+begin
+	fnNop = Qupls5_pkg::OP_NOP;
+end
+endfunction
+
+function automatic [31:0] fnNopInsn;
+begin
+		fnNopInsn = {25'd0,OP_NOP};
+end
+endfunction
+
+function Qupls5_pkg::micro_op_t fnUopNop;
+begin
+	fnUopNop = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
+	fnUopNop.v = 1'b1;
+	fnUopNop.lead = 1'b1;
+	fnUopNop.last = 1'b1;
+	fnUopNop.num = 5'd0;
+	fnUopNop.opcode = Qupls5_pkg::fnNop();
+	fnUopNop.ip = Qupls5_pkg::RSTPC;
+end
+endfunction
+
+// Define a constant NOP instruction.
+function Qupls5_pkg::pipeline_reg_t fnPregNop;
+begin
+	fnPregNop = {$bits(Qupls5_pkg::pipeline_reg_t){1'b0}};
+	fnPregNop.uop = Qupls5_pkg::fnUopNop();
+	fnPregNop.v = 1'b1;
+	fnPregNop.decbus.Rdv = 1'b0;
+	fnPregNop.decbus.nop = 1'b1;
+	fnPregNop.decbus.sau = 1'b1;
+	fnPregNop.decbus.cause = Qupls5_pkg::FLT_NONE;
+	fnPregNop.decbus.expipe = 7'b0111111;
+	fnPregNop.exc = Qupls5_pkg::FLT_NONE;
+	fnPregNop.excv = 1'b0;
+end
+endfunction
+
+function Qupls5_pkg::rob_entry_t fnROBNop;
+begin
+	fnROBNop = {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
+	fnROBNop.op = Qupls5_pkg::fnPregNop();
+	fnROBNop.v = 5'd1;
+	fnROBNop.exc = Qupls5_pkg::FLT_NONE;
+	fnROBNop.excv = 1'b0;
+	fnROBNop.done = 2'b11;
+	/* NOP will be decoded later
+	nopi.decbus.Rdz = 1'b1;
+	nopi.decbus.nop = 1'b1;
+	nopi.decbus.alu = 1'b1;
+	*/
+end
+endfunction
+
+// Detect if a micro-op is a NOP.
+function fnIsNop;
+input Qupls5_pkg::micro_op_t ir;
+begin
+	if (ir.opcode==OP_NOP)
+		fnIsNop = 1'b1;
+	else
+		fnIsNop = 1'b0;
+end
+endfunction
+
 
 function Qupls5_pkg::operating_mode_t fnNextOm;
 input Qupls5_pkg::operating_mode_t om;

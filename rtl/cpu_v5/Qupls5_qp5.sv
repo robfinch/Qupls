@@ -69,7 +69,7 @@ import Qupls5_pkg::*;
 `define PANIC_BADTARGETID	4'd12
 `define PANIC_COMMIT 4'd13
 
-module Qupls5(coreno_i, rst_i, clk_i, clk2x_i, clk3x_i, clk5x_i, ipl, irq, irq_ack,
+module Qupls5_qp5(coreno_i, rst_i, clk_i, ipl, irq, irq_ack,
 	irq_i, ivect_i, swstk_i, om_i,
 	wb_req, wb_resp, snoop_adr, snoop_v, snoop_tid);
 parameter CORENO = 6'd1;
@@ -88,6 +88,7 @@ parameter NDATA_PORTS = Qupls5_pkg::NDATA_PORTS;
 parameter NRENAME = Qupls5_pkg::MWIDTH * 6;
 parameter NFRQ = Qupls5_pkg::NFRQ;
 localparam RS_NREG_RPORTS = Qupls5_pkg::NREG_RPORTS;
+parameter NRSE = Qupls5_pkg::NRSE;
 parameter MICROOPS_PER_INSTR = Qupls5_pkg::MICROOPS_PER_INSTR;
 parameter MAX_MICROOPS = 8;
 parameter XSTREAMS = Qupls5_pkg::XSTREAMS;
@@ -109,9 +110,6 @@ parameter SUPPORT_XPIPE = {Qupls5_pkg::SUPPORT_XPIPE5,Qupls5_pkg::SUPPORT_XPIPE4
 input [63:0] coreno_i;
 input rst_i;
 input clk_i;
-input clk2x_i;
-input clk3x_i;
-input clk5x_i;
 output reg [5:0] ipl;
 input irq;
 output reg irq_ack;
@@ -168,11 +166,9 @@ reg [9*8-1:0] stompstr, no_stompstr;
 
 // Clocks
 wire clk;
-wire clk2x, clk3x;
-assign clk3x = clk3x_i;
-wire clk5x = clk5x_i;
+wire clk2x;
 assign clk = clk_i;				// convenience
-assign clk2x = clk2x_i;
+assign clk2x = clk_i;
 
 aregno_t regFPCSR = 7'd125;
 aregno_t regSSP = 7'd126;
@@ -391,8 +387,8 @@ wire [3:0] mc_regx0;
 wire [3:0] mc_regx1;
 wire [3:0] mc_regx2;
 wire [3:0] mc_regx3;
-wire [15:0] rs_busy [0:5];
-wire [15:0] cap_rs_busy;
+wire [NRSE-1:0] rs_busy [0:5];
+wire [NRSE-1:0] cap_rs_busy;
 Qupls5_pkg::reservation_station_entry_t [DISPATCH_WIDTH-1:0] rse;
 Qupls5_pkg::cap_reservation_station_entry_t [0:0] cap_rse;
 Qupls5_pkg::rob_bitmask_t [6:0] lfa;
@@ -984,7 +980,7 @@ address_t ic_miss_adr;
 asid_t ic_miss_asid;
 wire [1:0] ic_wway;
 
-wire [511:0] ic_line;
+wire [1023:0] ic_line;
 reg insnq0,insnq1,insnq2,insnq3;
 reg [MWIDTH-1:0] qd, cqd;
 reg [MWIDTH-1:0] qd_x,qd_d,qd_r,qd_q;
@@ -1070,23 +1066,6 @@ begin
 		end
 	end
 end
-
-// ----------------------------------------------------------------------------
-// ----------------------------------------------------------------------------
-
-wire pe_clk;
-edge_det uclked (.rst(irst), .clk(clk5x), .ce(1'b1), .i(clk), .pe(pe_clk), .ne(), .ee());
-
-always_ff @(posedge clk5x)
-if (irst)
-	ph4 <= 5'b10000;
-else begin
-	if (pe_clk)
-		ph4 <= 5'b10000;
-	else
-		ph4 <= {ph4[3:0],ph4[4]};
-end
-
 
 // ----------------------------------------------------------------------------
 // cac stage
@@ -2166,12 +2145,12 @@ always_comb pc0 = pcs[fet_stream];
 
 wire flush_fet;
 Qupls5_pkg::pc_address_ex_t misspc_fet, prev_ip;
-wire [511:0] ic_line_fet;
+wire [1023:0] ic_line_fet;
 pc_address_t ic_hwipc, hwipc_fet;
 wire micro_machine_active_fet;
 wire [31:0] carry_mod_fet;
 wire [2:0] uop_num_fet;
-reg [511:0] inj_cline;
+reg [1023:0] inj_cline;
 reg irq_ic;
 seqnum_t irq_sn_fet;
 Qupls5_pkg::irq_info_packet_t irq_in_ic;
@@ -2272,7 +2251,7 @@ Qupls5_pipeline_fet ufet1
 
 wire exti_nop;	
 wire new_cline_ext;
-wire [511:0] cline_ext;
+wire [1023:0] cline_ext;
 wire [2:0] uop_num_ext;
 wire [MWIDTH-1:0] alloc_chkpt;
 cpu_types_pkg::checkpt_ndx_t [MWIDTH-1:0] cndx;
@@ -2303,7 +2282,7 @@ always_comb
 
 // Latency of one.
 // pt_dec[0], etc. should be in line with pg_dec.pr[0], etc
-Qupls5_pipeline_ext #(.MWIDTH(MWIDTH)) uiext1
+Qupls5_pipeline_ext_qp5 #(.MWIDTH(MWIDTH)) uiext1
 (
 	.rst_i(irst),
 	.clk_i(clk),
@@ -2369,7 +2348,7 @@ Qupls5_pipeline_ext #(.MWIDTH(MWIDTH)) uiext1
 // This stage takes four clocks.
 // ----------------------------------------------------------------------------
 
-wire [511:0] cline_mot;
+wire [1023:0] cline_mot;
 Qupls5_pkg::micro_op_t [MAX_MICROOPS-1:0] uop_buf;
 wire [2:0] uop_mark [0:MAX_MICROOPS-1];
 wire [3:0] uop_head [0:MWIDTH-1];
@@ -2434,14 +2413,13 @@ pregno_t [3:0] tags2free;
 wire [3:0] freevals;
 checkpt_ndx_t cndx0,cndx1,cndx2,cndx3,pcndx;		// checkpoint index for each queue slot
 
-Qupls5_pipeline_dec #(
+Qupls5_pipeline_dec_qp5 #(
 	.MWIDTH(MWIDTH),
 	.MICROOPS_PER_INSTR(MICROOPS_PER_INSTR),
 	.MAX_MICROOPS(MAX_MICROOPS)
 )
 udecstg1
 (
-	.rst_i(rst_i),
 	.rst(irst),
 	.clk(clk),
 	.en(advance_pipeline_seg2),
@@ -2966,8 +2944,6 @@ Qupls5_pipeline_ren #(.MWIDTH(MWIDTH)) uren1
 (
 	.rst(irst),
 	.clk(clk),
-	.clk5x(clk5x),
-	.ph4(ph4),
 	.en(advance_pipeline_seg2),
 	.nq(nq),
 	.restore(restore),
@@ -3027,8 +3003,6 @@ Qupls5_checkpoint_manager #(.MWIDTH(MWIDTH)) ucpm1
 	.rst(irst),
 	.clk(clk),
 	.en(advance_pipeline),
-	.clk5x(clk5x),
-	.ph4(ph4),
 	.fcu_id(fcu_rse.rndx),
 	.mux_hdr_cndx(pg_ext.hdr.cndx),
 	.dec_hdr_cndx(pg_dec.hdr.cndx),
@@ -4110,7 +4084,7 @@ always_comb
 
 // The branchmiss_pc works when the branch has been resolved. Mark the
 // appropriate stream live.
-Qupls5_branchmiss_pc umisspc1
+Qupls5_branchmiss_pc_qp5 umisspc1
 (
 	.clk(clk),
 	.rse(fcu_rser),
@@ -4645,7 +4619,7 @@ assign takb = takb0|takb1;
 
 generate begin : gExPipe2
 	if (SUPPORT_XPIPE2)
-Qupls5_expipe23 #(.PIPE(3'd2)) uxpipe2
+Qupls5_expipe23_qp5 #(.PIPE(3'd2)) uxpipe2
 (
 	.rst(irst),
 	.clk(clk),
@@ -4680,7 +4654,7 @@ endgenerate
 
 generate begin : gExPipe3
 	if (SUPPORT_XPIPE3)
-Qupls5_expipe23 #(.PIPE(3'd3)) uxpipe3
+Qupls5_expipe23_qp5 #(.PIPE(3'd3)) uxpipe3
 (
 	.rst(irst),
 	.clk(clk),
@@ -4715,7 +4689,7 @@ endgenerate
 
 generate begin : gExPipe4
 	if (SUPPORT_XPIPE4)
-Qupls5_expipe45 #(.PIPE(3'd4)) uxpipe4
+Qupls5_expipe45_qp5 #(.PIPE(3'd4)) uxpipe4
 (
 	.rst(irst),
 	.clk(clk),
@@ -4761,7 +4735,7 @@ endgenerate
 
 generate begin : gExPipe5
 	if (SUPPORT_XPIPE5)
-Qupls5_expipe45 #(.PIPE(3'd5)) uxpipe5
+Qupls5_expipe45_qp5 #(.PIPE(3'd5)) uxpipe5
 (
 	.rst(irst),
 	.clk(clk),
@@ -6533,11 +6507,26 @@ uvLSsrcC
 	.oper_i(store_operi),
 	.oper_o(store_opero1),
 	.bypass_i({$bits(Qupls5_pkg::operand_t){1'b0}}),
-	.wp_hist_i(wp_tap)
+	.wp_hist_i()//wp_tap)
 );
 
+lsq_ndx_t lsndx;
+reg tlsndx;
 always_ff @(posedge clk)
-	store_opero <= store_opero1;
+	lsndx <= lsq_head;
+always_ff @(posedge clk)
+	tlsndx <= lsndx != lsq_head;
+
+always_ff @(posedge clk)
+if (irst)
+	store_opero <= {$bits(Qupls5_pkg::operand_t){1'b0}};
+else begin
+	if (!lsq[lsq_head.row][lsq_head.col].datav && lsq[lsq_head.row][lsq_head.col].v)
+		store_opero <= store_opero1;
+	// negative transition on datav means store is finished.
+	if (tlsndx)
+		store_opero <= {$bits(Qupls5_pkg::operand_t){1'b0}};
+end
 
 /*
 	.arn(arn),
@@ -7306,7 +7295,7 @@ else begin
 			*/
 			rob[agen0_id].done <= {VAL,VAL};
 			rob[agen0_id].out[0] <= {INV,INV};
-			agen0_idv <= INV;
+//			agen0_idv <= INV;
 		end
 		if (rob[agen0_rse.rndx].lsq) begin
 			rob[agen0_rse.rndx].done[0] <= 1'b1;
@@ -8246,7 +8235,7 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 	$display("Instruction sequence");
 	$display("--------------------");
 	$write("FET: %c%h.%h.%h", stomp_fet?"S":"-",pc.stream.thread,pc.stream.stream, pc.cap.offset);
-	$display("   cache line: %x", ic_line[511:0]);
+	$display("   cache line: %x", ic_line[1023:0]);
 	$write("EXT  %c", stomp_ext?"S":"-"); tWriteIP(pg_ext.pr[0].op.uop);
 	$display("  0:%h  1:%h  2:%h  3:%h", pg_ext.pr[0].op.uop, pg_ext.pr[1].op.uop, pg_ext.pr[2].op.uop, pg_ext.pr[3].op.uop);
 	$write("TRN  %c", stomp_trn?"S":"-"); tWriteIP(pg_trn.pr[0].op.uop); $display(" ");
@@ -8261,19 +8250,19 @@ always_ff @(posedge clk_i) begin: clock_n_debug
 	$display("----- Fetch ----- %s", stomp_fet ? stompstr : no_stompstr);
 	$display("i$ pc input:  %h.%h.%h", pcs[fet_stream].stream.thread,pcs[fet_stream].stream.stream,fnUcGetAddress(pcs[fet_stream].cap));
 	$display("i$ pc output: %h %s #", fnUcGetAddress(pc.cap), ihito ? "ihit" : "    ");
-	$display("cache: %x", ic_line[511:0]);
+	$display("cache: %x", ic_line[1023:0]);
 	$display("----- Instruction Extract ----- %s", stomp_ext ? stompstr : no_stompstr);
 	$display("ip 0: %h.%h.%h  1: %h.%h.%h  2: %h.%h.%h  3: %h.%h.%h",
 		uiext1.pc_fet[0].stream.thread, uiext1.pc_fet[0].stream.stream, fnUcGetAddress(uiext1.pc_fet[0].cap),
 		uiext1.pc_fet[1].stream.thread, uiext1.pc_fet[1].stream.stream, fnUcGetAddress(uiext1.pc_fet[1].cap),
 		uiext1.pc_fet[2].stream.thread, uiext1.pc_fet[2].stream.stream, fnUcGetAddress(uiext1.pc_fet[2].cap),
 		uiext1.pc_fet[3].stream.thread, uiext1.pc_fet[3].stream.stream, fnUcGetAddress(uiext1.pc_fet[3].cap));
-	$display("line: %h", ic_line_fet[511:0]);
+	$display("line: %h", ic_line_fet[1023:0]);
 	$display("align: %x", uiext1.ic_line_aligned);
 	$display("----- Micro-op Translate ----- %s", stomp_trn ? stompstr : no_stompstr);
 	$display("input:");
 	$write("ip: "); tWriteIP(pg_ext.pr[0].op.uop); $display(" ");
-	$display("line: %h", cline_ext[511:0]);
+	$display("line: %h", cline_ext[1023:0]);
 	$display("----- Micro-op Cache ----- %s", stomp_moq2 ? stompstr : no_stompstr);
 	$write("ip: "); tWriteIP(pg_moq2.pr[0].op.uop); $display(" ");
 	$display("Raw instructions");
@@ -9260,8 +9249,6 @@ begin
 	fpu1_stomp <= FALSE;
 	dram0_stomp <= FALSE;
 	dram1_stomp <= FALSE;
-	agen0_idv <= INV;
-	agen1_idv <= INV;
 	stompstr <= "(stomped)";
 	no_stompstr <= "         ";
 	vgm <= 64'hFFFFFFFFFFFFFFFF;
