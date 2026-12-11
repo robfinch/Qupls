@@ -209,10 +209,10 @@ Instruction support is ongoing.
 | SUBF    | SLW    | XOR    | CRAND  | LBZUX  | STWUX |        |
 | SUBFE   | SRW    | EQV    | CRNAND | LHZUX  |       |        |
 | SUBFEO  | SRAW   | ORC    | CRANDC | LWZUX  |       |        |
-| SUBFME  | SRAWI  |        | CROR   |        |       |        |
-| SUBFMEO |        |        | CRNOR  |        |       |        |
-| SUBFZE  |        |        | CRORC  |        |       |        |
-|         |        |        | CRXOR  |        |       |        |
+| SUBFME  | SRAWI  |        | CROR   | LD     |       |        |
+| SUBFMEO |        |        | CRNOR  | LDU    |       |        |
+| SUBFZE  |        |        | CRORC  | LDX    |       |        |
+|         |        |        | CRXOR  | LDUX   |       |        |
 |         |        |        | CREQV  |        |       |        |
 
 ### Currently Supported Special Registers
@@ -223,6 +223,8 @@ Instruction support is ongoing.
 | LR  |
 | CTR |
 | TAR |
+| PVR |
+| PIR |
 
 ### Arithmetic Operations
 The ISA supports many arithmetic operations including add, sub, mulitply and divide.
