@@ -43,15 +43,11 @@ typedef struct {
   unsigned char basereg;
   unsigned char ndxreg;
   char scale;
+  char dispsz;
   expr *value;
   uint64_t mask;
   size_t isize;
 } operand;
-
-#define OPC_ADDS	49LL
-#define OPC_ANDS	50LL
-#define OPC_ORS		51LL
-#define OPC_EORS	59LL
 
 /* operand-types */
 #define OP_REG						0x00000001L
@@ -83,6 +79,12 @@ typedef struct {
 
 #define OP_NEXT			0x20000000L
 #define OP_NEXTREG	0x10000000L
+
+/* displacement sizes */
+#define DISP_NONE	0
+#define DISP13	1
+#define DISP32	2
+#define DISP64	3
 
 /* supersets of other operands */
 //#define OP_IMM			(OP_IMM7|OP_IMM23|OP_IMM5|OP_IMM46|OP_IMM64)
@@ -140,6 +142,7 @@ typedef struct {
   char pfx2v;
   char pfx1v;
 	uint64_t opcode;
+	uint32_t opcodeH;
   uint64_t short_opcode;
 	thuge val;
 	postfix_buf pfxa;
@@ -219,7 +222,6 @@ typedef struct {
 #define BL3		33
 #define J3		34
 #define JL3		35
-#define RII		36
 #define RTDR	37
 #define RTDI	38
 #define ENTER	39
@@ -264,6 +266,8 @@ typedef struct {
 #define R2S			78
 #define R6			79
 #define R7			80
+#define CPFX		81
+#define LOADI		82
 
 #define LN(x)		((x) & 0LL)
 #define LSSIZE(x)	((((x) & 4LL) << 16LL) | (((x) & 3LL) << 0LL))
@@ -271,6 +275,7 @@ typedef struct {
 #define RD(x)		(((x) & 0x1fLL) << 7LL)
 #define RT(x)		(((x) & 0x1fLL) << 7LL)
 #define RTSR(x)	(((x) & 0x1fLL) << 7LL)
+#define BLK			((1LL) << 11LL)
 #define INCDEC(x)	(((x) & 1LL) << 46LL)
 #define NRT(x)	(((x) & 1LL) << 15LL)
 #define RA(x)		(((x) & 0x1fLL) << 12LL)

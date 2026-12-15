@@ -10,11 +10,12 @@
   "data size %d not supported",ERROR,
   "data has illegal type",ERROR,                                     /* 10 */
   "relocation attribute not supported by operand",ERROR,
-  "operand out of range: %ld (allowed: %ld to %ld)",ERROR,
-  "not a valid register (0-63)",ERROR,
+  "operand out of range: %I64d (allowed: %I64d to %I64d)",ERROR,
+  "not a valid register (0-31)",ERROR,
   "missing base register in load/store addressing mode",ERROR,
   "missing mandatory operand",ERROR,                                 /* 15 */
   "ignoring fake operand",WARNING,
   "misplaced selector ignored",WARNING,
 	"misplaced link register",ERROR,
 	"bad instruction alignment",ERROR,
+	"branch out of range: %ld",ERROR,																		/* 20 */
