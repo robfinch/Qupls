@@ -44,8 +44,6 @@ function [6:0] fnExPipe;
 input Qupls5_pkg::micro_op_t ir;
 begin
 	case(ir.opcode)
-	Qupls5_pkg::OP_BFLD:
-		fnExPipe = {5'b00000,Qupls5_pkg::SUPPORT_BFLD1[0],Qupls5_pkg::SUPPORT_BFLD0[0]};
 	Qupls5_pkg::OP_R3B,Qupls5_pkg::OP_R3W,Qupls5_pkg::OP_R3T,Qupls5_pkg::OP_R3O,
 	Qupls5_pkg::OP_VR3B,Qupls5_pkg::OP_VR3W,Qupls5_pkg::OP_VR3T,Qupls5_pkg::OP_VR3O,
 	Qupls5_pkg::OP_VSR3B,Qupls5_pkg::OP_VSR3W,Qupls5_pkg::OP_VSR3T,Qupls5_pkg::OP_VSR3O:
@@ -97,7 +95,8 @@ begin
 	Qupls5_pkg::OP_LOADA,
 	Qupls5_pkg::OP_ANDI,
 	Qupls5_pkg::OP_ORI,
-	Qupls5_pkg::OP_XORI:
+	Qupls5_pkg::OP_XORI,
+	Qupls5_pkg::OP_LOADI:
 		fnExPipe = 7'b0111111;
 	Qupls5_pkg::OP_SHIFT:
 		fnExPipe = {5'b00000,Qupls5_pkg::SUPPORT_SHIFT1[0],Qupls5_pkg::SUPPORT_SHIFT0[0]};
@@ -105,11 +104,11 @@ begin
 		fnExPipe = {5'b00000,Qupls5_pkg::SUPPORT_CSR1[0],Qupls5_pkg::SUPPORT_CSR0[0]};
 	Qupls5_pkg::OP_FENCE:
 		fnExPipe = 7'b0000001;
-	Qupls5_pkg::OP_LDB,Qupls5_pkg::OP_LDBZ,Qupls5_pkg::OP_LDW,Qupls5_pkg::OP_LDWZ,
-	Qupls5_pkg::OP_LDT,Qupls5_pkg::OP_LDTZ,Qupls5_pkg::OP_LOAD,
+	Qupls5_pkg::OP_LOAD0,Qupls5_pkg::OP_LOADZ0,Qupls5_pkg::OP_LOAD1,Qupls5_pkg::OP_LOADZ1,
+	Qupls5_pkg::OP_LOAD2,Qupls5_pkg::OP_LOADZ2,Qupls5_pkg::OP_LOAD3,Qupls5_pkg::OP_LOADZ3,
 	Qupls5_pkg::OP_LOADN,Qupls5_pkg::OP_LOADZN,
-	Qupls5_pkg::OP_STB,Qupls5_pkg::OP_STW,
-	Qupls5_pkg::OP_STT,Qupls5_pkg::OP_STORE,Qupls5_pkg::OP_CSTORE,Qupls5_pkg::OP_STOREN,
+	Qupls5_pkg::OP_STORE0,Qupls5_pkg::OP_STORE1,
+	Qupls5_pkg::OP_STORE2,Qupls5_pkg::OP_STORE3,Qupls5_pkg::OP_CSTORE,Qupls5_pkg::OP_STOREN,
 	Qupls5_pkg::OP_STPTR,
 	Qupls5_pkg::OP_V2P,
 	Qupls5_pkg::OP_VV2P,

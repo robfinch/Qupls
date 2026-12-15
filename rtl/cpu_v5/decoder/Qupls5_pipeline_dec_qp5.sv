@@ -892,9 +892,10 @@ else begin
 //			pg_dec.pr[n10].v <= stomp_dec ? 5'd0 : pg_mot.pr[n10].v;
 //			pg_dec.pr[n10].op <= pg_mot.pr[n10].op;
 			pg_dec.pr[n10].op <= pr_dec[n10];
-			if (stomp_dec)
-				tStomp(n10);
-			else if (pr_dec[n10].decbus.nop) begin
+//			if (stomp_dec)
+//				tStomp(n10);
+//			else 
+			if (pr_dec[n10].decbus.nop) begin
 				pg_dec.pr[n10].stomped <= TRUE;
 				pg_dec.pr[n10].done <= 2'b11;
 				pg_dec.pr[n10].op.v <= INV;

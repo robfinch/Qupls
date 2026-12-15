@@ -165,7 +165,7 @@ always_comb
 // Disable renaming for non-dispatchable instructions at this point.
 always_comb
 	foreach (pg_dec.pr[n1])
-		aRd_decv[n1] = pg_dec.pr[n1].op.uop.dst & ~pg_dec.pr[n1].stomped;
+		aRd_decv[n1] = pg_dec.pr[n1].op.uop.dst & ~pg_dec.pr[n1].stomped & pg_dec.pr[n1].v;
 
 // Instruction has move semantics. Determined at decode.
 always_comb
@@ -240,7 +240,7 @@ Qupls5_reg_name_supplier9 uns4
 	.aregno(aRd_dec),
 	.tags2free(tags2free),
 	.freevals(freevals),
-	.ns_alloc_req(aRd_decv & ~is_move & ~{4{stomp_dec}}),
+	.ns_alloc_req(aRd_decv & ~is_move),// & ~{4{stomp_dec}}),
 	.ns_dstreg(pRd_dec),
 	.ns_dstregv(pRd_decv),
 	.avail(),							// available registers list
@@ -373,12 +373,14 @@ else begin
 		// instruction is not marked invalid.
 		// However, if loading a NOP from before the rename stage, it does
 		// not need to be marked a copy-target.
+		/*
 		if (stomp_ren) begin
 			if (!fnIsNop(pg_dec.pr[0].op.uop)) begin
 				pg_ren.pr[0].stomped <= TRUE;
 				pg_ren.pr[0].op.decbus.cpytgt <= TRUE;
 			end
 		end
+		*/
 		if (~pg_dec.pr[0].v)
 			tStomp(0);
 		// Even if stomped on, we want to retain the destination register for
@@ -405,12 +407,14 @@ else begin
 	*/
 		if (MWIDTH > 1) begin
 			pg_ren.pr[1] <= pg_dec.pr[1];
+			/*
 			if (stomp_ren) begin
 				if (!fnIsNop(pg_dec.pr[1].op.uop)) begin
 					pg_ren.pr[1].stomped <= TRUE;
 					pg_ren.pr[1].op.decbus.cpytgt <= TRUE;
 				end
 			end
+			*/
 			if (~pg_dec.pr[1].v)
 				tStomp(1);
 			if (pg_dec.pr[0].op.decbus.bsr|pg_dec.pr[0].op.decbus.jsr) begin
@@ -432,12 +436,14 @@ else begin
 	
 		if (MWIDTH > 2) begin
 			pg_ren.pr[2] <= pg_dec.pr[2];
+			/*
 			if (stomp_ren) begin
 				if (!fnIsNop(pg_dec.pr[2].op.uop)) begin
 					pg_ren.pr[2].stomped <= TRUE;
 					pg_ren.pr[2].op.decbus.cpytgt <= TRUE;
 				end
 			end
+			*/
 			if (~pg_dec.pr[2].v)
 				tStomp(2);
 			if (pg_dec.pr[0].op.decbus.bsr || pg_dec.pr[1].op.decbus.bsr || pg_dec.pr[0].op.decbus.jsr || pg_dec.pr[1].op.decbus.jsr) begin
@@ -459,12 +465,14 @@ else begin
 
 		if (MWIDTH > 3) begin
 			pg_ren.pr[3] <= pg_dec.pr[3];
+			/*
 			if (stomp_ren) begin
 				if (!fnIsNop(pg_dec.pr[3].op.uop)) begin
 					pg_ren.pr[3].stomped <= TRUE;
 					pg_ren.pr[3].op.decbus.cpytgt <= TRUE;
 				end
 			end
+			*/
 			if (~pg_dec.pr[3].v)
 				tStomp(3);
 			if (pg_dec.pr[0].op.decbus.bsr || pg_dec.pr[1].op.decbus.bsr || pg_dec.pr[2].op.decbus.bsr ||

@@ -236,7 +236,7 @@ begin
 	// branch specific
 	rse[kk].bt = rob[nn].bt;
 	rse[kk].bcc = rob[nn].op.decbus.br;
-//	rse[kk].bcc_reg = rob[nn].op.decbus.br & rob[nn].op.decbus.br_reg;
+//s	rse[kk].bcc_reg = rob[nn].op.decbus.br & rob[nn].op.decbus.br_reg;
 	rse[kk].mbcc = rob[nn].op.decbus.br & rob[nn].op.uop.opcode==Qupls5_pkg::OP_MBCC;
 	rse[kk].cjb = rob[nn].op.decbus.cjb;
 	rse[kk].bsr = rob[nn].op.decbus.bsr;
@@ -244,6 +244,7 @@ begin
 	rse[kk].bra = rob[nn].op.decbus.bra;
 	rse[kk].jmp = rob[nn].op.decbus.jmp;
 	rse[kk].sys = rob[nn].op.decbus.sys;
+	rse[kk].smij = rob[nn].op.decbus.smij;
 	if (rob[nn].op.decbus.cpytgt|stomp[nn]) begin
 		rse[kk].copydst = 8'hFF;
 		rse[kk].uop = fnUopNop();

@@ -96,10 +96,11 @@ begin
 			fnHas_Rs2 = 1'b1;
 		// Load / store
 		Qupls5_pkg::OP_LOADN,Qupls5_pkg::OP_LOADZN,Qupls5_pkg::OP_STOREN,
-		Qupls5_pkg::OP_LDB,Qupls5_pkg::OP_LDBZ,Qupls5_pkg::OP_LDW,Qupls5_pkg::OP_LDWZ,
-		Qupls5_pkg::OP_LDT,Qupls5_pkg::OP_LDTZ,Qupls5_pkg::OP_LOAD,Qupls5_pkg::OP_LOADA,
-		Qupls5_pkg::OP_STB,Qupls5_pkg::OP_STW,Qupls5_pkg::OP_CLOAD,
-		Qupls5_pkg::OP_STT,Qupls5_pkg::OP_STORE,Qupls5_pkg::OP_CSTORE,
+		Qupls5_pkg::OP_LOAD0,Qupls5_pkg::OP_LOADZ0,Qupls5_pkg::OP_LOAD1,Qupls5_pkg::OP_LOADZ1,
+		Qupls5_pkg::OP_LOAD2,Qupls5_pkg::OP_LOADZ2,Qupls5_pkg::OP_LOAD3,Qupls5_pkg::OP_LOADZ3,
+		Qupls5_pkg::OP_LOADA,
+		Qupls5_pkg::OP_STORE0,Qupls5_pkg::OP_STORE1,Qupls5_pkg::OP_CLOAD,
+		Qupls5_pkg::OP_STORE2,Qupls5_pkg::OP_STORE3,Qupls5_pkg::OP_CSTORE,
 		Qupls5_pkg::OP_STPTR:
 			fnHas_Rs2 = 1'b1;
 		Qupls5_pkg::OP_AMO,
@@ -154,11 +155,12 @@ begin
 			fnRs2 = {3'b0,ir.Rs2};
 		// Load / store
 		Qupls5_pkg::OP_LOADN,Qupls5_pkg::OP_LOADZN,Qupls5_pkg::OP_STOREN,
-		Qupls5_pkg::OP_LDB,Qupls5_pkg::OP_LDBZ,Qupls5_pkg::OP_LDW,Qupls5_pkg::OP_LDWZ,
-		Qupls5_pkg::OP_LDT,Qupls5_pkg::OP_LDTZ,Qupls5_pkg::OP_LOAD,Qupls5_pkg::OP_LOADA,
+		Qupls5_pkg::OP_LOAD0,Qupls5_pkg::OP_LOADZ0,Qupls5_pkg::OP_LOAD1,Qupls5_pkg::OP_LOADZ1,
+		Qupls5_pkg::OP_LOAD2,Qupls5_pkg::OP_LOADZ2,Qupls5_pkg::OP_LOAD3,Qupls5_pkg::OP_LOADZ3,
+		Qupls5_pkg::OP_LOADA,
 		Qupls5_pkg::OP_AMO,Qupls5_pkg::OP_CMPSWAP,Qupls5_pkg::OP_CLOAD,
-		Qupls5_pkg::OP_STB,Qupls5_pkg::OP_STW,
-		Qupls5_pkg::OP_STT,Qupls5_pkg::OP_STORE,Qupls5_pkg::OP_CSTORE,
+		Qupls5_pkg::OP_STORE0,Qupls5_pkg::OP_STORE1,
+		Qupls5_pkg::OP_STORE2,Qupls5_pkg::OP_STORE3,Qupls5_pkg::OP_CSTORE,
 		Qupls5_pkg::OP_STPTR:
 			fnRs2 = {3'b0,ir.Rs2};
 		default:

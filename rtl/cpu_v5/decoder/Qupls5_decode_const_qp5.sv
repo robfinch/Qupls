@@ -140,20 +140,6 @@ begin
 	finsC = 1'd0;
 
 	case(ins.opcode)
-`ifdef PowerISA
-	Qupls5_pkg::OP_PPC_ADDI,Qupls5_pkg::OP_PPC_ANDI,Qupls5_pkg::OP_PPC_ORI,Qupls5_pkg::OP_PPC_XORI,
-	Qupls5_pkg::OP_PPC_SUBFIC,Qupls5_pkg::OP_PPC_CMPI,Qupls5_pkg::OP_PPC_CMPLI,
-	Qupls5_pkg::OP_PPC_ADDIS,Qupls5_pkg::OP_PPC_ANDIS,Qupls5_pkg::OP_PPC_ORIS,Qupls5_pkg::OP_PPC_XORIS:
-		begin
-			if (ins.R) begin
-				imma = ip;
-				has_imma = TRUE;
-			end
-			immb = {{30{ins.imm[33]}},ins.imm[33:0]};
-			has_immb = TRUE;
-		end
-	default:	;
-`else
 	Qupls5_pkg::OP_R3B,Qupls5_pkg::OP_R3W,Qupls5_pkg::OP_R3T,Qupls5_pkg::OP_R3O,
 	Qupls5_pkg::OP_VR3B,Qupls5_pkg::OP_VR3W,Qupls5_pkg::OP_VR3T,Qupls5_pkg::OP_VR3O,
 	Qupls5_pkg::OP_VSR3B,Qupls5_pkg::OP_VSR3W,Qupls5_pkg::OP_VSR3T,Qupls5_pkg::OP_VSR3O,
@@ -417,18 +403,18 @@ begin
 			else
 				immb = {{51{ins.imm[12]}},ins.imm[12:0]};
 		end
-/*
+
 	Qupls5_pkg::OP_LOADI:
 		begin
 			if (SUPPORT_POSTFIX & has_cnstb)
-				immb = {cnstb,ins.imm[24:0]};
+				immb = {cnstb,ins.imm[12:0]};
 			else
-				immb = ins.imm;//{{39{ins.imm[24]}},ins.imm[24:0]};
+				immb = {{51{ins.imm[12]}},ins.imm[12:0]};
 			has_immb = TRUE;
 			imma = value_zero;
 			has_imma = TRUE;
 		end
-*/
+
 	Qupls5_pkg::OP_CSR:
 		begin
 			// ToDo: fix
@@ -439,10 +425,10 @@ begin
 		end
 
 	Qupls5_pkg::OP_LOADA,
-	Qupls5_pkg::OP_LDB,Qupls5_pkg::OP_LDBZ,
-	Qupls5_pkg::OP_LDW,Qupls5_pkg::OP_LDWZ,
-	Qupls5_pkg::OP_LDT,Qupls5_pkg::OP_LDTZ,
-	Qupls5_pkg::OP_LOAD,
+	Qupls5_pkg::OP_LOAD0,Qupls5_pkg::OP_LOADZ0,
+	Qupls5_pkg::OP_LOAD1,Qupls5_pkg::OP_LOADZ1,
+	Qupls5_pkg::OP_LOAD2,Qupls5_pkg::OP_LOADZ2,
+	Qupls5_pkg::OP_LOAD3,Qupls5_pkg::OP_LOADZ3,
 	Qupls5_pkg::OP_CLOAD:
 		begin
 			if (ins.Rs1==8'd0) begin
@@ -494,10 +480,10 @@ begin
 			end
 		end
 
-	Qupls5_pkg::OP_STB,
-	Qupls5_pkg::OP_STW,
-	Qupls5_pkg::OP_STT,
-	Qupls5_pkg::OP_STORE,
+	Qupls5_pkg::OP_STORE0,
+	Qupls5_pkg::OP_STORE1,
+	Qupls5_pkg::OP_STORE2,
+	Qupls5_pkg::OP_STORE3,
 	Qupls5_pkg::OP_CSTORE:
 		begin
 			if (ins.Rs1==8'd0) begin
@@ -661,7 +647,6 @@ begin
 		end
 	default:
 		immb = 64'd0;
-`endif
 	endcase
 
 	// Limit of six postfixes

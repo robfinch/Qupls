@@ -90,8 +90,8 @@ begin
 			endcase
 		// Load / store
 		Qupls5_pkg::OP_STOREN,
-		Qupls5_pkg::OP_STB,Qupls5_pkg::OP_STW,
-		Qupls5_pkg::OP_STT,Qupls5_pkg::OP_STORE,Qupls5_pkg::OP_CSTORE,
+		Qupls5_pkg::OP_STORE0,Qupls5_pkg::OP_STORE1,
+		Qupls5_pkg::OP_STORE2,Qupls5_pkg::OP_STORE3,Qupls5_pkg::OP_CSTORE,
 		Qupls5_pkg::OP_STPTR:
 			fnRs3 = has_rext ? instr_raw[48+34:48+28] : {3'b00,ir.Rd};
 		default:

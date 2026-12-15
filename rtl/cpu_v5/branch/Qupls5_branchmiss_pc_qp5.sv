@@ -39,7 +39,7 @@ import capability_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_branchmiss_pc_qp5(clk, rse, pc_stack, bt, takb, current_pc,
-	misspc, missgrp, vector, live_stream, new_stream,
+	misspc, missgrp, vector, live_stream, new_stream, icdp, icdp_chk, smij_vec,
 	syscall_vector, kernel_vector);
 parameter ABITS=32;
 //parameter RSTPC = Qupls5_pkg::RSTPC;
@@ -50,6 +50,9 @@ input [63:0] vector;
 input bt;
 input takb;
 input Qupls5_pkg::pc_address_ex_t current_pc;
+output reg [63:0] icdp;
+output reg icdp_chk;
+input [63:0] smij_vec;
 input Qupls5_pkg::pc_address_ex_t  [4:0] syscall_vector;
 input Qupls5_pkg::pc_address_ex_t  [4:0] kernel_vector;
 output Qupls5_pkg::pc_address_ex_t misspc;
@@ -79,6 +82,8 @@ begin
 //	disp = {{38{instr.ins.immHi[3]}},instr.ins.immHi,instr.ins.immLo};
 //	misspc.bno_f = 6'd1;
 	dstpc = pc;					// copy bno fields
+	icdp_chk = FALSE;
+	icdp = 64'hFFFFFFFFFFFFFB80;
 
 	case(1'b1)
 
@@ -94,13 +99,6 @@ begin
 			dstpc.cap.offset = pc.cap.offset + ir.imm;
 			dstpc.stream = rse.pc.stream;
 		end
-`ifdef PowerISA
-	rse.bcc:
-		begin
-			dstpc.cap.offset = pc.cap.offset + ir.imm;
-			dstpc.stream = rse.pc.stream;
-		end
-`else
 	// Note: zero has already been appended to the imm constant for branches by
 	// the raw micro-op translation code.
 	rse.mbcc:
@@ -122,7 +120,6 @@ begin
 			dstpc.cap.offset = pc.cap.offset + ir.imm;
 			dstpc.stream = rse.pc.stream;
 		end
-`endif
 	rse.bsr,
 	rse.bra:
 		begin
@@ -134,6 +131,35 @@ begin
 		begin
 			dstpc.cap.offset = ir.imm - rse.pc.cap.base;
 			dstpc.stream = rse.pc.stream;
+		end
+	rse.smij:
+		begin
+			icdp_chk = TRUE;
+			if (rse.uop.aa)
+				case(rse.uop.imm[8:6])
+				3'd0:	dstpc.cap.offset = {smij_vec[ 7:0],2'b00};
+				3'd1:	dstpc.cap.offset = {smij_vec[15:0],2'b00};
+				3'd2:	dstpc.cap.offset = {smij_vec[23:0],2'b00};
+				3'd3:	dstpc.cap.offset = {smij_vec[31:0],2'b00};
+				3'd4:	dstpc.cap.offset = {smij_vec[39:0],2'b00};
+				3'd5:	dstpc.cap.offset = {smij_vec[47:0],2'b00};
+				3'd6:	dstpc.cap.offset = {smij_vec[55:0],2'b00};
+				3'd7:	dstpc.cap.offset = {smij_vec[63:0],2'b00};
+				endcase
+			else
+				case(rse.uop.imm[8:6])
+				3'd0:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{54{smij_vec[7]}},smij_vec[ 7:0],2'b00};
+				3'd1:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{46{smij_vec[15]}},smij_vec[15:0],2'b00};
+				3'd2:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{38{smij_vec[23]}},smij_vec[23:0],2'b00};
+				3'd3:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{30{smij_vec[31]}},smij_vec[31:0],2'b00};
+				3'd4:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{22{smij_vec[39]}},smij_vec[39:0],2'b00};
+				3'd5:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{14{smij_vec[47]}},smij_vec[47:0],2'b00};
+				3'd6:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{6{smij_vec[55]}},smij_vec[55:0],2'b00};
+				3'd7:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {smij_vec[63:0],2'b00};
+				endcase
+			dstpc.cap.offset = dstpc.cap.offset - rse.pc.cap.base;
+			dstpc.stream = rse.pc.stream;
+			icdp = fnUcGetAddress(rse.pc.cap);
 		end
 	rse.cjsr:
 		begin

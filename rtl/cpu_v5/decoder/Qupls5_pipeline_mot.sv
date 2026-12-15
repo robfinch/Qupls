@@ -136,10 +136,12 @@ generate begin : gComb
 				pg_mot.hdr.v <= INV;
 			foreach (pg_mot.pr[n1]) begin
 				pg_mot.pr[n1].op.v <= VAL;
+				/*
 				if (stomp_mot) begin
 					pg_mot.pr[n1].op.v <= INV;
 					pg_mot.pr[n1].done <= 2'b11;
 				end
+				*/
 				/*
 				// If there are no more micro-ops available, feed NOPs into the pipe.
 				if (uoc_miss) begin

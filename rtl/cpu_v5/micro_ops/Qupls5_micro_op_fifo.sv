@@ -118,13 +118,6 @@ initial begin
 			mem[n2][n3] = Qupls5_pkg::fnUopNop();
 end
 
-function isNop;
-input Qupls5_pkg::micro_op_t uop;
-begin
-	isNop = fnIsNop(uop);
-end
-endfunction
-
 // Setup the output pipeline register. Pass selected instructions down the pipe.
 always_ff @(posedge clk)
 if (rst) begin
@@ -138,16 +131,17 @@ else begin
 		pg_moq2.hdr.v <= VAL;//~miss;
 		// ToDo: fix the following in the header.
 		pg_moq2.hdr.ip.stream <= 7'd1;
-		if (stomp_moq2)
-			pg_moq2.hdr.v <= INV;
+//		if (stomp_moq2)
+//			pg_moq2.hdr.v <= INV;
 		foreach (pg_moq2.pr[n1]) begin
 			pg_moq2.pr[n1] <= fnROBNop();
 			pg_moq2.pr[n1].v <= VAL;
 			pg_moq2.pr[n1].op.uop <= iuop[n1];	// copy selected micro-op into pipe reg.
-			if (isNop(iuop[n1]))
+			if (fnIsNop(iuop[n1]))
 				pg_moq2.pr[n1].op.decbus.nop <= TRUE;
 			pg_moq2.pr[n1].done <= 2'b00;
-			if (stomp_moq2||isNop(iuop[n1])) begin
+//			if (stomp_moq2||isNop(iuop[n1])) begin
+			if (fnIsNop(iuop[n1])) begin
 				pg_moq2.pr[n1].done <= 2'b11;			// If it got stomped on it's finished.
 			end
 		end

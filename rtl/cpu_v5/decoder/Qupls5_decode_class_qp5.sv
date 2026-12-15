@@ -44,18 +44,16 @@ function [2:0] fnClass;
 input Qupls5_pkg::micro_op_t ir;
 begin
 	case(ir.opcode)
-	Qupls5_pkg::OP_LDB,Qupls5_pkg::OP_LDBZ,Qupls5_pkg::OP_LDW,Qupls5_pkg::OP_LDWZ,
-	Qupls5_pkg::OP_LDT,Qupls5_pkg::OP_LDTZ,Qupls5_pkg::OP_LOAD,
+	Qupls5_pkg::OP_LOAD0,Qupls5_pkg::OP_LOADZ0,Qupls5_pkg::OP_LOAD1,Qupls5_pkg::OP_LOADZ1,
+	Qupls5_pkg::OP_LOAD2,Qupls5_pkg::OP_LOADZ2,Qupls5_pkg::OP_LOAD3,Qupls5_pkg::OP_LOADZ3,
 	Qupls5_pkg::OP_LOADN,Qupls5_pkg::OP_LOADZN,
-	Qupls5_pkg::OP_STB,Qupls5_pkg::OP_STW,
-	Qupls5_pkg::OP_STT,Qupls5_pkg::OP_STORE,Qupls5_pkg::OP_STOREN,
+	Qupls5_pkg::OP_STORE0,Qupls5_pkg::OP_STORE1,
+	Qupls5_pkg::OP_STORE2,Qupls5_pkg::OP_STORE3,Qupls5_pkg::OP_STOREN,
 	Qupls5_pkg::OP_STPTR,
 	Qupls5_pkg::OP_V2P,
 	Qupls5_pkg::OP_VV2P,
 	Qupls5_pkg::OP_AMO:
 		fnClass = 3'd0;
-	Qupls5_pkg::OP_BFLD:
-		fnClass = 3'd1;
 	Qupls5_pkg::OP_R3B,Qupls5_pkg::OP_R3W,Qupls5_pkg::OP_R3T,Qupls5_pkg::OP_R3O,
 	Qupls5_pkg::OP_VR3B,Qupls5_pkg::OP_VR3W,Qupls5_pkg::OP_VR3T,Qupls5_pkg::OP_VR3O,
 	Qupls5_pkg::OP_VSR3B,Qupls5_pkg::OP_VSR3W,Qupls5_pkg::OP_VSR3T,Qupls5_pkg::OP_VSR3O:
@@ -78,6 +76,7 @@ begin
 	Qupls5_pkg::OP_SHIFT:	fnClass = 3'd1;
 	Qupls5_pkg::OP_CSR:		fnClass = 3'd1;
 	Qupls5_pkg::OP_LOADA:	fnClass = 3'd1;
+	Qupls5_pkg::OP_LOADI:	fnClass = 3'd1;
 	Qupls5_pkg::OP_FENCE:
 		fnClass = 3'd1;
     Qupls5_pkg::OP_CAP:

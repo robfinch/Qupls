@@ -46,8 +46,8 @@ function fnIsLoad;
 input Qupls5_pkg::micro_op_t op;
 begin
 	case(op.opcode)
-	Qupls5_pkg::OP_LDB,Qupls5_pkg::OP_LDBZ,Qupls5_pkg::OP_LDW,Qupls5_pkg::OP_LDWZ,
-	Qupls5_pkg::OP_LDT,Qupls5_pkg::OP_LDTZ,Qupls5_pkg::OP_LOAD:
+	Qupls5_pkg::OP_LOAD0,Qupls5_pkg::OP_LOADZ0,Qupls5_pkg::OP_LOAD1,Qupls5_pkg::OP_LOADZ1,
+	Qupls5_pkg::OP_LOAD2,Qupls5_pkg::OP_LOADZ2,Qupls5_pkg::OP_LOAD3:
 		fnIsLoad = 1'b1;
 	default:
 		fnIsLoad = 1'b0;

@@ -208,7 +208,7 @@ else begin
 begin
 	push1 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	push1.v = VAL;
-	push1.opcode = Qupls5_pkg::OP_STORE;
+	push1.opcode = Qupls5_pkg::OP_STORE3;
 	push1.Rd = {2'b0,ir[20:14]};
 	push1.Rs1 = {2'b0,ir[13:7]};
 	push1.Rs2 = zero_reg;
@@ -217,7 +217,7 @@ begin
 
 	push2 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	push2.v = VAL;
-	push2.opcode = Qupls5_pkg::OP_STORE;
+	push2.opcode = Qupls5_pkg::OP_STORE3;
 	push2.Rd = {2'b0,ir[27:21]};
 	push2.Rs1 = {2'b0,ir[13:7]};
 	push2.Rs2 = zero_reg;
@@ -226,7 +226,7 @@ begin
 
 	push3 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	push3.v = VAL;
-	push3.opcode = Qupls5_pkg::OP_STORE;
+	push3.opcode = Qupls5_pkg::OP_STORE3;
 	push3.Rd = {2'b0,ir[34:28]};
 	push3.Rs1 = {2'b0,ir[13:7]};
 	push3.Rs2 = zero_reg;
@@ -235,7 +235,7 @@ begin
 
 	push4 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	push4.v = VAL;
-	push4.opcode = Qupls5_pkg::OP_STORE;
+	push4.opcode = Qupls5_pkg::OP_STORE3;
 	push4.Rd = {2'b0,ir[41:35]};
 	push4.Rs1 = {2'b0,ir[13:7]};
 	push4.Rs2 = zero_reg;
@@ -244,7 +244,7 @@ begin
 
 	pop1 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	pop1.v = VAL;
-	pop1.opcode = Qupls5_pkg::OP_LOAD;
+	pop1.opcode = Qupls5_pkg::OP_LOAD3;
 	pop1.Rd = {2'b0,ir[20:14]};
 	pop1.Rs1 = {2'b0,ir[13:7]};
 	pop1.Rs2 = zero_reg;
@@ -253,7 +253,7 @@ begin
 	
 	pop2 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	pop2.v = VAL;
-	pop2.opcode = Qupls5_pkg::OP_LOAD;
+	pop2.opcode = Qupls5_pkg::OP_LOAD3;
 	pop2.Rd = {2'b0,ir[27:21]};
 	pop2.Rs1 = {2'b0,ir[13:7]};
 	pop2.Rs2 = zero_reg;
@@ -262,7 +262,7 @@ begin
 	
 	pop3 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	pop3.v = VAL;
-	pop3.opcode = Qupls5_pkg::OP_LOAD;
+	pop3.opcode = Qupls5_pkg::OP_LOAD3;
 	pop3.Rd = {2'b0,ir[34:28]};
 	pop3.Rs1 = {2'b0,ir[13:7]};
 	pop3.Rs2 = zero_reg;
@@ -271,7 +271,7 @@ begin
 	
 	pop4 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	pop4.v = VAL;
-	pop4.opcode = Qupls5_pkg::OP_LOAD;
+	pop4.opcode = Qupls5_pkg::OP_LOAD3;
 	pop4.Rd = {2'b0,ir[41:35]};
 	pop4.Rs1 = {2'b0,ir[13:7]};
 	pop4.Rs2 = zero_reg;
@@ -541,8 +541,8 @@ begin
 
 // ENTER instructions
 	cap_sz = pg_ext.hdr.ip.cap.flags[0] ? 2'd2 : pg_ext.hdr.ip.cap.flags[2:1];
-	st_opcode = pg_ext.hdr.ip.cap.flags[0] ? Qupls5_pkg::OP_STORE : Qupls5_pkg::OP_CSTORE;
-	ld_opcode = pg_ext.hdr.ip.cap.flags[0] ? Qupls5_pkg::OP_LOAD : Qupls5_pkg::OP_CLOAD;
+	st_opcode = pg_ext.hdr.ip.cap.flags[0] ? Qupls5_pkg::OP_STORE3 : Qupls5_pkg::OP_CSTORE;
+	ld_opcode = pg_ext.hdr.ip.cap.flags[0] ? Qupls5_pkg::OP_LOAD3 : Qupls5_pkg::OP_CLOAD;
 	
 	enter_st_fp = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	enter_st_fp.v = VAL;
@@ -625,7 +625,7 @@ begin
 
 	exit_ld_fp = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	exit_ld_fp.v = VAL;
-	exit_ld_fp.opcode = Qupls5_pkg::OP_LOAD;
+	exit_ld_fp.opcode = Qupls5_pkg::OP_LOAD3;
 	exit_ld_fp.Rd = fp;
 	exit_ld_fp.Rs1 = ssp;
 	exit_ld_fp.Rs2 = zero_reg;
@@ -634,7 +634,7 @@ begin
 	
 	exit_ld_lr = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	exit_ld_lr.v = VAL;
-	exit_ld_lr.opcode = Qupls5_pkg::OP_LOAD;
+	exit_ld_lr.opcode = Qupls5_pkg::OP_LOAD3;
 	exit_ld_lr.Rd = lr1;
 	exit_ld_lr.Rs1 = ssp;
 	exit_ld_lr.Rs2 = zero_reg;
@@ -763,471 +763,23 @@ begin
 	next_count = 3'd0;
 	ble = 9'd0;
 	kk = 0;
-	foreach (next_uop[n1]) begin
+	/*
+	for (n1 = 0; n1 < $size(next_uop); n1 = n1 + 1) begin
 		next_uop[n1] = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 		next_uop[n1].lead = n1==0;
 		next_uop[n1].opcode = Qupls5_pkg::fnNop();
 		next_uop[n1].ble = 9'b0;
 		next_uop[n1].v = VAL;
+		next_uop[n1].ip = instr.ip;
 	end
-
+	*/
+	next_uop[0].v = VAL;
 	case(ir.opcode)
-`ifdef PowerISA
-	Qupls5_pkg::OP_PPC_ADDI,Qupls5_pkg::OP_PPC_ADDIS:
-		begin
-			next_count = 5'd1;
-			next_uop[0] = uop0;
-			next_uop[0].last = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_ADDIC,
-	Qupls5_pkg::OP_PPC_SUBFIC:
-		begin
-			next_count = 5'd2;
-			// First update the XER
-			next_uop[0].v = VAL;
-			next_uop[0].lead = 1'b1;
-			next_uop[0].opcode = uop0.opcode;
-			next_uop[0].bo = 5'd1;			// write CA,SO in XER
-			next_uop[0].imm = uop0.imm;
-			next_uop[0].Rd = 6'd36;			// XER
-			next_uop[0].Rs1 = uop0.Rs1;
-			next_uop[0].Rs2 = 6'd36;		// XER
-			next_uop[0].src[0]=1'b1;
-			next_uop[0].src[1]=1'b1;
-			next_uop[0].src[3]=1'b1;
-			next_uop[0].dst=1'b1;
-			// Perform op
-			next_uop[1].v = VAL;
-			next_uop[1].num = 5'd1;
-			next_uop[1].opcode = uop0.opcode;
-			next_uop[1].imm = uop0.imm;
-			next_uop[1].Rd = uop0.Rd;
-			next_uop[1].Rs1 = uop0.Rs1;
-			next_uop[1].src[0]=1'b1;
-			next_uop[1].src[3]=1'b1;
-			next_uop[1].dst=1'b1;
-			next_uop[1].last = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_ADDICR:
-		begin
-			next_count = 5'd3;
-			// First update the XER
-			next_uop[0].v = VAL;
-			next_uop[0].lead = 1'b1;
-			next_uop[0].opcode = uop0.opcode;
-			next_uop[0].bo = 5'd1;			// write CA,SO in XER
-			next_uop[0].imm = uop0.imm;
-			next_uop[0].Rd = 6'd36;			// XER
-			next_uop[0].Rs1 = uop0.Rs1;
-			next_uop[0].Rs2 = 6'd36;		// XER
-			next_uop[0].src[0]=1'b1;
-			next_uop[0].src[1]=1'b1;
-			next_uop[0].src[3]=1'b1;
-			next_uop[0].dst=1'b1;
-			// Perform op
-			next_uop[1].v = VAL;
-			next_uop[1].num = 5'd1;
-			next_uop[1].opcode = uop0.opcode;
-			next_uop[1].imm = uop0.imm;
-			next_uop[1].Rd = uop0.Rd;
-			next_uop[1].Rs1 = uop0.Rs1;
-			next_uop[1].src[0]=1'b1;
-			next_uop[1].src[3]=1'b1;
-			next_uop[1].dst=1'b1;
-			// update cr0
-			next_uop[2].v = VAL;
-			next_uop[2].num = 5'd2;
-			next_uop[2].opcode = Qupls5_pkg::OP_PPC_CMPI;
-			next_uop[2].l = 1'b1;				// 64 bit compare
-			next_uop[2].bo = 5'h0;			// update CR0
-			next_uop[2].imm = 0;
-			next_uop[2].Rd = 6'd32;			// CR
-			next_uop[2].Rs1 = uop0.Rd;
-			next_uop[2].Rs2 = 6'd36;		// XER
-			next_uop[2].src[0]=1'b1;
-			next_uop[2].src[1]=1'b1;
-			next_uop[2].src[3]=1'b1;
-			next_uop[2].dst=1'b1;
-			next_uop[2].last = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_ANDI,Qupls5_pkg::OP_PPC_ANDIS:
-		begin
-			next_count = 5'd2;
-			next_uop[0] = uop0;
-			next_uop[1].v = VAL;
-			next_uop[1].num = 5'd1;
-			next_uop[1].opcode = Qupls5_pkg::OP_PPC_CMPI;
-			next_uop[1].l = 1'b1;				// 64 bit compare
-			next_uop[1].bo = 5'h0;			// update CR0
-			next_uop[1].imm = 0;
-			next_uop[1].Rd = 6'd32;			// CR
-			next_uop[1].Rs1 = uop0.Rd;
-			next_uop[1].Rs2 = 6'd36;		// XER
-			next_uop[1].src[0]=1'b1;
-			next_uop[1].src[1]=1'b1;
-			next_uop[1].src[3]=1'b1;
-			next_uop[1].dst=1'b1;
-			next_uop[1].last = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_ORI,Qupls5_pkg::OP_PPC_ORIS,
-	Qupls5_pkg::OP_PPC_XORI,Qupls5_pkg::OP_PPC_XORIS:
-		begin
-			next_count = 5'd1;
-			next_uop[0] = uop0;
-			next_uop[0].last = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_B:
-		begin
-			next_count = 5'd1;
-			next_uop[0] = uop0;
-			next_uop[0].last = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_BC:
-		begin
-			if (~ir.bo[2]) begin
-				next_count = 5'd2;
-				next_uop[0].v = VAL;
-				next_uop[0].lead = 1'b1;
-				next_uop[0].opcode = Qupls5_pkg::OP_PPC_ADDI;
-				next_uop[0].imm = -1;
-				next_uop[0].Rd = 6'd34;		//CTR
-				next_uop[0].Rs1 = 6'd34;	//CTR
-				next_uop[0].src[0]=1'b1;
-				next_uop[0].src[3]=1'b1;
-				next_uop[0].dst=1'b1;
-				next_uop[1] = uop1;
-				next_uop[1].last = TRUE;
-			end
-			else begin
-				next_count = 5'd1;
-				next_uop[0] = uop0;
-				next_uop[0].last = TRUE;
-			end
-		end
-	Qupls5_pkg::OP_19:
-		case(ir.func)
-		Qupls5_pkg::FN19_BCLR,
-		Qupls5_pkg::FN19_BCCTR,
-		Qupls5_pkg::FN19_BCTAR:
-			begin
-				if (~ir.bo[2]) begin
-					next_count = 5'd2;
-					next_uop[0].v = VAL;
-					next_uop[0].lead = 1'b1;
-					next_uop[0].opcode = Qupls5_pkg::OP_PPC_ADDI;
-					next_uop[0].imm = -1;
-					next_uop[0].Rd = 6'd34;		//CTR
-					next_uop[0].Rs1 = 6'd34;	//CTR
-					next_uop[0].src[0]=1'b1;
-					next_uop[0].src[3]=1'b1;
-					next_uop[0].dst=1'b1;
-					next_uop[1] = uop1;
-					next_uop[1].v = VAL;
-					next_uop[1].last = TRUE;
-				end
-				else begin
-					next_count = 5'd1;
-					next_uop[0] = uop0;
-					next_uop[0].last = TRUE;
-				end
-			end
-		default:
-			begin
-				next_count = 5'd1;
-				next_uop[0] = uop0;
-				next_uop[0].exc = TRUE;	// unimplmented
-				next_uop[0].last = TRUE;
-			end
-		endcase
-	Qupls5_pkg::OP_31:
-		case(ir.func)
-		Qupls5_pkg::FN31_ADD,Qupls5_pkg::FN31_ADDO,
-		Qupls5_pkg::FN31_ADDC,Qupls5_pkg::FN31_ADDCO,
-		Qupls5_pkg::FN31_ADDE,Qupls5_pkg::FN31_ADDEO,
-		Qupls5_pkg::FN31_ADDME,Qupls5_pkg::FN31_ADDMEO,
-		Qupls5_pkg::FN31_ADDZE,Qupls5_pkg::FN31_ADDZEO,
-		Qupls5_pkg::FN31_SUBF,Qupls5_pkg::FN31_SUBFO,
-		Qupls5_pkg::FN31_SUBFC,Qupls5_pkg::FN31_SUBFCO,
-		Qupls5_pkg::FN31_SUBFME,Qupls5_pkg::FN31_SUBFMEO,
-		Qupls5_pkg::FN31_SUBFE,Qupls5_pkg::FN31_SUBFEO,
-		Qupls5_pkg::FN31_SUBFZE,Qupls5_pkg::FN31_SUBFZEO:
-			begin
-				if (ir.rc & ir.func[9])
-					next_count = 5'd3;
-				else if (ir.rc | ir.func[9])
-					next_count = 5'd2;
-				else
-					next_count = 5'd1;
-				if (ir.func[9]) begin
-					next_uop[0].v = VAL;
-					next_uop[0].lead = 1'b1;
-					next_uop[0].opcode = uop0.opcode;
-					next_uop[0].func = uop0.func;
-					next_uop[0].bo = 5'd1;			// write CA,SO in XER
-					next_uop[0].Rd = 6'd36;			// XER
-					next_uop[0].Rs1 = uop0.Rs1;
-					next_uop[0].Rs2 = uop0.Rs2;
-					next_uop[0].Rs3 = 6'd36;		// XER
-					next_uop[0].src[0]=1'b1;
-					next_uop[0].src[1]=1'b1;
-					next_uop[0].src[2]=1'b1;
-					next_uop[0].src[3]=1'b1;
-					next_uop[0].dst=1'b1;
-					// Perform op
-					next_uop[1].v = VAL;
-					next_uop[1].num = 5'd1;
-					next_uop[1].opcode = uop0.opcode;
-					next_uop[1].func = uop0.func;
-					next_uop[1].imm = uop0.imm;
-					next_uop[1].Rd = uop0.Rd;
-					next_uop[1].Rs1 = uop0.Rs1;
-					next_uop[1].Rs2 = uop0.Rs2;
-					next_uop[1].src[0]=1'b1;
-					next_uop[1].src[1]=1'b1;
-					next_uop[1].src[3]=1'b1;
-					next_uop[1].dst=1'b1;
-					next_uop[1].last = ~ir.rc;
-					if (ir.rc) begin
-						// update cr0
-						next_uop[2].v = VAL;
-						next_uop[2].num = 5'd2;
-						next_uop[2].opcode = Qupls5_pkg::OP_PPC_CMPI;
-						next_uop[2].l = 1'b1;				// 64 bit compare
-						next_uop[2].bo = 5'h0;			// update CR0
-						next_uop[2].Rd = 6'd32;			// CR
-						next_uop[2].Rs1 = uop0.Rd;
-						next_uop[2].Rs2 = 6'd36;		// XER
-						next_uop[2].src[0]=1'b1;
-						next_uop[2].src[1]=1'b1;
-						next_uop[2].src[3]=1'b1;
-						next_uop[2].dst=1'b1;
-						next_uop[2].last = TRUE;
-					end
-				end
-				else begin
-					// Perform op
-					next_uop[0].v = VAL;
-					next_uop[0].lead = 5'd1;
-					next_uop[0].opcode = uop0.opcode;
-					next_uop[0].func = uop0.func;
-					next_uop[0].imm = uop0.imm;
-					next_uop[0].Rd = uop0.Rd;
-					next_uop[0].Rs1 = uop0.Rs1;
-					next_uop[0].Rs2 = uop0.Rs2;
-					next_uop[0].src[0]=1'b1;
-					next_uop[0].src[1]=1'b1;
-					next_uop[0].src[3]=1'b1;
-					next_uop[0].dst=1'b1;
-					next_uop[0].last = ~ir.rc;
-					if (ir.rc) begin
-						// update cr0
-						next_uop[1].v = VAL;
-						next_uop[1].num = 5'd1;
-						next_uop[1].opcode = Qupls5_pkg::OP_PPC_CMPI;
-						next_uop[1].l = 1'b1;				// 64 bit compare
-						next_uop[1].bo = 5'h0;			// update CR0
-						next_uop[1].Rd = 6'd32;			// CR
-						next_uop[1].Rs1 = uop0.Rs1;
-						next_uop[1].Rs2 = 6'd36;		// XER for SO
-						next_uop[1].src[0]=1'b1;
-						next_uop[1].src[1]=1'b1;
-						next_uop[1].src[3]=1'b1;
-						next_uop[1].dst=1'b1;
-						next_uop[1].last = TRUE;
-					end
-				end
-			end
-		Qupls5_pkg::FN31_NEG,Qupls5_pkg::FN31_NEGO:
-			begin
-				if (ir.rc & ir.func[9])
-					next_count = 5'd3;
-				else if (ir.rc | ir.func[9])
-					next_count = 5'd2;
-				else
-					next_count = 5'd1;
-				if (ir.func[9]) begin
-					next_uop[0].v = VAL;
-					next_uop[0].lead = 1'b1;
-					next_uop[0].opcode = uop0.opcode;
-					next_uop[0].func = uop0.func;
-					next_uop[0].bo = 5'd1;			// write CA,SO in XER
-					next_uop[0].Rd = 6'd36;			// XER
-					next_uop[0].Rs1 = uop0.Rs1;
-					next_uop[0].Rs2 = 6'd36;
-					next_uop[0].src[0]=1'b1;
-					next_uop[0].src[1]=1'b1;
-					next_uop[0].src[3]=1'b1;
-					next_uop[0].dst=1'b1;
-					// Perform op
-					next_uop[1].v = VAL;
-					next_uop[1].num = 5'd1;
-					next_uop[1].opcode = uop0.opcode;
-					next_uop[1].func = uop0.func;
-					next_uop[1].imm = uop0.imm;
-					next_uop[1].Rd = uop0.Rd;
-					next_uop[1].Rs1 = uop0.Rs1;
-					next_uop[1].Rs2 = 6'd36;
-					next_uop[1].src[0]=1'b1;
-					next_uop[1].src[1]=1'b1;
-					next_uop[1].src[3]=1'b1;
-					next_uop[1].dst=1'b1;
-					next_uop[1].last = ~ir.rc;
-					if (ir.rc) begin
-						// update cr0
-						next_uop[2].v = VAL;
-						next_uop[2].num = 5'd2;
-						next_uop[2].opcode = Qupls5_pkg::OP_PPC_CMPI;
-						next_uop[2].l = 1'b1;				// 64 bit compare
-						next_uop[2].bo = 5'h0;			// update CR0
-						next_uop[2].Rd = 6'd32;			// CR
-						next_uop[2].Rs1 = uop0.Rd;
-						next_uop[2].Rs2 = 6'd36;		// XER
-						next_uop[2].src[0]=1'b1;
-						next_uop[2].src[1]=1'b1;
-						next_uop[2].src[3]=1'b1;
-						next_uop[2].dst=1'b1;
-						next_uop[2].last = TRUE;
-					end
-				end
-				else begin
-					// Perform op
-					next_uop[0].v = VAL;
-					next_uop[0].lead = 5'd1;
-					next_uop[0].opcode = uop0.opcode;
-					next_uop[0].func = uop0.func;
-					next_uop[0].imm = uop0.imm;
-					next_uop[0].Rd = uop0.Rd;
-					next_uop[0].Rs1 = uop0.Rs1;
-					next_uop[0].Rs2 = 6'd36;
-					next_uop[0].src[0]=1'b1;
-					next_uop[0].src[1]=1'b1;
-					next_uop[0].src[3]=1'b1;
-					next_uop[0].dst=1'b1;
-					next_uop[0].last = ~ir.rc;
-					if (ir.rc) begin
-						// update cr0
-						next_uop[1].v = VAL;
-						next_uop[1].num = 5'd1;
-						next_uop[1].opcode = Qupls5_pkg::OP_PPC_CMPI;
-						next_uop[1].l = 1'b1;				// 64 bit compare
-						next_uop[1].bo = 5'h0;			// update CR0
-						next_uop[1].Rd = 6'd32;			// CR
-						next_uop[1].Rs1 = uop0.Rs1;
-						next_uop[1].Rs2 = 6'd36;		// XER for SO
-						next_uop[1].src[0]=1'b1;
-						next_uop[1].src[1]=1'b1;
-						next_uop[1].src[3]=1'b1;
-						next_uop[1].dst=1'b1;
-						next_uop[1].last = TRUE;
-					end
-				end
-			end
-		Qupls5_pkg::FN31_AND,Qupls5_pkg::FN31_OR,Qupls5_pkg::FN31_XOR,
-		Qupls5_pkg::FN31_NAND,Qupls5_pkg::FN31_NOR,Qupls5_pkg::FN31_EQV,
-		Qupls5_pkg::FN31_ANDC,Qupls5_pkg::FN31_ORC:
-			begin
-				next_count = uop0.rc ? 5'd2 : 5'd1;
-				next_uop[0] = uop0;
-				next_uop[1].v = uop0.rc;
-				next_uop[1].num = 5'd1;
-				next_uop[1].opcode = Qupls5_pkg::OP_PPC_CMPI;
-				next_uop[1].l = 1'b1;				// 64 bit compare
-				next_uop[1].bo = 5'h0;			// update CR0
-				next_uop[1].imm = 0;
-				next_uop[1].Rd = 6'd32;			// CR
-				next_uop[1].Rs1 = uop0.Rd;
-				next_uop[1].Rs2 = 6'd36;		// XER
-				next_uop[1].src[0]=1'b1;
-				next_uop[1].src[1]=1'b1;
-				next_uop[1].src[3]=1'b1;
-				next_uop[1].dst=1'b1;
-				next_uop[1].last = TRUE;
-			end
-		Qupls5_pkg::FN31_LBZX,
-		Qupls5_pkg::FN31_LHZX,
-		Qupls5_pkg::FN31_LHAX,
-		Qupls5_pkg::FN31_LWZX,
-		Qupls5_pkg::FN31_STBX,
-		Qupls5_pkg::FN31_STHX,
-		Qupls5_pkg::FN31_STWX:
-			begin
-				next_count = 5'd1;
-				next_uop[0] = uop0;
-				next_uop[0].last = TRUE;
-			end
-		Qupls5_pkg::FN31_LBZUX,
-		Qupls5_pkg::FN31_LHZUX,
-		Qupls5_pkg::FN31_LHAUX,
-		Qupls5_pkg::FN31_LWZUX,
-		Qupls5_pkg::FN31_STBUX,
-		Qupls5_pkg::FN31_STHUX,
-		Qupls5_pkg::FN31_STWUX:
-			begin
-				next_count = 5'd2;
-				next_uop[0] = uop0;
-				next_uop[1].v = VAL;
-				next_uop[1].num = 5'd1;
-				next_uop[1].opcode = Qupls5_pkg::OP_31;
-				next_uop[1].func = Qupls5_pkg::FN31_ADD;
-				next_uop[1].Rd = uop0.Rs1;
-				next_uop[1].Rs1 = uop0.Rs1;
-				next_uop[1].Rs2 = uop0.Rs2;
-				next_uop[1].last = TRUE;
-			end
-		default:
-			begin
-				next_count = 5'd1;
-				next_uop[0] = uop0;
-				next_uop[0].exc = TRUE;
-				next_uop[0].last = TRUE;
-			end
-		endcase
-	Qupls5_pkg::OP_PPC_LBZ,
-	Qupls5_pkg::OP_PPC_LHZ,
-	Qupls5_pkg::OP_PPC_LHA,
-	Qupls5_pkg::OP_PPC_LWZ,
-	Qupls5_pkg::OP_PPC_LWA,
-	Qupls5_pkg::OP_PPC_LQ,
-	Qupls5_pkg::OP_PPC_STB,
-	Qupls5_pkg::OP_PPC_STH,
-	Qupls5_pkg::OP_PPC_STW,
-	Qupls5_pkg::OP_PPC_STD:
-		begin
-			next_count = 5'd1;
-			next_uop[0] = uop0;
-			next_uop[0].last = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_LBZU,
-	Qupls5_pkg::OP_PPC_LHZU,
-	Qupls5_pkg::OP_PPC_LHAU,
-	Qupls5_pkg::OP_PPC_LWZU,
-	Qupls5_pkg::OP_PPC_STBU,
-	Qupls5_pkg::OP_PPC_STHU,
-	Qupls5_pkg::OP_PPC_STWU:
-		begin
-			next_count = 5'd2;
-			next_uop[0] = uop0;
-			next_uop[1].v = VAL;
-			next_uop[1].num = 5'd1;
-			next_uop[1].opcode = Qupls5_pkg::OP_ADDI;
-			next_uop[1].Rd = uop0.Rs1;
-			next_uop[1].Rs1 = uop0.Rs1;
-			next_uop[1].imm = uop0.imm;
-			next_uop[1].last = TRUE;
-		end
-	default:
-		begin
-			next_count = 5'd1;
-			next_uop[0] = uop0;
-			next_uop[0].exc = TRUE;	// unimplmented
-			next_uop[0].last = TRUE;
-		end
-	endcase
-`else
 	Qupls5_pkg::OP_BRK:
 		begin
 			next_uop[0] = ir;
 			next_uop[0].lead = TRUE;
+			next_uop[0].last = TRUE;
 			next_count = 3'd1;
 		end
 /*
@@ -1312,6 +864,7 @@ begin
 							next_count = 4'd1;
 							next_uop[0] = vsins;
 							next_uop[0].lead = TRUE;
+							next_uop[0].last = TRUE;
 							next_uop[0].Rd = vRd;
 							next_uop[0].Rs1 = vRs1;
 							next_uop[0].Rs4 = mot0_reg;
@@ -1329,6 +882,7 @@ begin
 							next_uop[1].Rs1 = vRs1 + 2'd1;
 							next_uop[1].Rs3 = mot0_reg;
 							next_uop[1].Rs4 = vsins.Rs4;
+							next_uop[1].last = TRUE;
 						end
 					5'd3:	
 						begin
@@ -1348,6 +902,7 @@ begin
 							next_uop[2].Rs1 = vRs1 + 2'd2;
 							next_uop[2].Rs3 = mot0_reg;
 							next_uop[2].Rs4 = vsins.Rs4;
+							next_uop[2].last = TRUE;
 						end
 					5'd4:	
 						begin
@@ -1372,6 +927,7 @@ begin
 							next_uop[3].Rs1 = vRs1 + 2'd3;
 							next_uop[3].Rs3 = mot0_reg;
 							next_uop[3].Rs4 = vsins.Rs4;
+							next_uop[3].last = TRUE;
 						end
 					5'd21:	
 						begin
@@ -1401,6 +957,7 @@ begin
 							next_uop[4].Rs1 = vRs1 + 3'd4;
 							next_uop[4].Rs3 = mot0_reg;
 							next_uop[4].Rs4 = vsins.Rs4;
+							next_uop[4].last = TRUE;
 						end
 					5'd22:	
 						begin
@@ -1434,6 +991,7 @@ begin
 							next_uop[5].Rs1 = vRs1 + 3'd5;
 							next_uop[5].Rs3 = mot0_reg;
 							next_uop[5].Rs4 = vsins.Rs4;
+							next_uop[5].last = TRUE;
 						end
 					5'd23:	
 						begin
@@ -1472,6 +1030,7 @@ begin
 							next_uop[6].Rs1 = vRs1 + 3'd6;
 							next_uop[6].Rs3 = mot0_reg;
 							next_uop[6].Rs4 = vsins.Rs4;
+							next_uop[6].last = TRUE;
 						end
 					5'd24:
 						begin
@@ -1515,23 +1074,27 @@ begin
 							next_uop[7].Rs1 = vRs1 + 3'd7;
 							next_uop[7].Rs3 = mot0_reg;
 							next_uop[7].Rs4 = vsins.Rs4;
+							next_uop[7].last = TRUE;
 						end
 					default:
 						begin
 							next_count = 4'd1;
 							next_uop[0] = nopi;
+							next_uop[0].last = TRUE;
 						end
 					endcase
 				default:
 					begin
 						next_count = 4'd1;
 						next_uop[0] = uop0;
+						next_uop[0].last = TRUE;
 					end
 				endcase
 			end
 			else begin
 				next_count = 4'd1;
 				next_uop[0] = uop0;
+				next_uop[0].last = TRUE;
 			end
 		end
 	Qupls5_pkg::OP_R3B,Qupls5_pkg::OP_R3W,Qupls5_pkg::OP_R3T,Qupls5_pkg::OP_R3O:
@@ -1543,10 +1106,12 @@ begin
 				next_count = 4'd2;
 				next_uop[0] = uop_boi;
 				next_uop[1] = uop1;
+				next_uop[1].last = TRUE;
 			end
 			else begin
 				next_count = 4'd1;
 				next_uop[0] = uop0;
+				next_uop[0].last = TRUE;
 			end
 		end
 `include "Qupls5_microop_mem_FLT.sv"
@@ -1554,17 +1119,20 @@ begin
 `include "Qupls5_microop_mem_LSV.sv"
 `include "Qupls5_microop_mem_CAP.sv"
 	Qupls5_pkg::OP_LOADN,Qupls5_pkg::OP_LOADZN,
-	Qupls5_pkg::OP_LDB,Qupls5_pkg::OP_LDBZ,Qupls5_pkg::OP_LDW,Qupls5_pkg::OP_LDWZ,
-	Qupls5_pkg::OP_LDT,Qupls5_pkg::OP_LDTZ,Qupls5_pkg::OP_LOAD,Qupls5_pkg::OP_CLOAD:
+	Qupls5_pkg::OP_LOAD0,Qupls5_pkg::OP_LOADZ0,Qupls5_pkg::OP_LOAD1,Qupls5_pkg::OP_LOADZ1,
+	Qupls5_pkg::OP_LOAD2,Qupls5_pkg::OP_LOADZ2,Qupls5_pkg::OP_LOAD3,Qupls5_pkg::OP_LOADZ3,
+	Qupls5_pkg::OP_CLOAD:
 		begin
 			if (insert_boi) begin
 				next_count = 4'd2;
 				next_uop[0] = uop_boi;
 				next_uop[1] = uop1;
+				next_uop[1].last = TRUE;
 			end
 			else begin
 				next_count = 4'd1;
 				next_uop[0] = uop0;
+				next_uop[0].last = TRUE;
 			end
 		end
 
@@ -1574,10 +1142,12 @@ begin
 				next_count = 4'd2;
 				next_uop[0] = uop_boi;
 				next_uop[1] = uop1;
+				next_uop[1].last = TRUE;
 			end
 			else begin
 				next_count = 4'd1;
 				next_uop[0] = uop0;
+				next_uop[0].last = TRUE;
 			end
 		end
 		/*
@@ -1608,22 +1178,26 @@ begin
 	Qupls5_pkg::OP_ANDI,
 	Qupls5_pkg::OP_ORI,
 	Qupls5_pkg::OP_XORI,
+	Qupls5_pkg::OP_LOADI,
 	Qupls5_pkg::OP_FADDI,
 	Qupls5_pkg::OP_LOADA,
-	Qupls5_pkg::OP_AMO,Qupls5_pkg::OP_CMPSWAP:
+	Qupls5_pkg::OP_AMO,
+	Qupls5_pkg::OP_CMPSWAP:
 		begin
 			if (insert_boi) begin
 				next_count = 4'd2;
 				next_uop[0] = uop_boi;
 				next_uop[1] = uop1;
+				next_uop[1].last = TRUE;
 			end
 			else begin
 				next_count = 4'd1;
 				next_uop[0] = uop0;
+				next_uop[0].last = TRUE;
 			end
 		end
 /*
-	Qupls5_pkg::OP_LOAD:
+	Qupls5_pkg::OP_LOAD3:
 		if (insert_boi) begin
 			next_count = 4'd3;
 			next_uop[0] = uop_boi;
@@ -1643,8 +1217,11 @@ begin
 		end
 */
 	Qupls5_pkg::OP_CHK,
-	Qupls5_pkg::OP_STB,Qupls5_pkg::OP_STW,
-	Qupls5_pkg::OP_STT,Qupls5_pkg::OP_STORE,Qupls5_pkg::OP_CSTORE,
+	Qupls5_pkg::OP_STORE0,
+	Qupls5_pkg::OP_STORE1,
+	Qupls5_pkg::OP_STORE2,
+	Qupls5_pkg::OP_STORE3,
+	Qupls5_pkg::OP_CSTORE,
 	Qupls5_pkg::OP_STOREN,
 	Qupls5_pkg::OP_STPTR,
 	Qupls5_pkg::OP_FENCE:
@@ -1652,13 +1229,15 @@ begin
 			next_count = 4'd2;
 			next_uop[0] = uop_boi;
 			next_uop[1] = uop1;
+			next_uop[1].last = TRUE;
 		end
 		else begin
 			next_count = 4'd1;
 			next_uop[0] = uop0;
+			next_uop[0].last = TRUE;
 		end
 /*
-	Qupls5_pkg::OP_STORE,Qupls5_pkg::OP_STPTR:
+	Qupls5_pkg::OP_STORE3,Qupls5_pkg::OP_STPTR:
 		if (insert_boi) begin
 			next_count = 4'd3;
 			next_uop[0] = uop_boi;
@@ -1684,16 +1263,19 @@ begin
 			next_uop[0] = {1'b1,1'b0,3'd1,3'd0,4'd0,ir};
 		end
 */			
-	Qupls5_pkg::OP_MOD,Qupls5_pkg::OP_NOP:
+	Qupls5_pkg::OP_MOD,
+	Qupls5_pkg::OP_NOP:
 		begin
 			if (insert_boi) begin
 				next_count = 4'd2;
 				next_uop[0] = uop_boi;
 				next_uop[1] = uop1;
+				next_uop[1].last = TRUE;
 			end
 			else begin
 				next_count = 4'd1;
 				next_uop[0] = uop0;
+				next_uop[0].last = TRUE;
 			end
 		end
 
@@ -1727,6 +1309,7 @@ begin
 					next_uop[3].Rs1 = mot0_reg;
 					next_uop[3].Rs2 = zero_reg;
 					next_uop[3].Rs3 = zero_reg;
+					next_uop[3].last = TRUE;
 				end
 				else begin
 					next_count = 4'd3;
@@ -1749,6 +1332,7 @@ begin
 					next_uop[2].Rs1 = mot0_reg;
 					next_uop[2].Rs2 = zero_reg;
 					next_uop[2].Rs3 = zero_reg;
+					next_uop[2].last = TRUE;
 				end
 			default:
 				if (insert_boi) begin
@@ -1762,6 +1346,7 @@ begin
 					next_uop[2].Rs1 = uop1.Rs1 + 9'd1;
 					next_uop[2].Rs2 = uop1.Rs2 + 9'd1;
 					next_uop[2].Rs3 = uop1.Rs3 + 9'd1;
+					next_uop[2].last = TRUE;
 				end
 				else begin
 					next_count = 4'd2;
@@ -1773,6 +1358,7 @@ begin
 					next_uop[1].Rs1 = uop0.Rs1 + 9'd1;
 					next_uop[1].Rs2 = uop0.Rs2 + 9'd1;
 					next_uop[1].Rs3 = uop0.Rs3 + 9'd1;
+					next_uop[1].last = TRUE;
 				end
 			endcase
 		end
@@ -1782,19 +1368,23 @@ begin
 				next_count = 4'd2;
 				next_uop[0] = uop_boi;
 				next_uop[1] = uop1;
+				next_uop[1].last = TRUE;
 			end
 			else begin
 				next_count = 4'd1;
 				next_uop[0] = uop0;
+				next_uop[0].last = TRUE;
 			end
 		end
 	endcase
-`endif	
-	foreach (next_uop[nn]) begin
+	/*
+	for (nn = 0; nn < $size(next_uop); nn = nn + 1) begin
 		if (nn >= next_count)
 			next_uop[nn].v = INV;
 			next_uop[nn].opcode = fnNop();
+			next_uop[nn].last = TRUE;
 	end	
+	*/
 end
 
 // Define a NOP instruction.
@@ -1825,37 +1415,37 @@ generate begin : gComb
 	// ToDo: finish off comb logic
 	if (COMB) begin
 		always_comb
+		/*
 		if (rst) begin
 			count = 5'd0;
 			foreach (uop[n1]) begin
-				uop[n1] = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
-				uop[n1].opcode = Qupls5_pkg::fnNop();
-				uop[n1].v = VAL;
-				uop[n1].last = TRUE;
+				uop[n1] = fnUopNop();
 			end
 			pg_trn = {$bits(Qupls5_pkg::pipeline_group_reg_t){1'b0}};
 			foreach(pg_trn.pr[n1])
 				pg_trn.pr[n1] = nopi;
 		end
-		else begin
+		else 
+		*/
+		begin
 			count = next_count;
 			foreach (uop[n1])
 				uop[n1] = next_uop[n1];
 			pg_trn = pg_ext;
+			/*
 			if (stomp)
 				pg_trn.hdr.v = INV;
 			foreach (pg_ext.pr[n1]) begin
 				if (stomp) begin
-					pg_trn.pr[n1].stomped = TRUE;
 					pg_trn.pr[n1].done = 2'b11;
 				end
 				if (branch_resolved) begin
-					if (pg_ext.pr[n1].ip_stream.thread==live_stream.thread && pg_ext.pr[n1].ip_stream.stream != live_stream.stream) begin
-						pg_trn.pr[n1].stomped = TRUE;
+					if (pg_ext.pr[n1].op.uop.stream.thread==live_stream.thread && pg_ext.pr[n1].op.uop.stream.stream != live_stream.stream) begin
 						pg_trn.pr[n1].done = 2'b11;
 					end
 				end
 			end
+			*/
 		end
 	end
 	else begin
@@ -1866,7 +1456,7 @@ generate begin : gComb
 				uop[n1] <= next_uop[n1];
 			pg_trn <= {$bits(Qupls5_pkg::pipeline_group_reg_t){1'b0}};
 			foreach(pg_trn.pr[n1])
-				pg_trn.pr[n1] <= nopi;
+				pg_trn.pr[n1] <= fnROBNop();
 		end
 		else if (en) begin
 			count <= next_count;
@@ -1881,7 +1471,7 @@ generate begin : gComb
 					pg_trn.pr[n1].done <= 2'b11;
 				end
 				if (branch_resolved) begin
-					if (pg_ext.pr[n1].ip_stream.thread==live_stream.thread && pg_ext.pr[n1].ip_stream.stream != live_stream.stream) begin
+					if (pg_ext.pr[n1].op.uop.stream.thread==live_stream.thread && pg_ext.pr[n1].op.uop.stream.stream != live_stream.stream) begin
 						pg_trn.pr[n1].stomped <= TRUE;
 						pg_trn.pr[n1].done <= 2'b11;
 					end

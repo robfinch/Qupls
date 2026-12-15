@@ -42,7 +42,7 @@ import Qupls5_pkg::*;
 module Qupls5_expipe45_qp5(rst, clk, clk3x, idle, stomp, rse_i, rse_o, rm, ddc,
 	z, cptgt, o, flags_o, sto, ust, otag, we_o, done, excv, exc,
 	tlb_v, adr, adrv, agen_v, agen_rse, stall,
-	mem_rse_i, mem_done_i, mem_res_i, mem_flags_i);
+	mem_rse_i, mem_done_i, mem_res_i, mem_flags_i, mem_stomp_i);
 parameter QP5 = Qupls5_pkg::QP5;
 parameter POW = Qupls5_pkg::POW;
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
@@ -83,6 +83,7 @@ input Qupls5_pkg::reservation_station_entry_t mem_rse_i;
 input mem_done_i;
 input [WID-1:0] mem_res_i;
 input cpu_types_pkg::flags_t mem_flags_i;
+input mem_stomp_i;
 output stall;
 
 // Variables
@@ -490,24 +491,25 @@ begin
 					end
 				endcase
 			end
-		Qupls5_pkg::OP_LDB,
-		Qupls5_pkg::OP_LDBZ,
-		Qupls5_pkg::OP_LDW,
-		Qupls5_pkg::OP_LDWZ,
-		Qupls5_pkg::OP_LDT,
-		Qupls5_pkg::OP_LDTZ,
-		Qupls5_pkg::OP_LOAD:
+		Qupls5_pkg::OP_LOAD0,
+		Qupls5_pkg::OP_LOADZ0,
+		Qupls5_pkg::OP_LOAD1,
+		Qupls5_pkg::OP_LOADZ1,
+		Qupls5_pkg::OP_LOAD2,
+		Qupls5_pkg::OP_LOADZ2,
+		Qupls5_pkg::OP_LOAD3,
+		Qupls5_pkg::OP_LOADZ3:
 			begin
 				o1 = mem_res_i;
 				done64 = mem_done_i;
 			end
-		Qupls5_pkg::OP_STB,
-		Qupls5_pkg::OP_STW,
-		Qupls5_pkg::OP_STT,
-		Qupls5_pkg::OP_STORE:
+		Qupls5_pkg::OP_STORE0,
+		Qupls5_pkg::OP_STORE1,
+		Qupls5_pkg::OP_STORE2,
+		Qupls5_pkg::OP_STORE3:
 			begin
 				o1 = value_zero;
-				done64 = mem_done_i;
+				done64 = mem_done_i|mem_stomp_i;
 			end
 		default:
 			begin

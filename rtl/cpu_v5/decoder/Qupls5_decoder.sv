@@ -408,7 +408,7 @@ begin
 	dbo.iprel = FALSE;
 	dbo.cause = Qupls5_pkg::FLT_NONE;
 //	dbo.mem0 = db.v2p|db.vv2p|db.vvn2p;
-	dbo.load_canary = SUPPORT_CANARY && instr.opcode==Qupls5_pkg::OP_LOAD && instr.byteno[2];
+	dbo.load_canary = SUPPORT_CANARY && instr.opcode==Qupls5_pkg::OP_LOAD3 && instr.byteno[2];
 
 	dbo.cload = instr.opcode==Qupls5_pkg::OP_CLOAD;
 	dbo.cload_tags = SUPPORT_CAPABILITIES && instr.opcode==Qupls5_pkg::OP_CLOAD && instr.func==Qupls5_pkg::CAP_LOADTAGS; 

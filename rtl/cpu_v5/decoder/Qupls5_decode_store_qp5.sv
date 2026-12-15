@@ -46,8 +46,8 @@ function fnIsStore;
 input Qupls5_pkg::micro_op_t op;
 begin
 	case(op.opcode)
-	Qupls5_pkg::OP_STB,Qupls5_pkg::OP_STW,
-	Qupls5_pkg::OP_STT,Qupls5_pkg::OP_STORE,
+	Qupls5_pkg::OP_STORE0,Qupls5_pkg::OP_STORE1,
+	Qupls5_pkg::OP_STORE2,Qupls5_pkg::OP_STORE3,
 	Qupls5_pkg::OP_STOREN,
 	Qupls5_pkg::OP_CSTORE,
 	Qupls5_pkg::OP_STPTR:

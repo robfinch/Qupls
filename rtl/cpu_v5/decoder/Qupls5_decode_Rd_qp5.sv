@@ -78,6 +78,7 @@ begin
 	Qupls5_pkg::OP_ADDI,Qupls5_pkg::OP_SUBFI,Qupls5_pkg::OP_CMPI,Qupls5_pkg::OP_CMPUI,
 	Qupls5_pkg::OP_ANDI,Qupls5_pkg::OP_ORI,Qupls5_pkg::OP_XORI,
 	Qupls5_pkg::OP_MULI,Qupls5_pkg::OP_MULUI,Qupls5_pkg::OP_DIVI,Qupls5_pkg::OP_DIVUI,
+	Qupls5_pkg::OP_LOADI,
 	Qupls5_pkg::OP_SHIFT:
 		fnRd = {2'd0,ir.Rd};
 	// FLoating-point instructions
@@ -112,24 +113,13 @@ begin
 	Qupls5_pkg::OP_FBCC:
 		fnRd = {3'd1,ir.Rs1};
 	// Load / store instructions
-	Qupls5_pkg::OP_LDB,Qupls5_pkg::OP_LDBZ,Qupls5_pkg::OP_LDW,Qupls5_pkg::OP_LDWZ,
-	Qupls5_pkg::OP_LDT,Qupls5_pkg::OP_LDTZ,Qupls5_pkg::OP_LOAD,Qupls5_pkg::OP_LOADA,
+	Qupls5_pkg::OP_LOAD0,Qupls5_pkg::OP_LOADZ0,Qupls5_pkg::OP_LOAD1,Qupls5_pkg::OP_LOADZ1,
+	Qupls5_pkg::OP_LOAD2,Qupls5_pkg::OP_LOADZ2,Qupls5_pkg::OP_LOAD3,Qupls5_pkg::OP_LOADZ3,
+	Qupls5_pkg::OP_LOADA,
 	Qupls5_pkg::OP_AMO,Qupls5_pkg::OP_CMPSWAP:
 		fnRd = ir.Rd;
 	Qupls5_pkg::OP_LDV:
 		fnRd = {ir.Rd[4:0],3'd0} + 9'd64;
-`ifdef PowerISA
-	Qupls5_pkg::OP_31:
-		case(ir.func)
-		Qupls5_pkg::FN31_MTSPR:
-			case(ir.spr)
-			10'd8:	fnRd = 6'd33;		// LR
-			10'd9:	fnRd = 6'd34;		// CTR
-			10'd815:	fnRd = 6'd35;	// TAR
-			endcase
-		default:;
-		endcase
-`endif
 	default:
 		fnRd = 8'd0;
 	endcase
@@ -171,23 +161,11 @@ begin
 	Qupls5_pkg::OP_BCCU,Qupls5_pkg::OP_BCC,Qupls5_pkg::OP_MBCC:
 		fnRdv = ir.inc ? VAL : INV;
 
-	Qupls5_pkg::OP_LDB,Qupls5_pkg::OP_LDBZ,Qupls5_pkg::OP_LDW,Qupls5_pkg::OP_LDWZ,
-	Qupls5_pkg::OP_LDT,Qupls5_pkg::OP_LDTZ,Qupls5_pkg::OP_LOAD,Qupls5_pkg::OP_LOADA,
+	Qupls5_pkg::OP_LOAD0,Qupls5_pkg::OP_LOADZ0,Qupls5_pkg::OP_LOAD1,Qupls5_pkg::OP_LOADZ1,
+	Qupls5_pkg::OP_LOAD2,Qupls5_pkg::OP_LOADZ2,Qupls5_pkg::OP_LOAD3,Qupls5_pkg::OP_LOADA,
 	Qupls5_pkg::OP_LDV,
 	Qupls5_pkg::OP_AMO,Qupls5_pkg::OP_CMPSWAP:
 		fnRdv = VAL;
-`ifdef PowerISA
-	Qupls5_pkg::OP_31:
-		case(ir.func)
-		Qupls5_pkg::FN31_MTSPR:
-			case(ir.spr)
-			10'd8:	fnRdv = VAL;		// LR
-			10'd9:	fnRdv = VAL;		// CTR
-			10'd815:	fnRdv = VAL;	// TAR
-			endcase
-		default:;
-		endcase
-`endif
 	default:
 		fnRdv = INV;
 	endcase

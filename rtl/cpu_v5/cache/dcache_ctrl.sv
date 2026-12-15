@@ -715,6 +715,7 @@ begin
 	ftam_req.stb <= 1'b0;
 	ftam_req.sel <= 32'h00000000;
 	ftam_req.we <= 1'b0;
+	ftam_req.cti <= wishbone_pkg::CLASSIC;
 end
 endtask
 
@@ -742,6 +743,7 @@ begin
 		cpu_req_queue[queued_req].tran_req[which].bte <= cpu_request_i2.bte;
 		cpu_req_queue[queued_req].tran_req[which].cti <= cpu_request_i2.cti;
 		cpu_req_queue[queued_req].tran_req[which].cyc <= 1'b1;
+		cpu_req_queue[queued_req].tran_req[which].stb <= 1'b1;
 		cpu_req_queue[queued_req].tran_req[which].sel <= sel;
 		cpu_req_queue[queued_req].tran_req[which].we <= wr;
 		cpu_req_queue[queued_req].tran_req[which].csr <= 1'd0;
