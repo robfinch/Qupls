@@ -16,13 +16,14 @@ Work started on Qupls2 in February of 2025; then Qupls3 started in March.
 Work started on Qupls in November of 2023. Many years of work have gone into prior CPUs.
 
 ### Upcoming Changes
-Support for the PowerISA instruction set is in the works.
 The register file will likely be split into separate files for integer and float operations.
 It is desired to support 128-bit float arithmetic better.
 The author is working out the best way to achieve this.
 
 ### Recent Additions / Changes
-Instructions are now 32-bit PowerISA instructions!
+The change to a VLE (variable length encoding) instruction set.
+The addition of an explicit link register.
+The addition of the SMIJ (small memory indirect jump) instruction.
 Most recently parallel SIMD instructions have been removed from the ISA.
 They were redundant as vector operations with a length of one register perform almost identically, except
 for two bits in the instruction.
@@ -34,17 +35,16 @@ The capabilities version of the core requires 256-bit registers as a 64-bit capa
 This increases the size of the core considerably and turns Qupls into a 256-bit machine.
 
 ### Features Superscalar Out-of-Order version (Qupls5.sv)
-* Fixed 32-bit parcel length instruction set. (prefixes/postfixes may make it considered to be variable length).
+* Fixed 32-bit parcel length instruction set. (prefixes may make it considered to be variable length).
 * 64-bit datapath / support for 128-bit floats (128-bit datapath for capabilities)
 * 16 entry (or more) reorder entry buffer (ROB)
 * 32 integer register, 32 floating-point registers, and 32 vector registers
-* Constants may be substituted for registers, using constant postfix instructions.
 * Register renaming to remove dependencies.
 * Dual operation instructions (with prefix): Rt = Ra op Rb op Rc
 * Standard suite of ALU operations, add, subtract, compare, multiply and divide.
 * Arithmetic right shift with round.
 * Bitfield operations.
-* Conditional relative branch instructions with 8-bit displacements
+* Conditional relative branch instructions with 42-bit displacements
 * Load / store 1 to 8 bytes. Indexed and IP relative addressing available.
 * Vector operations.
 * 4-way Out-of-order execution of instructions
@@ -60,13 +60,8 @@ The goal is 100 MHz operation.
 ### Historic Changes
 r0 may be used as a GPR.
 The vector register file has it own set of registers.
-Masked value branches were added.
-The most recent major change was to the register organization.
-->not true anymore. There are now 128 GPRs instead of 32 and no explicit vector registers.
-r0 is once again the value zero.
 #### Previous changes
-The most recent major change to the ISA was a switch back to fixed length instructions.
-r0 is now a completely general-purpose register. (r63 is specified to get a zero value for memory base / index registers).
+r0 is now a completely general-purpose register.
 There should not be a signficant effect on the performance caused by reducing the number of registers.
 Micro-code has been removed.
 
@@ -83,8 +78,8 @@ Increasing the number of threads beyond a small number will need to increase the
 This is overridden by the thread selection above.
 
 ### Register File
-The register file is 12r6w (12 read ports and 6 write ports).
-Register file read ports are dynamically connected; up to 48 read port requests are fed into a 4:1 mux.
+The register file is 16r4w (16 read ports and 4 write ports).
+Register file read ports are dynamically connected; up to 32 read port requests are fed into a 2:1 mux.
 (The number of read and write ports on the register file is configurable).
 There is now demultiplexing of read ports for reading.
 The physical register file is split into four logical files: integers, floats, vectors, and special.
@@ -116,11 +111,14 @@ There are 32 vector registers.
 #### Physical Register File
 The physical register file is configurable.
 If configured with less than 1024 registers then the vector registers are not supported.
-For the default configuration the physical register file contains 512x64-bit registers.
+For the default configuration the physical register file contains 288x64-bit registers.
 Architectural registers are renamed using the physical registers to remove dependencies.
 There are 72 architectural registers, giving 4.0 physical registers for each architectural one.
 
 ### Instruction Length
+Constants are now encoded in the instruction stream following the instruction.
+This could be done without impacting timing too much.
+This makes the instruction set a VLE (variable length encoded) instruction set.
 The author has found that in an FPGA the decode of variable length instruction length was on the critical timing path, limiting the maximum clock frequency and performance.
 The author has done a little more work on this and it seems possible to do fast enough.
 But an issue is predicting the next IP value.
@@ -128,7 +126,7 @@ Hence the move back to a fixed instruction length. However, the instruction set 
 
 ### Instruction alignment
 Instructions are aligned on tetra (32-bit) boundaries. Conditional branch displacements are in terms of tetras.
-Conditional branches have effectively a 10 bit range. However this can be extended to 33 bits with a postfix.
+Conditional branches have effectively a 42 bit range.
 For software compatibility a critical 18 bits range was needed.
 Subroutines may be aligned on any tetra boundary, allowing position independent code placement.
 Unconditional branch and jump displacements are in terms of tetras to accomodate the location of subroutines.
@@ -138,7 +136,7 @@ Code is relocatable at any tetra boundary; however, within a subroutine or funct
 
 ### Pipeline
 Yikes!
-There are roughly nine stages in the pipeline, fetch, extract (parse), translate, decode, rename, dispatch, issue, execute and writeback.
+There are roughly ten stages in the pipeline, fetch, extract (parse), translate, FIFO, decode, rename, dispatch, issue, execute and writeback.
 The first few stages (up to rename) are in-order stages.
 #### Fetch / Extract Stages
 The first step for an instruction is instruction fetch.
@@ -154,6 +152,9 @@ At this stage ISA instructions are translated into groups of micro-ops. There is
 Most instructions are a direct 1:1 translation but some instructions require more micro-ops.
 Vector instructions are expanded from 1 ISA instruction into multiple micro-ops depending on vector length.
 16 micro-ops should be enough to allow some FP iterative operations like NR-divide.
+#### FIFO
+Translated micro-ops are placed in a FIFO. Translating the micro-ops can produce up to 16 micro-ops, however the pipeline can only process four at a time.
+Thus some rate control is needed.
 #### Decode Stage
 After instruction fetch, extract and translate the instructions are decoded. Not all decoding is done here.
 Some decoding is left to the execute stage. It is more compact to pass an encoded value to execute than a wide decode bus.
@@ -247,19 +248,15 @@ The even/odd pair is stored in the reservation station as a pair.
 The FPU can also perform many of the simpler ALU operations, this increases the number of instructions that can be handled in parallel.
 
 ### Large Constants
-Large constants are supported by embedding them in the instruction stream using constant postfixes following the instruction.
-The constant postfix specifies which register is overridden.
-There is currently a maximum of six postfixes allowed which is enough for two 64-bit constants.
-Any of the three source registers may be turned into a constant.
+Large constants are supported by embedding them in the instruction stream following the instruction.
+Constants are typically 13-bits encoded directly in the instruction, or 32 or 64 bits following the instruction.
 
 ### Branches
 Conditional branches are a fused compare-and-branch instruction. Values of two registers are compared, then a branch is made depending on the relationship between the two.
 Branches may work with different precisions.
-The branch displacement is only 10 bits. Extending the displacement is possible. Branch-to-register is also supported.
+The branch displacement is 42 bits. Branch-to-register is also supported.
 Having an at least 18-bit displacement was deemed critical for software compatibility.
 Some branches may increment or decrement the first source register. (iblt ibltu ible ibleu dbne dbnez).
-A masked value form of branches is supported where the values to be compared are first masked against the contents of another register.
-Masked value branches allow selection of the bits significant to the branch operation.
 
 ### Loads and Stores
 Load and store operations are queued in a memory (load/store) queue.
@@ -371,7 +368,7 @@ The core size seems to be constantly increasing as updates occur.
 
 # Performance
 The new goal is 100+ MHz operation; components are being updated to reach the new target.
-The toolset indicates the core should be able to reach 100 MHz operation (in a -2 device).
+The toolset indicates the core should be able to reach 78 MHz operation (in a -2 device).
 Under absolutely ideal conditions the core may execute four instructions or eight operations per clock.
 All stages support processing at least four instructions per clock.
 Realistically the core will typically execute less than one instruction per clock.
