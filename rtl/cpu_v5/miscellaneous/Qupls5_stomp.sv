@@ -214,7 +214,7 @@ always_comb
 		(pe_stomp_pipeline || !predicted_match_ext || !predicted_correctly_dec);// && !hwi_at_ren && !hwi_at_dec && !hwi_at_fet;
 always_comb
 	stomp_ext = stomped[pc_fet.stream] || first_icache ||
-		(pe_stomp_pipeline || stomp_extr || !predicted_match_ext || !predicted_correctly_dec);// && !hwi_at_ren && !hwi_at_dec && !hwi_at_ext;
+		(pe_stomp_pipeline || stomp_extr || !predicted_correctly_dec);// && !hwi_at_ren && !hwi_at_dec && !hwi_at_ext;
 always_comb
 	stomp_trn = stomped[pc_fet.stream] || first_icache ||
 		(pe_stomp_pipeline || stomp_trnr || !predicted_correctly_dec);// && !hwi_at_ren && !hwi_at_dec && !hwi_at_ext;
@@ -229,7 +229,7 @@ always_comb
 		(pe_stomp_pipeline || stomp_motr || !predicted_correctly_dec);// && !hwi_at_ren && !hwi_at_dec && !hwi_at_ext;
 always_comb
 	stomp_dec = stomped[pc_mot2.stream] || first_icache ||
-	 (pe_stomp_pipeline || stomp_decr || !predicted_correctly_dec);// && !hwi_at_ren && !hwi_at_dec;
+	 (pe_stomp_pipeline || stomp_decr);// && !hwi_at_ren && !hwi_at_dec;
 always_comb
 	stomp_ren = stomped[pc_dec.stream] || first_icache ||
 		(pe_stomp_pipeline || stomp_renr);// && !hwi_at_ren;

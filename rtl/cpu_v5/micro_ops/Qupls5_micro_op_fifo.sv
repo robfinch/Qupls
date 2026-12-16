@@ -122,8 +122,10 @@ end
 always_ff @(posedge clk)
 if (rst) begin
 	pg_moq2 <= {$bits(Qupls5_pkg::pipeline_group_reg_t){1'b0}};
-	foreach(pg_moq2.pr[n1])
+	foreach(pg_moq2.pr[n1]) begin
 		pg_moq2.pr[n1] <= fnROBNop();
+		pg_moq2.pr[n1].done <= 2'b11;
+	end
 end
 else begin
 	if (rd_en) begin
@@ -137,13 +139,12 @@ else begin
 			pg_moq2.pr[n1] <= fnROBNop();
 			pg_moq2.pr[n1].v <= VAL;
 			pg_moq2.pr[n1].op.uop <= iuop[n1];	// copy selected micro-op into pipe reg.
-			if (fnIsNop(iuop[n1]))
-				pg_moq2.pr[n1].op.decbus.nop <= TRUE;
-			pg_moq2.pr[n1].done <= 2'b00;
-//			if (stomp_moq2||isNop(iuop[n1])) begin
 			if (fnIsNop(iuop[n1])) begin
-				pg_moq2.pr[n1].done <= 2'b11;			// If it got stomped on it's finished.
+				pg_moq2.pr[n1].op.decbus.nop <= TRUE;
+				pg_moq2.pr[n1].done <= 2'b11;
 			end
+			else
+				pg_moq2.pr[n1].done <= 2'b00;
 		end
 	end
 end
@@ -160,7 +161,8 @@ if (rst) begin
 			mem[n2][n2] <= Qupls5_pkg::fnUopNop();
 end
 else begin
-	if (wr_en) begin
+
+	if (wr_en & rstseq[3]) begin
 		mem[wr_ptr.row][0] <= uop[0][0];
 		mem[wr_ptr.row][1] <= uop[0][1];
 		mem[wr_ptr.row][2] <= uop[0][2];
@@ -180,6 +182,25 @@ else begin
 		mem[wr_ptr.row][15] <= uop[3][3];
 
 	end
+	if (stomp_moq2 || ~rstseq[3]) begin
+		mem[wr_ptr.row][0].opcode <= fnNop();
+		mem[wr_ptr.row][1].opcode <= fnNop();
+		mem[wr_ptr.row][2].opcode <= fnNop();
+		mem[wr_ptr.row][3].opcode <= fnNop();
+		mem[wr_ptr.row][4].opcode <= fnNop();
+		mem[wr_ptr.row][5].opcode <= fnNop();
+		mem[wr_ptr.row][6].opcode <= fnNop();
+		mem[wr_ptr.row][7].opcode <= fnNop();
+
+		mem[wr_ptr.row][8].opcode <= fnNop();
+		mem[wr_ptr.row][9].opcode <= fnNop();
+		mem[wr_ptr.row][10].opcode <= fnNop();
+		mem[wr_ptr.row][11].opcode <= fnNop();
+		mem[wr_ptr.row][12].opcode <= fnNop();
+		mem[wr_ptr.row][13].opcode <= fnNop();
+		mem[wr_ptr.row][14].opcode <= fnNop();
+		mem[wr_ptr.row][15].opcode <= fnNop();
+	end
 end
 
 always_ff @(posedge clk)
@@ -192,7 +213,7 @@ end
 	
 always_ff @(posedge clk)
 begin
-	if (rst|branchmiss)
+	if (rst)
 		wr_ptr <= 6'd0;
 	else if (wr_en && rstseq[3]) begin
 		if (wr_ptr.row==ROWS-1)
@@ -233,7 +254,7 @@ begin
 end
 	
 always_ff @(posedge clk)
-	if (rst|branchmiss)
+	if (rst)
 		rd_ptr <= 6'd0;
 	else if (rd_en)
 		rd_ptr <= rd_ptr4;

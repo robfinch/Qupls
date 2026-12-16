@@ -60,6 +60,10 @@ module Qupls5_reg_name_supplier9(rst,clk,en,alloc_chkpt,cndx,restore,miss_cp,
 parameter NFTAGS = 4;			// Number of register freed per clock.
 parameter PREGS = Qupls5_pkg::PREGS;
 parameter NCHECK = Qupls5_pkg::NCHECK;
+parameter FREERAMP_SIZE = 3;
+parameter GBIT = 3;
+localparam MSB = $bits(aregno_t)-1;
+localparam NFFO = (PREGS+15)/16;
 input rst;
 input clk;
 input en;
@@ -73,13 +77,13 @@ input [NFTAGS-1:0] freevals;					// bitmnask indicating which tags to free
 input [3:0] ns_alloc_req;
 output cpu_types_pkg::pregno_t [3:0] ns_dstreg;
 output reg [3:0] ns_dstregv;
-output reg [7:0] avail [0:PREGS/8-1];
+output reg [15:0] avail [0:PREGS/16-1];
 output reg stall;											// stall enqueue while waiting for register availability
 
-integer n1,n2,n3,n4,n5,n6,n7;
+integer n1,n2,n3,n4,n5,n6,n7,n8;
 genvar g;
 
-reg [7:0] avail2 [0:NCHECK-1][0:PREGS/8-1];
+reg [15:0] avail2 [0:NCHECK-1][0:PREGS/16-1];
 pregno_t [3:0] o;
 reg [3:0] ov;
 reg next_stall;
@@ -91,8 +95,7 @@ reg stalla0 = 1'b0;
 reg stalla1 = 1'b0;
 reg stalla2 = 1'b0;
 reg stalla3 = 1'b0;
-reg [7:0] next_avail [0:PREGS/8-1];
-reg [3:0] freevals1;
+reg [15:0] next_avail [0:PREGS/16-1];
 reg [$clog2(Qupls5_pkg::PREGS)-3:0] freeCnt;
 reg [2:0] ffreeCnt;
 reg [Qupls5_pkg::PREGS-1:0] next_toFreeList;
@@ -102,8 +105,26 @@ reg [3:0] fpush;
 reg [3:0] ovr;
 reg [3:0] nofree;
 reg restore1,restore2;
-localparam MSB = $bits(aregno_t)-1;
-localparam NFFO = (PREGS+7)/8;
+
+`ifndef SYNTHESIS
+always_comb
+	if (FREERAMP_SIZE > 7 || FREERAMP_SIZE < 1) begin
+		$display("Qupls5: bad size for FREERAMP in name supplier, limit 1 to 7");
+		$finish;
+	end
+`endif
+
+`ifndef SYNTHESIS
+always_ff @(posedge clk) if (stalla0) $display("Q+ name supplier: waiting for r%0d availability.", aregno[0]);
+always_ff @(posedge clk) if (stalla1) $display("Q+ name supplier: waiting for r%0d availability.", aregno[1]);
+always_ff @(posedge clk) if (stalla2) $display("Q+ name supplier: waiting for r%0d availability.", aregno[2]);
+always_ff @(posedge clk) if (stalla3) $display("Q+ name supplier: waiting for r%0d availability.", aregno[3]);
+always_ff @(posedge clk)
+	if ((ns_alloc_req & ~nofree)==ns_alloc_req) begin
+		for (n8 = 0; n8 < $size(ov); n8 = n8 + 1)
+			if (ov[n8] & en) $display("Q+ name supplier: renamed a%0d to p%0d", aregno[n8], ns_dstreg[n8]);
+	end
+`endif
 
 always_ff @(posedge clk)
 	restore1 <= restore;
@@ -129,14 +150,14 @@ begin
 	// Not a stall if not allocating.
 	// Stall if same register name choosen on more than one port. It means there
 	// were not enough register names available.
-	stalla0 = ((~avail[o[0][MSB+2:3]][o[0][2:0]]|nofree[0]) & ns_alloc_req[0]);// || (ns_alloc_req[0] && (o[0]==o[2] || o[0]==o[3] || o[0]==o[1]));
-	stalla1 = ((~avail[o[1][MSB+2:3]][o[1][2:0]]|nofree[1]) & ns_alloc_req[1]);// || (ns_alloc_req[1] && (o[1]==o[2] || o[1]==o[3] || o[1]==o[0]));
-	stalla2 = ((~avail[o[2][MSB+2:3]][o[2][2:0]]|nofree[2]) & ns_alloc_req[2]);// || (ns_alloc_req[2] && (o[2]==o[0] || o[2]==o[1] || o[2]==o[3]));
-	stalla3 = ((~avail[o[3][MSB+2:3]][o[3][2:0]]|nofree[3]) & ns_alloc_req[3]);// || (ns_alloc_req[3] && (o[3]==o[0] || o[3]==o[1] || o[3]==o[2]));
-	ov[0] = ((avail[o[0][MSB+2:3]][o[0][2:0]] & ns_alloc_req[0]) | (ovr[0] & ~en));
-	ov[1] = ((avail[o[1][MSB+2:3]][o[1][2:0]] & ns_alloc_req[1]) | (ovr[1] & ~en));
-	ov[2] = ((avail[o[2][MSB+2:3]][o[2][2:0]] & ns_alloc_req[2]) | (ovr[2] & ~en));
-	ov[3] = ((avail[o[3][MSB+2:3]][o[3][2:0]] & ns_alloc_req[3]) | (ovr[3] & ~en));
+	stalla0 = ((~avail[o[0][MSB+2:GBIT+1]][o[0][GBIT:0]]|nofree[0]) & ns_alloc_req[0]);// || (ns_alloc_req[0] && (o[0]==o[2] || o[0]==o[3] || o[0]==o[1]));
+	stalla1 = ((~avail[o[1][MSB+2:GBIT+1]][o[1][GBIT:0]]|nofree[1]) & ns_alloc_req[1]);// || (ns_alloc_req[1] && (o[1]==o[2] || o[1]==o[3] || o[1]==o[0]));
+	stalla2 = ((~avail[o[2][MSB+2:GBIT+1]][o[2][GBIT:0]]|nofree[2]) & ns_alloc_req[2]);// || (ns_alloc_req[2] && (o[2]==o[0] || o[2]==o[1] || o[2]==o[3]));
+	stalla3 = ((~avail[o[3][MSB+2:GBIT+1]][o[3][GBIT:0]]|nofree[3]) & ns_alloc_req[3]);// || (ns_alloc_req[3] && (o[3]==o[0] || o[3]==o[1] || o[3]==o[2]));
+	ov[0] = ((avail[o[0][MSB+2:GBIT+1]][o[0][GBIT:0]] & ns_alloc_req[0]) | (ovr[0] & ~en));
+	ov[1] = ((avail[o[1][MSB+2:GBIT+1]][o[1][GBIT:0]] & ns_alloc_req[1]) | (ovr[1] & ~en));
+	ov[2] = ((avail[o[2][MSB+2:GBIT+1]][o[2][GBIT:0]] & ns_alloc_req[2]) | (ovr[2] & ~en));
+	ov[3] = ((avail[o[3][MSB+2:GBIT+1]][o[3][GBIT:0]] & ns_alloc_req[3]) | (ovr[3] & ~en));
 end
 
 // Do not do a pop if stalling on another slot.
@@ -192,26 +213,26 @@ case(Qupls5_pkg::PREGS)
 // for renaming.
 default:
  begin
-		wire [3:0] ffo0 [0:NFFO-1];
-		wire [3:0] ffo1 [0:NFFO-1];
-		wire [3:0] ffo2 [0:NFFO-1];
-		wire [3:0] ffo3 [0:NFFO-1];
+		wire [4:0] ffo0 [0:NFFO-1];
+		wire [4:0] ffo1 [0:NFFO-1];
+		wire [4:0] ffo2 [0:NFFO-1];
+		wire [4:0] ffo3 [0:NFFO-1];
 
 		for (g = 0; g < NFFO; g = g + 1) begin
-			find_one8 uffo0 (.which(1), .i(avail[g]), .o(ffo0[g]));
-			find_one8 uffo1 (.which(2), .i(avail[g]), .o(ffo1[g]));
-			find_one8 uffo2 (.which(3), .i(avail[g]), .o(ffo2[g]));
-			find_one8 uffo3 (.which(4), .i(avail[g]), .o(ffo3[g]));
+			find_one16 uffo0 (.which(1), .i(avail[g]), .o(ffo0[g]));
+			find_one16 uffo1 (.which(2), .i(avail[g]), .o(ffo1[g]));
+			find_one16 uffo2 (.which(3), .i(avail[g]), .o(ffo2[g]));
+			find_one16 uffo3 (.which(4), .i(avail[g]), .o(ffo3[g]));
 		end
 
-		always_comb o[0] = {aregno[0][MSB:1],ffo0[aregno[0][MSB:1]][2:0]};
-		always_comb o[1] = {aregno[1][MSB:1],ffo1[aregno[1][MSB:1]][2:0]};
-		always_comb o[2] = {aregno[2][MSB:1],ffo2[aregno[2][MSB:1]][2:0]};
-		always_comb o[3] = {aregno[3][MSB:1],ffo3[aregno[3][MSB:1]][2:0]};
-		always_comb nofree[0] = ffo0[aregno[0][MSB:1]]==4'd15;
-		always_comb nofree[1] = ffo1[aregno[1][MSB:1]]==4'd15;
-		always_comb nofree[2] = ffo2[aregno[2][MSB:1]]==4'd15;
-		always_comb nofree[3] = ffo3[aregno[3][MSB:1]]==4'd15;
+		always_comb o[0] = {aregno[0][MSB:2],ffo0[aregno[0][MSB:2]][GBIT:0]};
+		always_comb o[1] = {aregno[1][MSB:2],ffo1[aregno[1][MSB:2]][GBIT:0]};
+		always_comb o[2] = {aregno[2][MSB:2],ffo2[aregno[2][MSB:2]][GBIT:0]};
+		always_comb o[3] = {aregno[3][MSB:2],ffo3[aregno[3][MSB:2]][GBIT:0]};
+		always_comb nofree[0] = ffo0[aregno[0][MSB:2]]==5'd31;
+		always_comb nofree[1] = ffo1[aregno[1][MSB:2]]==5'd31;
+		always_comb nofree[2] = ffo2[aregno[2][MSB:2]]==5'd31;
+		always_comb nofree[3] = ffo3[aregno[3][MSB:2]]==5'd31;
 
 		always_comb//ff @(posedge clk)
 		foreach (ns_dstreg[n1])
@@ -224,65 +245,6 @@ default:
 			end
 		end
 	end
-// Each pair of registers has a pool of eight physical registers assigned to it
-// for renaming.
-/*
-256:
-	begin
-
-		wire [7:0] ffo [0:3];
-		ffo144 uffo0 (.i({16'd0,avail[127:  0]}), .o(ffo[0]));
-		flo144 uffo1 (.i({16'd0,avail[127:  0]}), .o(ffo[1]));
-		ffo144 uffo2 (.i({16'd0,avail[255:128]}), .o(ffo[2]));
-		flo144 uffo3 (.i({16'd0,avail[255:128]}), .o(ffo[3]));
-
-		always_comb o[0] = {1'd0,ffo[0][6:0]};
-		always_comb o[1] = {1'd0,ffo[1][6:0]};
-		always_comb o[2] = {1'd1,ffo[2][6:0]};
-		always_comb o[3] = {1'd1,ffo[3][6:0]};
-
-		always_ff @(posedge clk)
-		for (n1 = 0; n1 < 4; n1 = n1 + 1)
-		begin
-			ns_dstregv[n1] <= INV;
-			ns_dstreg[n1] <= 8'd0;
-			if (ns_alloc_req[n1]) begin
-				ns_dstreg[n1] <= o[n1];
-				ns_dstregv[n1] <= ov[n1];
-			end
-		end
-
-	end
-
-128:
-	begin
-		wire [7:0] ffo [0:3];
-		wire [127:0] excl0 = (128'd1 << ffo[0]);
-		wire [127:0] excl1 = (128'd1 << ffo[1]);
-		wire [127:0] excl2 = (128'd1 << ffo[2]);
-		
-		ffo144 uffo0 (.i({16'd0,avail[127:  0]}), .o(ffo[0]));
-		ffo144 uffo1 (.i({16'd0,avail[127:  0]} & ~excl0), .o(ffo[1]));
-		flo144 uffo2 (.i({16'd0,avail[127:  0]}), .o(ffo[2]));
-		flo144 uffo3 (.i({16'd0,avail[127:  0]} & ~excl2), .o(ffo[3]));
-
-		always_comb o[0] = ffo[0][6:0];
-		always_comb o[1] = ffo[1][6:0];
-		always_comb o[2] = ffo[2][6:0];
-		always_comb o[3] = ffo[3][6:0];
-
-		always_ff @(posedge clk)
-		for (n1 = 0; n1 < 4; n1 = n1 + 1)
-		begin
-			ns_dstregv[n1] <= INV;
-			ns_dstreg[n1] <= 7'd0;
-			if (ns_alloc_req[n1]) begin
-				ns_dstreg[n1] <= o[n1];
-				ns_dstregv[n1] <= ov[n1];
-			end
-		end
-	end
-*/
 endcase
 end
 endgenerate
@@ -312,37 +274,50 @@ begin
 	else
 		next_avail = avail;
 
-	if (ov[0] & en) next_avail[o[0][MSB+2:3]][o[0][2:0]] = 1'b0;
-	if (ov[1] & en) next_avail[o[1][MSB+2:3]][o[1][2:0]] = 1'b0;
-	if (ov[2] & en) next_avail[o[2][MSB+2:3]][o[2][2:0]] = 1'b0;
-	if (ov[3] & en) next_avail[o[3][MSB+2:3]][o[3][2:0]] = 1'b0;
+	// Mark registers used only if all allocation requests can be full-filled.
+	if ((ns_alloc_req & ~nofree)==ns_alloc_req) begin
+		if (ov[0] & en) next_avail[o[0][MSB+2:GBIT+1]][o[0][GBIT:0]] = 1'b0;
+		if (ov[1] & en) next_avail[o[1][MSB+2:GBIT+1]][o[1][GBIT:0]] = 1'b0;
+		if (ov[2] & en) next_avail[o[2][MSB+2:GBIT+1]][o[2][GBIT:0]] = 1'b0;
+		if (ov[3] & en) next_avail[o[3][MSB+2:GBIT+1]][o[3][GBIT:0]] = 1'b0;
+	end
 
-	if (fpush[0]) next_avail[rtags2free[0][MSB+2:3]][rtags2free[0][2:0]] = 1'b1;
-	if (fpush[1]) next_avail[rtags2free[1][MSB+2:3]][rtags2free[1][2:0]] = 1'b1;
-	if (fpush[2]) next_avail[rtags2free[2][MSB+2:3]][rtags2free[2][2:0]] = 1'b1;
-	if (fpush[3]) next_avail[rtags2free[3][MSB+2:3]][rtags2free[3][2:0]] = 1'b1;
+	if (fpush[0]) next_avail[rtags2free[0][MSB+2:GBIT+1]][rtags2free[0][GBIT:0]] = 1'b1;
+	if (fpush[1]) next_avail[rtags2free[1][MSB+2:GBIT+1]][rtags2free[1][GBIT:0]] = 1'b1;
+	if (fpush[2]) next_avail[rtags2free[2][MSB+2:GBIT+1]][rtags2free[2][GBIT:0]] = 1'b1;
+	if (fpush[3]) next_avail[rtags2free[3][MSB+2:GBIT+1]][rtags2free[3][GBIT:0]] = 1'b1;
 
 	// If there was a stall mark the register that were allocated as available.
 	if (stall)
 		for (n5 = 0; n5 < 4; n5 = n5 + 1)
 			if (dstregv[n5])
-				next_avail[dstreg[n5][MSB+2:3]][dstreg[n5][2:0]] = 1'b1;
+				next_avail[dstreg[n5][MSB+2:GBIT+1]][dstreg[n5][GBIT:0]] = 1'b1;
 
 end
 
-// Freed tags cannot be reused for 15 clock cycles.
-vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(16)) uaramp1 (.clk(clk), .ce(1'b1), .a(15), .d(tags2free[0]), .q(rtags2free[0]));
-vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(16)) uaramp2 (.clk(clk), .ce(1'b1), .a(15), .d(tags2free[1]), .q(rtags2free[1]));
-vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(16)) uaramp3 (.clk(clk), .ce(1'b1), .a(15), .d(tags2free[2]), .q(rtags2free[2]));
-vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(16)) uaramp4 (.clk(clk), .ce(1'b1), .a(15), .d(tags2free[3]), .q(rtags2free[3]));
-vtdl #(.WID(4), .DEP(16)) uaramp5 (.clk(clk), .ce(1'b1), .a(15), .d(freevals), .q(fpush));
+// Freed tags cannot be reused for 3 clock cycles to allow time for logic to
+// catch up. Tags are scheduled for reuse at commit time.
+vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(8)) uaramp1 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free[0]), .q(rtags2free[0]));
+vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(8)) uaramp2 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free[1]), .q(rtags2free[1]));
+vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(8)) uaramp3 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free[2]), .q(rtags2free[2]));
+vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(8)) uaramp4 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free[3]), .q(rtags2free[3]));
+vtdl #(.WID(4), .DEP(8)) uaramp5 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(freevals), .q(fpush));
+`ifndef SYNTHESIS
+always_ff @(posedge clk)
+begin
+	if (freevals[0]) $display("Q+ freeing reg tag: %d", tags2free[0]);
+	if (freevals[1]) $display("Q+ freeing reg tag: %d", tags2free[1]);
+	if (freevals[2]) $display("Q+ freeing reg tag: %d", tags2free[2]);
+	if (freevals[3]) $display("Q+ freeing reg tag: %d", tags2free[3]);
+end
+`endif
 
 always_ff @(posedge clk)
 if (rst) begin
 	// Mark architectural registers renamed according to a default pattern.
 	// This much match the reset in the Qupls5_set_current_map() module.
 	foreach (avail[n4])
-		avail[n4] <= 8'hEE;
+		avail[n4] <= 16'hEEEE;
 end
 else
 	avail <= next_avail;
@@ -350,8 +325,8 @@ else
 always_ff @(posedge clk)
 if (rst) begin
 	for (n6 = 0; n6 < NCHECK; n6 = n6 + 1)
-		for (n7 = 0; n7 < PREGS/8; n7 = n7 + 1)
-			avail2[n6][n7] <= 8'hEE;
+		for (n7 = 0; n7 < PREGS/16; n7 = n7 + 1)
+			avail2[n6][n7] <= 16'hEEEE;
 end
 else begin
 	if (alloc_chkpt)

@@ -1190,24 +1190,6 @@ typedef struct packed
 	opcode_e opcode;
 } bmap_inst_t;
 
-typedef struct packed
-{
-	logic v;
-	logic exc;
-	logic lead;
-	logic [4:0] num;
-	logic resv2;
-	logic [6:0] func;
-	logic [2:0] ms;
-	fround_t rm;
-	logic [3:0] vn;
-	regspec_t Rs3;
-	regspec_t Rs2;
-	regspec_t Rs1;
-	regspec_t Rd;
-	opcode_e opcode;
-} fpu_inst_t;
-
 */
 
 typedef struct packed		// about 156 bits
@@ -1859,6 +1841,7 @@ typedef struct packed {
 	logic v;
 	logic busy;
 	logic ready;
+	logic issued;
 	logic [3:0] funcunit;							// functional unit dispatched to
 	logic [2:0] age;
 	cpu_types_pkg::seqnum_t irq_sn;

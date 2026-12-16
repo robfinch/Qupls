@@ -94,7 +94,7 @@ aregno_t aRd_i;
 reg [1:0] stomp_con;	// stomp conveyor
 reg [WID/8:0] we1,we2;
 wire [WID-1:0] alu_o64, alu_o64d, fma_o64;
-wire [127:0] alu_o;
+wire [WID-1:0] alu_o;
 wire [WID/8:0] alu_we;
 wire [WID-1:0] alu_exc;
 reg [WID/8-1:0] exc_mask;
@@ -208,7 +208,7 @@ Qupls5_meta_alu #(.PIPE(PIPE)) umalu1
 );
 
 always_comb
-	o1 = alu_o;
+	o1 = alu_o[WID-1:0];
 always_comb
 	flags_o = alu_flags;
 

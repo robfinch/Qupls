@@ -87,7 +87,7 @@ end
 
 initial begin
 	for (n1 = 0; n1 < AREGS; n1 = n1 + 1)
-		dinaa.regmap[n1] = {n1[7:1],n1[0],2'b00};
+		dinaa.regmap[n1] = {n1[7:2],n1[1:0],2'b00};
 end
 
 // XPM_MEMORY instantiation template for Dual Port Distributed RAM configurations

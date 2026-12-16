@@ -79,7 +79,7 @@ typedef struct packed
 //	logic [7:0] ecc;	// error correcting bits
 } flags_t;
 
-typedef logic [2:0] pregndx_t;
+typedef logic [3:0] pregndx_t;
 typedef logic [9:0] pregno_t;
 typedef logic [7:0] aregno_t;
 typedef logic [9:0] vec_pregno_t;

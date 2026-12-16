@@ -64,9 +64,14 @@ always_ff @(posedge clk)
 if (rst)
 	done <= FALSE;
 else begin
-	if (!(store|cstore|load|cload) && dram_idv)
+	// If stomped on, mark done.
+	if (stomp[dram_id]|dram_stomp)
 		done <= ~dp[3] & ~dp[2] & ~dp[4];
-	else if (~(load|cload) ? !stomp[dram_id] && dram_idv :
+    // Not a load or a store
+	else if (!(store|cstore|load|cload) && dram_idv)
+		done <= ~dp[3] & ~dp[2] & ~dp[4];
+    // Stores are done right-away. Loads once loaded.
+	else if ((store|cstore) ? dram_idv :
 		(dram_oper.state==2'b11) && dram_oper.oper.v)
 		done <= ~dp[3] & ~dp[2] & ~dp[4];
 	else

@@ -49,6 +49,7 @@ module Qupls5_set_current_map(rst, clk, en, restore, wr, arn, prn, is_move,
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 parameter NRENAME = MWIDTH*6;
 parameter AREGS = Qupls5_pkg::AREGS;
+parameter GBIT = 3;
 input rst;
 input clk;
 input en;
@@ -73,9 +74,9 @@ begin
 	for (n10 = 0; n10 < $size(prn); n10 = n10 + 1)
 		if (wr[n10]) begin
 			if (is_move[n10])
-				next_current_map.regmap[arn[n10]] = next_prn[n10*6+1][2:0];
+				next_current_map.regmap[arn[n10]] = next_prn[n10*6+1][GBIT:0];
 			else
-				next_current_map.regmap[arn[n10]] = prn[n10][2:0];
+				next_current_map.regmap[arn[n10]] = prn[n10][GBIT:0];
 		end
 
 end
@@ -90,7 +91,7 @@ if (rst) begin
 	// r3. This caused the machine to hang waiting for a valid r3 which could
 	// never happen because r2 used the same register.
 	for (n1 = 0; n1 < AREGS; n1 = n1 + 1)
-		current_map.regmap[n1] <= {n1[7:1],n1[0],2'b00};
+		current_map.regmap[n1] <= {n1[7:2],n1[1:0],2'b00};
 end
 else begin
 	if (restore)

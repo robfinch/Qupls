@@ -48,6 +48,7 @@ module Qupls5_set_history_map(rst, clk, en, restore, cmt, arn, prn,
 	restore_map, next_history_map, history_map);
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 parameter NRENAME = MWIDTH*6;
+parameter GBIT = 3;
 input rst;
 input clk;
 input en;
@@ -69,15 +70,17 @@ begin
 	// Note that .regmap[] ahould be the same as the physical register at commit.
 	// It is a little less logic just to use the physical register at commit,
 	// rather than referencing .regmap[]
-	foreach (cmt[n10])
+	// If freeing the same architectural register multiple times, only the last
+	// is recorded.
+	for (n10 = 0; n10 < $size(cmt); n10 = n10 + 1)
 		if (cmt[n10])
-			next_history_map.regmap[arn[n10]] = prn[n10][2:0];
+			next_history_map.regmap[arn[n10]] = prn[n10][GBIT:0];
 
 end
 
 always_ff @(posedge clk)
 if (rst)
-	history_map = {$bits(Qupls5_pkg::reg_map2_t){1'b0}};
+	history_map <= {$bits(Qupls5_pkg::reg_map2_t){1'b0}};
 else begin
 	if (restore)
 		history_map <= restore_map;

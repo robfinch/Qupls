@@ -69,7 +69,7 @@ module Qupls5_pipeline_ren(
 	cmtbr,
 	tags2free, freevals, backout, fcu_id,
 	bo_wr, bo_areg, bo_preg, bo_nreg,
-	rat_stallq,
+	ren_stallq, rat_stallq,
 	alloc_chkpt, cndx, miss_cp,
 	pwr00, pwrra0,
 	
@@ -122,6 +122,7 @@ output bo_wr;
 output aregno_t bo_areg;
 output pregno_t bo_preg;
 output pregno_t bo_nreg;
+output ren_stallq;
 output rat_stallq;
 input [MWIDTH-1:0] alloc_chkpt;
 input checkpt_ndx_t [MWIDTH-1:0] cndx;
@@ -246,11 +247,11 @@ Qupls5_reg_name_supplier9 uns4
 	.avail(),							// available registers list
 	.stall(ns_stall)
 );
+assign ren_stallq = ns_stall;
 
 Qupls5_rat2
 #(
 	.MWIDTH(MWIDTH),
-	.NRENAME(NRENAME),
 	.NREG_RPORT(NREG_RPORT),
 	.NREG_WPORT(NREG_WPORT)
 )

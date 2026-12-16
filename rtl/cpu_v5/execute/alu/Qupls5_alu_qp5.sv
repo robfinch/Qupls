@@ -230,105 +230,6 @@ reg [5:0] sh;
 // Handle clr, set, com, ext, extz, dep
 generate begin : gBlfd
 	if (WID==64) begin
-`ifdef PowerISA
-		always_comb
-		begin
-			if (ir.opcode==Qupls5_pkg::OP_PPC_RLDIC) begin
-				case(ir.func[3:1])
-				3'd0:
-					begin
-						bfst = ir.func[10:4];
-						bfnd = 6'd63;
-						sh = {ir.Rs2,ir.func[0]};
-					end
-				3'd1:	
-					begin
-						bfnd = ir.func[10:4];
-						bfst = 6'd0;
-						sh = {ir.Rs2,ir.func[0]};
-					end
-				3'd2:
-					begin
-						bfst = ir.func[10:4];
-						bfnd = 7'd63 - {ir.Rs2,ir.func[0]};
-						sh = {ir.Rs2,ir.func[0]};
-					end
-				3'd3:
-					begin
-						bfst = ir.func[10:4];
-						bfnd = 7'd63 - {ir.Rs2,ir.func[0]};
-						sh = {ir.Rs2,ir.func[0]};
-					end
-				3'd4:
-					begin
-						if (ir.func[0]) begin
-							bfst = 7'd0;
-							bfnd = ir.func[10:4];
-							sh = b[5:0];
-						end
-						else begin
-							bfst = ir.func[10:4];
-							bfnd = 7'd63;
-							sh = b[5:0];
-						end
-					end
-				default:
-					begin
-						bfst = ir.func[10:4];
-						bfnd = 6'd63;
-					end
-				endcase
-			end
-			else begin
-				bfst = ir.func[10:5];
-				bfnd = ir.func[ 4:0];
-			end
-			bmask = 64'd0;
-			for (jj = 0; jj < 64; jj = jj + 1)
-				if (bfst <= bfnd) begin
-					if (jj >= bfst && jj <= bfnd)
-						bmask[jj] = 1'b1;
-				end
-				else begin
-					if (jj >= bfst || jj <= bfnd)
-						bmask[jj] = 1'b1;
-				end
-			case(ir.opcode)
-			Qupls5_pkg::OP_PPC_RLWIMI:
-				begin
-					sh = ir.Rs2;
-					bfldo = (a[31:0] << sh) | (a[31:0] >> (7'd32-sh));
-					foreach (bfldo[jj])
-						bfldo[jj] = bmask[jj] ? bfldo[jj] : t[jj];
-					bfldo[63:32] = 32'd0;
-				end
-			Qupls5_pkg::OP_PPC_RLWINM:
-				begin
-					sh = ir.Rs2;
-					bfldo = (a[31:0] << sh) | (a[31:0] >> (7'd32-sh));
-					bfldo = bfldo & bmask;
-					bfldo[63:32] = 32'd0;
-				end
-			Qupls5_pkg::OP_PPC_RLWNM:
-				begin
-					sh = b[4:0];
-					bfldo = (a[31:0] << sh) | (a[31:0] >> (7'd32-sh));
-					bfldo = bfldo & bmask;
-					bfldo[63:32] = 32'd0;
-				end
-			Qupls5_pkg::OP_PPC_RLDIC:
-				begin
-					bfldo = (a << sh) | (a >> (7'd64-sh));
-					if (ir.func[3:1]==3'd3) begin
-						foreach (bfldo[jj])
-							bfldo[jj] = bmask[jj] ? bfldo[jj] : t[jj];
-					end
-					else
-						bfldo = bfldo & bmask;
-				end			
-			endcase
-		end
-`else
 		always_comb
 		if (SUPPORT_BFLD || SUPPORT_VECTOR) begin
 			case(ir.func)
@@ -383,7 +284,6 @@ generate begin : gBlfd
 				default:	bfldo = {8'h00,zero};
 				endcase
 		end
-`endif
 	end
 	else begin
 		always_comb
@@ -678,275 +578,6 @@ begin
 	endcase
 	mask1 = c >> base_eleno;
 	case(ir.opcode)
-`ifdef PowerISA
-	Qupls5_pkg::OP_PPC_CMPI:
-		begin
-			aa = ir.l ? a : {{32{a[31]}},a[31:0]};
-			if ($signed(aa) < $signed({{48{i[15]}},i[15:0]})) cr = 3'b100;
-			else if ($signed(aa) > $signed({{48{i[15]}},i[15:0]})) cr = 3'b010;
-			else cr = 3'b001;
-			bus = t;
-			casez(ir.bo)
-			5'b000??:	bus[31:28] = {cr,b[31]};	// b[31]=XER.SO
-			5'b001??:	bus[27:24] = {cr,b[31]};	// b[31]=XER.SO
-			5'b010??:	bus[23:20] = {cr,b[31]};	// b[31]=XER.SO
-			5'b011??:	bus[19:16] = {cr,b[31]};	// b[31]=XER.SO
-			5'b100??:	bus[15:12] = {cr,b[31]};	// b[31]=XER.SO
-			5'b101??:	bus[11: 8] = {cr,b[31]};	// b[31]=XER.SO
-			5'b110??:	bus[ 7: 4] = {cr,b[31]};	// b[31]=XER.SO
-			5'b111??:	bus[ 3: 0] = {cr,b[31]};	// b[31]=XER.SO
-			endcase
-		end
-	Qupls5_pkg::OP_PPC_CMPLI:
-		begin
-			aa = ir.l ? a : {{32{1'b0}},a[31:0]};
-			if (aa < {{48{1'b0}},i[15:0]}) cr = 3'b100;
-			else if (aa > {{{1'b0}},i[15:0]}) cr = 3'b010;
-			else cr = 3'b001;
-			bus = t;
-			casez(ir.bo)
-			5'b000??:	bus[31:28] = {cr,b[31]};	// b[31]=XER.SO
-			5'b001??:	bus[27:24] = {cr,b[31]};
-			5'b010??:	bus[23:20] = {cr,b[31]};
-			5'b011??:	bus[19:16] = {cr,b[31]};
-			5'b100??:	bus[15:12] = {cr,b[31]};
-			5'b101??:	bus[11: 8] = {cr,b[31]};
-			5'b110??:	bus[ 7: 4] = {cr,b[31]};
-			5'b111??:	bus[ 3: 0] = {cr,b[31]};
-			endcase
-		end
-	Qupls5_pkg::OP_PPC_ADDI:
-		begin
-			bus = a + {{48{i[15]}},i[15:0]};
-			cy = bus[WID];
-			did_op = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_ADDIS:
-		begin
-			bus = a + {{32{i[15]}},i[15:0],16'd0};
-			cy = bus[WID];
-			did_op = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_ADDIC,
-	Qupls5_pkg::OP_PPC_ADDICR:
-		begin
-			bus = a + {{48{i[15]}},i[15:0]};
-			cy = bus[WID];
-			if (ir.bo==5'd1) begin
-				bus = b;
-				if (fnAddOverflow(a + {{48{i[15]}},i[15:0]},a,{{48{i[15]}},i[15:0]}))
-					bus[31] = 1'b1;
-				bus[30] = fnAddOverflow(a + {{48{i[15]}},i[15:0]},a,{{48{i[15]}},i[15:0]});
-				bus[29] = cy;
-				bus[20] = bus[31];	// 32-bit overflow flag
-				bus[19] = bus[30];	
-				bus[18] = cy;				// 32-bit carry flag
-			end
-			did_op = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_SUBFIC:
-		begin
-			bus = {{48{i[15]}},i[15:0]} - a;
-			cy = bus[WID];
-			if (ir.bo==5'd1) begin
-				bus = b;
-				if (fnSubOverflow({{48{i[15]}},i[15:0]} - a,{{48{i[15]}},i[15:0]},a))
-					bus[31] = 1'b1;
-				bus[30] = fnSubOverflow({{48{i[15]}},i[15:0]} - a,{{48{i[15]}},i[15:0]},a);
-				bus[29] = cy;
-				bus[20] = bus[31];	// 32-bit overflow flag
-				bus[19] = bus[30];	
-				bus[18] = cy;				// 32-bit carry flag
-			end
-			did_op = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_ANDI:
-		begin
-			bus = a & {{48{1'b0}},i[15:0]};
-			did_op = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_ANDIS:
-		begin
-			bus = a & {{48{1'b0}},i[15:0],16'd0};
-			did_op = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_ORI:
-		begin
-			bus = a | i[15:0];
-			did_op = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_ORIS:
-		begin
-			bus = a | {{48{1'b0}},i[15:0],16'd0};
-			did_op = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_XORI:
-		begin
-			bus = a ^ i[15:0];
-			did_op = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_XORIS:
-		begin
-			bus = a ^ {{48{1'b0}},i[15:0],16'd0};
-			did_op = TRUE;
-		end
-	Qupls5_pkg::OP_PPC_RLWINM,
-	Qupls5_pkg::OP_PPC_RLWNM,
-	Qupls5_pkg::OP_PPC_RLWIMI,
-	Qupls5_pkg::OP_PPC_RLDIC:
-		begin
-			bus = bfldo;
-			did_op = TRUE;
-		end
-	Qupls5_pkg::OP_31:
-		casez(ir.func)
-		Qupls5_pkg::FN31_MTSPR:
-			begin
-				bus = a;
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_ADD,Qupls5_pkg::FN31_ADDO:
-			begin
-				if (ir.l) begin
-					aa = a;
-					bb = b;
-					bus = a + b;
-				end
-				else begin
-					aa = {{32{a[31]}},a[31:0]};
-					bb = {{32{b[31]}},b[31:0]};
-				end
-				bus = aa + bb;
-				cy = bus[WID];
-				if (ir.l)
-					ov = fnAddOverflow(aa + bb,aa,bb);
-				else
-					ov = fnAddOverflow(aa + bb,aa[31:0],bb[31:0]);
-				if (ir.bo==5'd1) begin
-					bus = c;
-					if (ov)
-						bus[31] = 1'b1;
-					bus[30] = ov;
-					bus[29] = cy;
-					bus[20] = bus[31];	// 32-bit overflow flag
-					bus[19] = bus[30];	
-					bus[18] = cy;				// 32-bit carry flag
-				end
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_NEG,Qupls5_pkg::FN31_NEGO:
-			begin
-				if (ir.l)
-					aa = a;
-				else
-					aa = {{32{a[31]}},a[31:0]};
-				cy = 1'b0;
-				if (ir.l) begin
-					ov = aa==64'h8000000000000000;
-					bus = ~aa + 1;
-				end
-				else begin
-					ov = aa==32'h80000000;
-					bus = ~aa + 1;
-					bus[63:32] = 32'd0;
-				end
-				if (ir.bo==5'd1) begin
-					bus = b;
-					if (ov)
-						bus[31] = 1'b1;
-					bus[30] = ov;
-					bus[20] = bus[31];	// 32-bit overflow flag
-					bus[19] = bus[30];	
-				end
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_CMP:
-			begin
-				aa = ir.l ? a : {{32{a[31]}},a[31:0]};
-				bb = ir.l ? b : {{32{b[31]}},b[31:0]};
-				if ($signed(aa) < $signed(bb)) cr = 3'b100;
-				else if ($signed(aa) > $signed(bb)) cr = 3'b010;
-				else cr = 3'b001;
-				bus = t;
-				casez(ir.bo)
-				5'b000??:	bus[31:28] = {cr,c[31]};	// b[31]=XER.SO
-				5'b001??:	bus[27:24] = {cr,c[31]};
-				5'b010??:	bus[23:20] = {cr,c[31]};
-				5'b011??:	bus[19:16] = {cr,c[31]};
-				5'b100??:	bus[15:12] = {cr,c[31]};
-				5'b101??:	bus[11: 8] = {cr,c[31]};
-				5'b110??:	bus[ 7: 4] = {cr,c[31]};
-				5'b111??:	bus[ 3: 0] = {cr,c[31]};
-				endcase
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_CMPL:
-			begin
-				aa = ir.l ? a : {32'd0,a[31:0]};
-				bb = ir.l ? b : {32'd0,b[31:0]};
-				if (aa < bb) cr = 3'b100;
-				else if (aa > bb) cr = 3'b010;
-				else cr = 3'b001;
-				bus = t;
-				casez(ir.bo)
-				5'b000??:	bus[31:28] = {cr,c[31]};	// b[31]=XER.SO
-				5'b001??:	bus[27:24] = {cr,c[31]};
-				5'b010??:	bus[23:20] = {cr,c[31]};
-				5'b011??:	bus[19:16] = {cr,c[31]};
-				5'b100??:	bus[15:12] = {cr,c[31]};
-				5'b101??:	bus[11: 8] = {cr,c[31]};
-				5'b110??:	bus[ 7: 4] = {cr,c[31]};
-				5'b111??:	bus[ 3: 0] = {cr,c[31]};
-				endcase
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_AND:
-			begin
-				bus = a & b;
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_ANDC:
-			begin
-				bus = a & ~b;
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_OR:
-			begin
-				bus = a | b;
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_ORC:
-			begin
-				bus = a | ~b;
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_XOR:
-			begin
-				bus = a ^ b;
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_EQV:
-			begin
-				bus = ~(a ^ b);
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_NAND:
-			begin
-				bus = ~(a & b);
-				did_op = TRUE;
-			end
-		Qupls5_pkg::FN31_NOR:
-			begin
-				bus = ~(a | b);
-				did_op = TRUE;
-			end
-		10'b??????1111:	// ISEL
-			begin
-				bus = c[ir.func[10:5]] ? a : b;
-				did_op = TRUE;
-			end
-		endcase
-`else
 	Qupls5_pkg::OP_VR3B,Qupls5_pkg::OP_VR3W,Qupls5_pkg::OP_VR3T,Qupls5_pkg::OP_VR3O,
 	Qupls5_pkg::OP_VSR3B,Qupls5_pkg::OP_VSR3W,Qupls5_pkg::OP_VSR3T,Qupls5_pkg::OP_VSR3O:
 		case(ir.func)
@@ -2260,9 +1891,22 @@ begin
 	Qupls5_pkg::OP_LOADA:
 		begin
 			if (Ra==7'd0)
-				bus = i + (b * {~|ir[47:44],ir[47:44]});
+				bus = i + (b << ir.sc);
 			else
-				bus = capa.base+capa.offset + i + (b * {~|ir[47:44],ir[47:44]});
+				bus = capa.base+capa.offset + i + (b << ir.sc);
+			did_op = TRUE;
+			flags_o.inx = FALSE;
+			flags_o.unf = FALSE;
+			flags_o.ovf = FALSE;
+			flags_o.dbz = FALSE;
+			flags_o.inv = FALSE;
+			flags_o.cry = FALSE;
+			flags_o.ptr = FALSE;
+			flags_o.cap = FALSE;
+		end
+	Qupls5_pkg::OP_LOADI:
+		begin
+			bus = i;
 			did_op = TRUE;
 			flags_o.inx = FALSE;
 			flags_o.unf = FALSE;
@@ -2436,25 +2080,31 @@ begin
 			endcase
 		else
 			bus = {(WID/16){16'hDEAD}};
-`endif			
 	default:	bus = {(WID/16){16'hDEAD}};
 	endcase
 end
 
 always_ff @(posedge clk)
+if (rst)
+	o <= {WID{1'b0}};
+else
 	case(WID)
-	8: o = bus;
-	16:	o = bus;
-	32:	o = bus_nan ? bus | (fnBitRev({64'd0,pc.cap.offset}) >> 6'd48) : bus;
-	64:	o = bus_nan ? bus | (fnBitRev({64'd0,pc.cap.offset}) >> 6'd20) : bus;
-	128:	o = bus_nan ? bus | fnBitRev({64'd0,pc.cap.offset}) : bus;
-	default:	o = zero;
+	8: o <= bus;
+	16:	o <= bus;
+	32:	o <= bus;//bus_nan ? bus | (fnBitRev({64'd0,pc.cap.offset}) >> 6'd48) : bus;
+	64:	o <= bus;//bus_nan ? bus | (fnBitRev({64'd0,pc.cap.offset}) >> 6'd20) : bus;
+	128:	o <= bus;//bus_nan ? bus | fnBitRev({64'd0,pc.cap.offset}) : bus;
+	default:	o <= zero;
 	endcase
 
 always_ff @(posedge clk)
+if (rst)
+	exc_o <= Qupls5_pkg::FLT_NONE;
+else begin
 	if (!did_op)
-		exc_o = Qupls5_pkg::FLT_UNIMP;
+		exc_o <= Qupls5_pkg::FLT_UNIMP;
 	else
-		exc_o = exc;
+		exc_o <= exc;
+end
 
 endmodule

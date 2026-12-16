@@ -420,6 +420,7 @@ else begin
 	if (last_issued != 4'd15 && rse[last_issued].vcount==6'd0) begin
 		rse[last_issued].busy <= FALSE;
 		rse[last_issued].ready <= FALSE;
+		rse[last_issued].issued <= FALSE;
 		rse[last_issued].v <= FALSE;
 	end
 	if (last_issued != 4'd15)
@@ -490,6 +491,7 @@ else begin
 			// The number of rses supported is limited to 2^n-1
 			if (~&rdy && rdy!=last_issued) begin
 				last_issued <= rdy;
+				rse[rdy].issued <= TRUE;
 				if (!(fp_sync && rse[rdy].fclass==3'd2)) begin
 					// For a vector load / store only issue for when mask indicates so.
 					if (rse[rdy].vls) begin

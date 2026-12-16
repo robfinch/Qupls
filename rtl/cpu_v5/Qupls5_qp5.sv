@@ -157,7 +157,7 @@ integer n16r, n16c, n12r, n12c, n14r, n14c, n17r, n17c, n18r, n18c;
 integer n19,n20,n21,n22,n23,n24,n25,n26,n27,n28,n29,i,n30,n31,n32,n33;
 integer n34,n35,n36,n37,n38,n39,n40,n41,n42,n43,n44,n45,n46,n47,n48;
 integer n49,n50,n51,n52,n53,n54,n55,n56,n57,n58,n59,n60,n61,n62,n63;
-integer n64,n65,n66,n67,n68;
+integer n64,n65,n66,n67,n68,n69;
 integer jj,kk;
 
 genvar g,h,gvg;
@@ -268,7 +268,7 @@ rob_ndx_t mc_orid;
 Qupls5_pkg::rob_entry_t [Qupls5_pkg::ROB_ENTRIES-1:0] rob;
 (* keep *)
 Qupls5_pkg::pipeline_group_hdr_t [Qupls5_pkg::ROB_ENTRIES/MWIDTH-1:0] pgh;
-Qupls5_pkg::rob_bitmask_t robentry_stomp;
+Qupls5_pkg::rob_bitmask_t robentry_stomp, robentry_done;
 Qupls5_pkg::rob_bitmask_t robentry_cpydst;
 
 // BEB
@@ -2438,7 +2438,6 @@ udecstg1
 	.kept_stream(kept_stream),
 	.pg_mot(pg_mot),
 	.pg_dec(pg_dec),
-	.ren_stallq(ren_stallq),
 	.ren_rst_busy(ren_rst_busy),
 	.predicted_correctly_o(predicted_correctly_dec),
 	.new_address_o(new_address_dec),
@@ -2984,6 +2983,7 @@ Qupls5_pipeline_ren #(.MWIDTH(MWIDTH)) uren1
 	.bo_areg(bo_areg),
 	.bo_preg(bo_preg),
 	.bo_nreg(bo_nreg),
+	.ren_stallq(ren_stallq),
 	.rat_stallq(rat_stallq),
 	
 	.alloc_chkpt(alloc_chkpt),
@@ -4657,6 +4657,10 @@ end
 end
 endgenerate
 
+always_comb
+	for (n69 = 0; n69 < ROB_ENTRIES; n69 = n69 + 1)
+		robentry_done[n69] = &rob[n69].done;
+
 generate begin : gExPipe4
 	if (SUPPORT_XPIPE4)
 Qupls5_expipe45_qp5 #(.PIPE(3'd4)) uxpipe4
@@ -4690,7 +4694,8 @@ Qupls5_expipe45_qp5 #(.PIPE(3'd4)) uxpipe4
 	.mem_done_i(dram0_done),
 	.mem_res_i(dram0_oper.oper.val),
 	.mem_flags_i(dram0_oper.oper.flags),
-	.mem_stomp_i(dram0_stomp)
+	.mem_stomp_i(dram0_stomp),
+	.rob_done(robentry_done)
 );
 else begin
 	assign xpipe_flags[4] = 8'h00;
@@ -4736,7 +4741,8 @@ Qupls5_expipe45_qp5 #(.PIPE(3'd5)) uxpipe5
 	.mem_done_i(dram1_done),
 	.mem_res_i(dram1_oper.oper.val),
 	.mem_flags_i(dram1_oper.oper.flags),
-	.mem_stomp_i(dram1_stomp)
+	.mem_stomp_i(dram1_stomp),
+	.rob_done(robentry_done)
 );
 else begin
 	assign xpipe_flags[5] = 8'h00;
@@ -6879,13 +6885,13 @@ else begin
 	// into the reservation station.
 	foreach (rob[nn])
 		if (RL_STRATEGY==0) begin
-			if (rob_dispatched[nn]|rob_cap_dispatched[nn])
-				rob[nn].out<= 2'b11;
+			if (rob_dispatched[nn])//|rob_cap_dispatched[nn])
+				rob[nn].out <= 2'b11;
 //			if (rob_dispatched3[nn]|rob_cap_dispatched3[nn])
 //				rob[nn].out[1] <= VAL;
 		end
 		else begin
-			if (rob_dispatched[nn]|rob_cap_dispatched[nn])
+			if (rob_dispatched[nn])//|rob_cap_dispatched[nn])
 				rob[nn].out <= {2{VAL}};
 		end
 
@@ -7214,12 +7220,12 @@ else begin
 	// If data for stomped instruction, ignore
 	// dram_vn will be false for stomped data
 	if (Qupls5_pkg::SUPPORT_MEM4) begin
-		if (dram0_done && rob[ dram0_work.rndx ].v && dram0_work.rndxv)
+		if ((dram0_done|dram0_stomp) && rob[ dram0_work.rndx ].v && dram0_work.rndxv)
 			tSetROBMemDone(6, dram0_work,dram0_oper,dram0_oper.exc,dram0_oper.state);
 	end
 	
 	if (Qupls5_pkg::SUPPORT_MEM5) begin
-		if (dram1_done && rob[ dram1_work.rndx ].v && dram1_work.rndxv)
+		if ((dram1_done|dram1_stomp) && rob[ dram1_work.rndx ].v && dram1_work.rndxv)
 			tSetROBMemDone(7, dram1_work,dram1_oper,dram1_oper.exc,dram1_oper.state);
 	end
 
@@ -7439,16 +7445,16 @@ else begin
  
   foreach (robentry_stomp[n3]) begin
 		if (robentry_stomp[n3] && rob[n3].lsqndx==mem0_lsndx && lsq[mem0_lsndx.row][mem0_lsndx.col].v)
-			dram0_stomp <= 1'b1;
-		if (!rob[n3].lsq && dram0_work.rndx==n3 && dram0_work.rndxv) begin
 			dram0_stomp <= TRUE;
-		end
+//		if (!rob[n3].lsq && dram0_work.rndx==n3 && dram0_work.rndxv) begin
+//			dram0_stomp <= TRUE;
+//		end
 		if (Qupls5_pkg::NDATA_PORTS > 1) begin
 			if (robentry_stomp[n3] && rob[n3].lsqndx==mem1_lsndx && lsq[mem1_lsndx.row][mem1_lsndx.col].v)
-				dram1_stomp <= 1'b1;
-			if (!rob[n3].lsq && dram1_work.rndx==n3 && dram1_work.rndxv) begin
 				dram1_stomp <= TRUE;
-			end
+//			if (!rob[n3].lsq && dram1_work.rndx==n3 && dram1_work.rndxv) begin
+//				dram1_stomp <= TRUE;
+//			end
 		end
 	end
 
@@ -8235,7 +8241,7 @@ always_ff @(posedge clk) begin: clock_n_debug
 	$display("input:");
 	$write("ip: "); tWriteIP(pg_ext.pr[0].op.uop); $display(" ");
 	$display("line: %h", cline_ext[1023:0]);
-	$display("----- Micro-op Cache ----- %s", stomp_moq2 ? stompstr : no_stompstr);
+	$display("----- Micro-op FIFO ----- %s", stomp_moq2 ? stompstr : no_stompstr);
 	$write("ip: "); tWriteIP(pg_moq2.pr[0].op.uop); $display(" ");
 	$display("Raw instructions");
 	$display("0:%h  1:%h  2:%h  3:%h", pg_moq2.pr[0].op.uop, pg_moq2.pr[1].op.uop, pg_moq2.pr[2].op.uop, pg_moq2.pr[3].op.uop);
@@ -8525,7 +8531,7 @@ always_ff @(posedge clk) begin: clock_n_debug
 	$display("Clock ticks: %d Instructions: %d:%d IPC: %f Peak: %f", tick, TotInsn, TotValidInsn, IPC, PIPC);
 	$display("Copy targets: %d", cpytgts);
 	$display("Stomped instructions: %d", stomped_insn);
-	$display("Stalls for checkpoints: %d", rat_stalls);
+	$display("Stalls for checkpoints: %d", rat_stalls-ren_stalls);
 	$display("Stalls due to renamer: %d", ren_stalls);
 	$display("Stalls due to I-Cache miss: %d", tick - icache_cnt);
 end
@@ -9213,6 +9219,13 @@ begin
 	commit_call3 <= FALSE;
 	commit_ret3 <= FALSE;
 	commit_jmp3 <= FALSE;
+	for (n14 = 0; n14 < $size(cmtav); n14 = n14 + 1) begin
+		cmtav[n14] <= INV;
+		cmtaiv[n14] <= INV;
+		cmtaa[n14] <= 8'd0;
+		cmtap[n14] <= 10'd0;
+		cmta_cp[n14] <= 5'd0;
+	end
 	pack_regs <= FALSE;
 	scale_regs <= 3'd4;
 	sau0_stomp <= FALSE;
@@ -9516,10 +9529,14 @@ begin
 		rob[tail].op.pRd <= prn_ren[6*which+4];
 		rob[tail].op.pDRM <= prn_ren[6*which+5];
 	end	
+`ifndef SYNTHESIS	
 	for (i=0; i < NRENAME; i = i + 1) begin
 		$write("prn_renx[%d]=%b ", i[4:0], prn_ren[i]);
+		if ((i % 6)==5)
+			$display(" ");
 	end
 	$display("  ");
+`endif
 //	rob[tail].op <= next_robe.op;
 	brtgt <= next_brtgt;
 	brtgtv <= next_brtgtv;
@@ -10462,7 +10479,7 @@ task tCmt;
 input integer cmtrel;
 input rob_ndx_t n46;
 begin
-	cmtav[cmtrel] <= rob[n46].v;
+	cmtav[cmtrel] <= rob[n46].op.decbus.Rdv;
 	cmtaiv[cmtrel] <= rob[n46].v==INV;
 	cmtaa[cmtrel] <= rob[n46].op.decbus.Rd;
 	cmtap[cmtrel] <= rob[n46].op.nRd;

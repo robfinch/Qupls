@@ -39,10 +39,10 @@ import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_expipe45_sm(rst, clk, stall, rse_i, rse_o, agen_rse, adrv, agen_v,
-	ld_adr, clr_agen_rse, tlb_v, done64, done, done_wait);
+	ld_adr, clr_agen_rse, tlb_v, done64, done, done_wait, rob_done);
 input rst;
 input clk;
-output reg stall;
+output stall;
 input Qupls5_pkg::reservation_station_entry_t rse_i;
 output Qupls5_pkg::reservation_station_entry_t rse_o;
 input Qupls5_pkg::reservation_station_entry_t agen_rse;
@@ -54,6 +54,7 @@ input tlb_v;
 input done64;
 output reg done;
 output done_wait;
+input Qupls5_pkg::rob_bitmask_t rob_done;
 
 typedef enum logic [3:0] {
 	WAIT_FOR_OP 	= 4'd0,
@@ -69,11 +70,17 @@ typedef enum logic [3:0] {
 } state_e;
 state_e state;
 
+reg stall1;
+reg done6;
+
+always_comb
+	done6 = done64|rob_done[rse_o.rndx];
+
 always_ff @(posedge clk)
 if (rst) begin
 	state <= WAIT_FOR_OP;
 	done <= TRUE;
-	stall <= FALSE;
+	stall1 <= FALSE;
 	rse_o <= {$bits(reservation_station_entry_t){1'b0}};
 	adrv <= INV;
 	agen_v <= INV;
@@ -88,10 +95,10 @@ else begin
 				state <= WAIT_FOR_DONE;
 			rse_o <= rse_i;
 			done <= FALSE;
-			stall <= TRUE;
+			stall1 <= TRUE;
 		end
 	WAIT_FOR_DONE:
-		if (done64) begin
+		if (done6) begin
 			done <= TRUE;
 			state <= DONE_WAIT;
 		end
@@ -110,7 +117,7 @@ else begin
 	RSE_CLEARED:
 		begin
 			state <= WAIT_FOR_OP;//GO_WAIT;
-			stall <= FALSE;
+			stall1 <= FALSE;
 		end
 	GO_WAIT:
 		state <= WAIT_FOR_OP;
@@ -120,22 +127,46 @@ else begin
 	// operation begins as that is the time required to calculate the 
 	// address. It also needs to go low and stay low once the address has
 	// been translated.
+	// Note that the memory operation may be stomped on causing a premature
+	// finish.
 	MEM_START:
 		begin	
 			agen_v <= VAL;
-			state <= MEM1;
+			if (done6) begin	// stomped?
+				agen_v <= INV;
+				done <= TRUE;
+				state <= DONE_WAIT;
+			end
+			else
+				state <= MEM1;
 		end
-	MEM1:	state <= MEM_LDA;
+	MEM1:	
+		begin
+			if (done6) begin	// stomped?
+				agen_v <= INV;
+				done <= TRUE;
+				state <= DONE_WAIT;
+			end
+			else
+				state <= MEM_LDA;
+		end
 	MEM_LDA:
 		begin
-			adrv <= VAL;
-			state <= MEM_WAIT_FOR_DONE;
+			if (done6) begin	// stomped?
+				agen_v <= INV;
+				done <= TRUE;
+				state <= DONE_WAIT;
+			end
+			else begin
+				adrv <= VAL;
+				state <= MEM_WAIT_FOR_DONE;
+			end
 		end
 	MEM_WAIT_FOR_DONE:
 		begin
 			if (tlb_v)
 				adrv <= INV;
-			if (done64) begin
+			if (done6) begin
 				agen_v <= INV;
 				done <= TRUE;
 				state <= DONE_WAIT;
@@ -154,5 +185,6 @@ end
 assign ld_adr = state==MEM_LDA;
 assign clr_agen_rse = state==CLEAR_RSE;
 assign done_wait = state==DONE_WAIT;
+assign stall = (state==WAIT_FOR_OP && rse_i.v) || stall1;
 
 endmodule

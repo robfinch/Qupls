@@ -217,14 +217,14 @@ reg [63:0] adr;
 always_comb 
 begin
 	adr = fnUcGetAddress(pc0_fet.cap);
-	ic_line_aligned = {{32{fnNopInsn()}},cline_fet} >> {adr[6:2],5'd0};
+	ic_line_aligned = {{32{fnNopInsn()}},cline_fet} >> {adr[5:2],5'd0};
 //	ic_line_aligned = cline_fet;// >> {adr[3:2],5'd0};
 end
 
 Qupls5_pkg::pc_address_ex_t prev_pc0_fet;
 always_ff @(posedge clk_i)
 if (rst_i) begin
-	prev_ic_line_aligned <= 128'd0;
+	prev_ic_line_aligned <= 192'd0;
 	prev_pc0_fet <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
 end
 else begin
@@ -532,6 +532,20 @@ always_comb
 	xop_v = prev_xop_addr==pc_fet[0].cap.offset-4'd4 && prev_xop.prefix;
 
 reg [5:0] rstreg,resetreg;
+reg [1:0] branch_stomp;
+always_ff @(posedge clk_i)
+if (rst_i)
+	branch_stomp <= 2'b00;
+else begin
+	if (en) begin
+		branch_stomp <= {branch_stomp,1'b0};
+		if (override_pos != 3'd7 && p_override && (bra[override_pos] || jmp[override_pos]))
+			branch_stomp <= 2'b11;
+		if (override_pos != 3'd7 && p_override && bcc[override_pos] && takb_fet[override_pos])
+			branch_stomp <= 2'b11;
+	end
+end
+
 always_ff @(posedge clk_i)
 if (rst_i)
 	rstreg <= 6'd00;
@@ -633,12 +647,18 @@ else begin
 					pg_ext.pr[n2].exc <= Qupls5_pkg::FLT_NONE;
 					pg_ext.pr[n2].om <= Qupls5_pkg::OM_SECURE;
 					pg_ext.pr[n2].op.cli <= fnUcGetAddress(pc_fet[0].cap) + (n2 * 4);
-					tCopyUop(n2,uop[n2],nop2[n2],ic_line_aligned[MWIDTH*32-1:0] >> {n2[2:0],5'b0});
+					if (stomp_ext||branch_stomp[1]) begin
+						pg_ext.pr[n2].op.uop <= fnUopNop();
+						pg_ext.pr[n2].done <= 2'b11;
+					end
+					else begin
+						tCopyUop(n2,uop[n2],nop2[n2],ic_line_aligned[(MWIDTH+2)*32-1:0] >> {n2[2:0],5'b0});
+						pg_ext.pr[n2].done <= 2'b00;
+					end
 					pg_ext.pr[n2].op.uop.v <= VAL;
 					pg_ext.pr[n2].op.uop.seqnum <= seqnum + n2;
 					pg_ext.pr[n2].op.uop.ip <= fnUcGetAddress(pc_fet[0].cap) + (n2 * 4);
 					pg_ext.pr[n2].op.uop.stream <= pc_fet[n2].stream;
-					pg_ext.pr[n2].done <= 2'b00;
 					pg_ext.pr[n2].stomped <= FALSE;
 					pg_ext.pr[n2].op.decbus.cause <= Qupls5_pkg::FLT_NONE;
 					pg_ext.pr[n2].op.v <= VAL;
@@ -694,7 +714,7 @@ else begin
 				end
 			end
 			// If stomping on this stage, stomp on all instructions in bundle.
-			if (stomp_ext)
+			if (stomp_ext||branch_stomp[1])
 				tBranchStomp(0);
 		end
 		if (prev_xop.prefix && xop_v)

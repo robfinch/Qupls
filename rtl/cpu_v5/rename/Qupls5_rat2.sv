@@ -42,11 +42,8 @@
 // ============================================================================
 //
 import const_pkg::*;
+import cpu_types_pkg::*;
 import Qupls5_pkg::*;
-
-//`define BYPASS
-//`define BYPASS1
-//`define BYPASS2
 
 module Qupls5_rat2(rst, clk,
 	// Pipeline control
@@ -86,8 +83,8 @@ module Qupls5_rat2(rst, clk,
 	wrport_res,	// and the value written
 	
 	// Commit stage signals
-	cmtav,			// which commits are valid
-	cmtaiv,			// committing invalid instruction
+	cmtav,			// which commits are valid (destination register valid)
+	cmtaiv,			// committing invalid instruction (not used)
 	cmta_cp,		// commit checkpoint
 	cmtaa,			// architectural register committed
 	cmtap, 			// physical register committed.
@@ -102,7 +99,7 @@ module Qupls5_rat2(rst, clk,
 	pwr00, pwrra0
 );
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
-parameter NRENAME = MWIDTH*6;
+localparam NRENAME = MWIDTH*6;
 parameter NREG_RPORT = MWIDTH*3;
 parameter NREG_WPORT = Qupls5_pkg::NREG_WPORTS;
 localparam RBIT=$clog2(Qupls5_pkg::PREGS);
@@ -421,132 +418,14 @@ genvar g;
 integer mndx,nn;
 
 wire bypass_en = !pbackout;
-reg [NRENAME-1:0] bypass_pwrra00 [0:MWIDTH-1];
-reg [NRENAME-1:0] bypass_pwrra01 [0:MWIDTH-1];
-reg [NRENAME-1:0] bypass_p2wrra0 [0:MWIDTH-1];
 wire [NRENAME-1:0] cdrn;
 
 // Read register names from current checkpoint.
-// Bypass new register mappings if reg selected.
 generate begin : gRRN
 	for (g = 0; g < $size(rn); g = g + 1) begin
 change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g]), .cd(cdrn[g]));
 		always_comb
-			if (rst)
-				next_prn[g] = 10'd0;
-			// If there is a pipeline bubble.
-			else begin
-				next_prn[g] = 10'd0;
-				begin
-`ifdef BYPASS1					
-					// Do we need the checkpoint to match?
-					// Compute bypassing requirements.
-					bypass_pwrra00[0][g] = (rn[g]==pwra0[0]) && pwr00[0] && rn_cp[g]==pwra_cp[0];
-					bypass_pwrra00[1][g] = (rn[g]==pwra0[1]) && pwr00[1] && rn_cp[g]==pwra_cp[1];
-					bypass_pwrra00[2][g] = (rn[g]==pwra0[2]) && pwr00[2] && rn_cp[g]==pwra_cp[2];
-					bypass_pwrra00[3][g] = (rn[g]==pwra0[3]) && pwr00[3] && rn_cp[g]==pwra_cp[3];
-`else
-					bypass_pwrra00[0][g] = FALSE;
-					bypass_pwrra00[1][g] = FALSE;
-					bypass_pwrra00[2][g] = FALSE;
-					bypass_pwrra00[3][g] = FALSE;
-`endif
-`ifdef BYPASS2
-					bypass_p2wrra0[3][g] =  (rn[g]==p2wra[3]) && p2wr0[3] && rn_cp[g]==p2wra_cp[0];
-					bypass_p2wrra0[2][g] =	(rn[g]==p2wra[2]) && p2wr0[2] && rn_cp[g]==p2wra_cp[1];
-					bypass_p2wrra0[1][g] =	(rn[g]==p2wra[1]) && p2wr0[1] && rn_cp[g]==p2wra_cp[2];
-					bypass_p2wrra0[0][g] =	(rn[g]==p2wra[0]) && p2wr0[0] && rn_cp[g]==p2wra_cp[3];
-`else
-					bypass_p2wrra0[3][g] = FALSE;
-					bypass_p2wrra0[2][g] = FALSE;
-					bypass_p2wrra0[1][g] = FALSE;
-					bypass_p2wrra0[0][g] = FALSE;
-`endif					
-					
-					// Bypass only for previous instruction in same group
-					case(rng[g])
-					3'd0:	
-						begin
-							next_prn[g] =
-								// No intra-group bypass needed
-								// Intergroup bypass, needed as the map RAM has not updated in
-								// time for the next group of instructions.
-`ifdef BYPASS								
-								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
-								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
-								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
-								(bypass_p2wrra0[2][g] && bypass_en) ? p2wrra[2] :
-								(bypass_pwrra00[1][g] && bypass_en) ? pwrra0[1] :
-								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
-								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
-								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
-`endif
-				     		{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
-						end
-					3'd1:
-						if (MWIDTH > 1) begin
-							next_prn[g] = 
-								// Intra group bypass
-								(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
-								// Intergroup bypass, needed as the map RAM has not updated in
-								// time for the next group of instructions.
-`ifdef BYPASS								
-								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
-								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
-								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
-								(bypass_p2wrra0[2][g] && bypass_en) ? p2wrra[2] :
-								(bypass_pwrra00[1][g] && bypass_en) ? pwrra0[1] :
-								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
-								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
-								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
-`endif
-				     		{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
-						end
-					3'd2:
-					 	if (MWIDTH > 2)
-							next_prn[g] = 
-								// Intra group bypass
-								(rn[g]==wra[1] && wr[1] && rn_cp[g]==wra_cp[1]) ? wrra[1] :
-								(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
-								// Intergroup bypass, needed as the map RAM has not updated in
-								// time for the next group of instructions.
-`ifdef BYPASS								
-								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
-								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
-								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
-								(bypass_p2wrra0[2][g] && bypass_en) ? p2wrra[2] :
-								(bypass_pwrra00[1][g] && bypass_en) ? pwrra0[1] :
-								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
-								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
-								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
-`endif
-				     		{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
-
-					3'd3:
-						if (MWIDTH > 3)
-							next_prn[g] = 
-								// Intra group bypass
-								(rn[g]==wra[2] && wr[2] && rn_cp[g]==wra_cp[2]) ? wrra[2] :
-								(rn[g]==wra[1] && wr[1] && rn_cp[g]==wra_cp[1]) ? wrra[1] :
-								(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
-								// Intergroup bypass, needed as the map RAM has not updated in
-								// time for the next group of instructions.
-`ifdef BYPASS								
-								(bypass_pwrra00[3][g] && bypass_en) ? pwrra0[3] :
-								(bypass_p2wrra0[3][g] && bypass_en) ? p2wrra[3] :
-								(bypass_pwrra00[2][g] && bypass_en) ? pwrra0[2] :
-								(bypass_p2wrra0[2][g] && bypass_en) ? p2wrra[2] :
-								(bypass_pwrra00[1][g] && bypass_en) ? pwrra0[1] :
-								(bypass_p2wrra0[1][g] && bypass_en) ? p2wrra[1] :
-								(bypass_pwrra00[0][g] && bypass_en) ? pwrra0[0] :
-								(bypass_p2wrra0[0][g] && bypass_en) ? p2wrra[0] :
-`endif
-				     		{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
-
-					default: next_prn[g] = {2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:1],currentMap.regmap[rn[g]]};
-					endcase
-				end
-			end
+			next_prn[g] = {2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:2],currentMap.regmap[rn[g]]};
 		always_ff @(posedge clk)
 			if (rst)
 				prn[g] <= 10'd0;
@@ -556,13 +435,11 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 			end
 		always_ff @(posedge clk)
 			if (rst)
-				prnd[g] <= 9'd0;
-			// If there is a pipeline bubble.
+				prnd[g] <= 10'd0;
 			else begin
 				prnd[g] <= prn[g];
 			end
 	end
-
 end
 endgenerate
 
@@ -598,42 +475,12 @@ generate begin : gRRV
 			else  if (MWIDTH > 2) begin
 				if (prn_i[g]==bo_nreg && bo_wr)
 					prv[g] <= VAL;
+				/*
 				else if (prn_i[g]==wrport_Rt[1] && wrport_v[1])
 					prv[g] <= VAL;					
 				else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
 					prv[g] <= VAL;					
-				else if (prn_i[g]==pwrra0[3] && pwr00[3])
-					prv[g] <= INV;
-				else if (prn_i[g]==pwrra0[2] && pwr00[2])
-					prv[g] <= INV;
-				else if (prn_i[g]==pwrra0[1] && pwr00[1])
-					prv[g] <= INV;
-				else if (prn_i[g]==pwrra0[0] && pwr00[0])
-					prv[g] <= INV;
-				else
-					prv[g] <= currentRegvalid[prn_i[g]];
-			end
-			else  if (MWIDTH > 1) begin
-				if (prn_i[g]==bo_nreg && bo_wr)
-					prv[g] <= VAL;
-				else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
-					prv[g] <= VAL;					
-				else if (prn_i[g]==pwrra0[3] && pwr00[3])
-					prv[g] <= INV;
-				else if (prn_i[g]==pwrra0[2] && pwr00[2])
-					prv[g] <= INV;
-				else if (prn_i[g]==pwrra0[1] && pwr00[1])
-					prv[g] <= INV;
-				else if (prn_i[g]==pwrra0[0] && pwr00[0])
-					prv[g] <= INV;
-				else
-					prv[g] <= currentRegvalid[prn_i[g]];
-			end
-			else begin
-				if (prn_i[g]==bo_nreg && bo_wr)
-					prv[g] <= VAL;
-				else if (prn_i[g]==pwrra0[3] && pwr00[3])
-					prv[g] <= INV;
+				*/
 				else if (prn_i[g]==pwrra0[2] && pwr00[2])
 					prv[g] <= INV;
 				else if (prn_i[g]==pwrra0[1] && pwr00[1])
@@ -644,7 +491,6 @@ generate begin : gRRV
 					prv[g] <= currentRegvalid[prn_i[g]];
 			end
 	end
-
 end
 endgenerate
 
@@ -784,7 +630,7 @@ wire [MWIDTH-1:0] cd_cmtav;
 // only do one update. Prevents a register from being released for use too soon.
 generate begin : gChangeDet1
 	for (g = 0; g < MWIDTH; g = g + 1)
-		change_det #($bits(aregno_t)+$bits(pregno_t)+$bits(value_t)+1) ucmta1 (.rst(rst), .clk(clk), .ce(1'b1), .i({cmtav[g]|cmtaiv[g],cmtaa[g],cmtap[g],cmtaval[g]}), .cd(cd_cmtav[g]));
+		change_det #($bits(aregno_t)+$bits(pregno_t)+$bits(value_t)+1) ucmta1 (.rst(rst), .clk(clk), .ce(1'b1), .i({cmtav[g],cmtaa[g],cmtap[g],cmtaval[g]}), .cd(cd_cmtav[g]));
 end
 endgenerate
 
@@ -832,6 +678,23 @@ else begin
 	end
 end
 
+// If the artchitectural register is committed multiple times, then all but the
+// last mapping can be freed as those instances are done with. The last mapping
+// will be recorded in the history map.
+// Otherwise, if the physical register being freed is the one in the history 
+// map, then it can be freed. Otherwise it would be recorded in the map.
+reg [3:0] can_free_same;
+always_comb
+begin
+	can_free_same = 4'h0;
+	if (cmtaa[0]==cmtaa[1]||cmtaa[0]==cmtaa[2]||cmtaa[0]==cmtaa[3])
+		can_free_same[0] = TRUE;
+	if (cmtaa[1]==cmtaa[2]||cmtaa[1]==cmtaa[3])
+		can_free_same[1] = TRUE;
+	if (cmtaa[2]==cmtaa[3])
+		can_free_same[2] = TRUE;
+end
+
 // Free tags come from the end of a two-entry shift register containing the
 // physical register number.
 // A backed out register mapping should be made available.
@@ -851,8 +714,12 @@ else begin
 	
 	// For invalid frees we do not want to push the free pipeline.
 	for (n16 = 0; n16 < MWIDTH; n16 = n16 + 1)
-		if (cdcmtav[n16])
-			tags2free[n16] <= {cmtaa[n16][$bits(cpu_types_pkg::aregno_t)-1:1],historyMap.regmap[cmtaa[n16]]};
+		if (cdcmtav[n16]) begin
+			if (can_free_same[n16])
+				tags2free[n16] <= cmtap[n16];
+			else
+				tags2free[n16] <= {cmtap[n16][$bits(cpu_types_pkg::pregno_t)-1:$bits(cpu_types_pkg::pregndx_t)],historyMap.regmap[cmtaa[n16]]};
+		end
 	if (bo_wr)
 		tags2free[0] <= bo_nreg;
 end
@@ -872,7 +739,7 @@ for (n9 = 0; n9 < MWIDTH; n9 = n9 + 1)
 
 generate begin : gCdCmt
 	for (g = 0; g < MWIDTH; g = g + 1)
-assign cdcmtav[g] = cd_cmtav[g] & (cmtav[g]|cmtaiv[g]);
+assign cdcmtav[g] = cd_cmtav[g] & cmtav[g];
 end
 endgenerate
 

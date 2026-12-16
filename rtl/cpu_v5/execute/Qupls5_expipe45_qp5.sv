@@ -40,7 +40,7 @@ import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_expipe45_qp5(rst, clk, clk3x, idle, stomp, rse_i, rse_o, rm, ddc,
-	z, cptgt, o, flags_o, sto, ust, otag, we_o, done, excv, exc,
+	z, cptgt, o, flags_o, sto, ust, otag, we_o, done, excv, exc, rob_done,
 	tlb_v, adr, adrv, agen_v, agen_rse, stall,
 	mem_rse_i, mem_done_i, mem_res_i, mem_flags_i, mem_stomp_i);
 parameter QP5 = Qupls5_pkg::QP5;
@@ -59,6 +59,7 @@ input clk;
 input clk3x;
 input idle;
 input Qupls5_pkg::rob_bitmask_t stomp;
+input Qupls5_pkg::rob_bitmask_t rob_done;
 input Qupls5_pkg::reservation_station_entry_t rse_i;
 output Qupls5_pkg::reservation_station_entry_t rse_o;
 input [2:0] rm;
@@ -153,6 +154,7 @@ Qupls5_expipe45_sm usm1
 	.rst(rst),
 	.clk(clk),
 	.stall(stall),
+	.rob_done(rob_done),
 	.rse_i(rse_i),
 	.rse_o(rse_o),
 	.agen_rse(agen_rse),

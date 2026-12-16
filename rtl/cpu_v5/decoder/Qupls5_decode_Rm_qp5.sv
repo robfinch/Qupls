@@ -72,7 +72,7 @@ endfunction
 
 always_comb
 begin
-	Rmd = 9'b111111111;
+	Rmd = 10'd39;
 	Rmd_used = fnRmd_used(instr);
 end
 

@@ -45,7 +45,7 @@ module Qupls5_pipeline_dec_qp5(rst, clk, en, regFPCSR,
 	tags2free, freevals, bo_wr, bo_preg,
 	stomp_dec, stomp_ext, kept_stream, pg_mot,
 	pg_dec,
-	ren_stallq, dec_stall, ren_rst_busy,
+	dec_stall, ren_rst_busy,
 	predicted_correctly_o, new_address_o,
 	uop_buf, uop_mark, uop_head
 );
@@ -75,7 +75,6 @@ input bo_wr;
 input pregno_t bo_preg;
 input branch_resolved;
 output Qupls5_pkg::pipeline_group_reg_t pg_dec;
-output ren_stallq;
 output reg dec_stall;
 output ren_rst_busy;
 output reg predicted_correctly_o;
@@ -799,29 +798,31 @@ else begin
 	// executed, whether predicted correctly or not.
 	// If correctly predicted, the incoming MUX stage will begin with the
 	// correct address.
-	if (pr_dec[0].decbus.bsr|pr_dec[0].decbus.jsr) begin
-		pr_dec[1].v = INV;
-		pr_dec[1].uop.opcode = Qupls5_pkg::OP_NOP;
-		pr_dec[1].decbus.nop = TRUE;
-		pr_dec[2].v = INV;
-		pr_dec[2].uop.opcode = Qupls5_pkg::OP_NOP;
-		pr_dec[2].decbus.nop = TRUE;
-		pr_dec[3].v = INV;
-		pr_dec[3].uop.opcode = Qupls5_pkg::OP_NOP;
-		pr_dec[3].decbus.nop = TRUE;
-	end
-	else if (pr_dec[1].decbus.bsr|pr_dec[1].decbus.jsr) begin
-		pr_dec[2].v = INV;
-		pr_dec[2].uop.opcode = Qupls5_pkg::OP_NOP;
-		pr_dec[2].decbus.nop = TRUE;
-		pr_dec[3].v = INV;
-		pr_dec[3].uop.opcode = Qupls5_pkg::OP_NOP;
-		pr_dec[3].decbus.nop = TRUE;
-	end
-	else if (pr_dec[2].decbus.bsr|pr_dec[2].decbus.jsr) begin
-		pr_dec[3].v = INV;
-		pr_dec[3].uop.opcode = Qupls5_pkg::OP_NOP;
-		pr_dec[3].decbus.nop = TRUE;
+	if (!stomp_dec) begin
+		if (pr_dec[0].decbus.bsr|pr_dec[0].decbus.jsr) begin
+			pr_dec[1].v = INV;
+			pr_dec[1].uop.opcode = Qupls5_pkg::OP_NOP;
+			pr_dec[1].decbus.nop = TRUE;
+			pr_dec[2].v = INV;
+			pr_dec[2].uop.opcode = Qupls5_pkg::OP_NOP;
+			pr_dec[2].decbus.nop = TRUE;
+			pr_dec[3].v = INV;
+			pr_dec[3].uop.opcode = Qupls5_pkg::OP_NOP;
+			pr_dec[3].decbus.nop = TRUE;
+		end
+		else if (pr_dec[1].decbus.bsr|pr_dec[1].decbus.jsr) begin
+			pr_dec[2].v = INV;
+			pr_dec[2].uop.opcode = Qupls5_pkg::OP_NOP;
+			pr_dec[2].decbus.nop = TRUE;
+			pr_dec[3].v = INV;
+			pr_dec[3].uop.opcode = Qupls5_pkg::OP_NOP;
+			pr_dec[3].decbus.nop = TRUE;
+		end
+		else if (pr_dec[2].decbus.bsr|pr_dec[2].decbus.jsr) begin
+			pr_dec[3].v = INV;
+			pr_dec[3].uop.opcode = Qupls5_pkg::OP_NOP;
+			pr_dec[3].decbus.nop = TRUE;
+		end
 	end
 
 	// Note constant imm has already been shifted left once.
@@ -836,21 +837,23 @@ else begin
 	// the previous cycle.
 	new_address_o = Qupls5_pkg::RSTPC;
 	p_override = FALSE;
-	if (pg_mot.hdr.ip.stream == pg_dec.hdr.ip.stream && !stomp_dec) begin
-		if (pr_dec[0].decbus.bsr|pr_dec[0].decbus.jsr) begin
-			new_address_o = pr_dec[0].decbus.bsr ? bsr0_tgt : jsr0_tgt;
-			if (new_address_o!=(pg_mot.pr[0].op.uop.ip))
-				p_override = TRUE;
-		end
-		else if (pr_dec[1].decbus.bsr|pr_dec[1].decbus.jsr) begin
-			new_address_o = pr_dec[1].decbus.bsr ? bsr1_tgt : jsr1_tgt;
-			if (new_address_o!=(pg_mot.pr[0].op.uop.ip))
-				p_override = TRUE;
-		end
-		else if (pr_dec[2].decbus.bsr|pr_dec[2].decbus.jsr) begin
-			new_address_o = pg_dec.pr[2].op.decbus.bsr ? bsr2_tgt : jsr2_tgt;
-			if (new_address_o!=(pg_dec.pr[0].op.uop.ip))
-				p_override = TRUE;
+	if (!stomp_dec) begin
+		if (pg_mot.hdr.ip.stream == pg_dec.hdr.ip.stream) begin
+			if (pr_dec[0].decbus.bsr|pr_dec[0].decbus.jsr) begin
+				new_address_o = pr_dec[0].decbus.bsr ? bsr0_tgt : jsr0_tgt;
+				if (new_address_o!=(pg_mot.pr[0].op.uop.ip))
+					p_override = TRUE;
+			end
+			else if (pr_dec[1].decbus.bsr|pr_dec[1].decbus.jsr) begin
+				new_address_o = pr_dec[1].decbus.bsr ? bsr1_tgt : jsr1_tgt;
+				if (new_address_o!=(pg_mot.pr[0].op.uop.ip))
+					p_override = TRUE;
+			end
+			else if (pr_dec[2].decbus.bsr|pr_dec[2].decbus.jsr) begin
+				new_address_o = pg_dec.pr[2].op.decbus.bsr ? bsr2_tgt : jsr2_tgt;
+				if (new_address_o!=(pg_dec.pr[0].op.uop.ip))
+					p_override = TRUE;
+			end
 		end
 	end
 end
