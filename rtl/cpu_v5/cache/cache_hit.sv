@@ -1,6 +1,6 @@
 // ============================================================================
 //        __
-//   \\__/ o\    (C) 2021-2025  Robert Finch, Waterloo
+//   \\__/ o\    (C) 2021-2026  Robert Finch, Waterloo
 //    \  __ /    All rights reserved.
 //     \/_//     robfinch<remove>@finitron.ca
 //       ||
@@ -43,7 +43,7 @@ module cache_hit(clk, adr, ndx, tag, valid, hit, rway, cv);
 parameter LINES=256;
 parameter WAYS=4;
 parameter AWID=32;
-parameter TAGBIT=12;
+parameter TAGBIT=14;
 input clk;
 input cpu_types_pkg::address_t adr;
 input [$clog2(LINES)-1:0] ndx;

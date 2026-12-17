@@ -60,12 +60,15 @@ if (rst) begin
 end
 else begin
 	foreach (dead_streams[n58])
-		stream_states[n58] <= Qupls5_pkg::STR_DEAD;
+		if (dead_streams[n58])
+			stream_states[n58] <= Qupls5_pkg::STR_DEAD;
 	if (live_stream != 5'd0)
 		stream_states[live_stream] <= Qupls5_pkg::STR_ALIVE;
 	foreach (new_stream[n58])
-		if (alloc)
+		if (alloc) begin
 			stream_states[new_stream[n58].stream] <= Qupls5_pkg::STR_UNKNOWN;
+			stream_states[live_stream] <= Qupls5_pkg::STR_UNKNOWN;
+		end
 	foreach (stream_states[n58])
 		if (stream_states[n58]==Qupls5_pkg::STR_DEAD)
 			stream_states[n58] <= Qupls5_pkg::STR_UNKNOWN;

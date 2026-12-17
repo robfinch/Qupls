@@ -182,6 +182,7 @@ else begin
 		mem[wr_ptr.row][15] <= uop[3][3];
 
 	end
+	/*
 	if (stomp_moq2 || ~rstseq[3]) begin
 		mem[wr_ptr.row][0].opcode <= fnNop();
 		mem[wr_ptr.row][1].opcode <= fnNop();
@@ -201,6 +202,7 @@ else begin
 		mem[wr_ptr.row][14].opcode <= fnNop();
 		mem[wr_ptr.row][15].opcode <= fnNop();
 	end
+	*/
 end
 
 always_ff @(posedge clk)
@@ -256,7 +258,7 @@ end
 always_ff @(posedge clk)
 	if (rst)
 		rd_ptr <= 6'd0;
-	else if (rd_en)
+	else if (rd_en && cnt > 4'd0)
 		rd_ptr <= rd_ptr4;
 
 always_comb

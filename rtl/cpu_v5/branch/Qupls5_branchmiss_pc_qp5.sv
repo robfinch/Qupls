@@ -38,11 +38,12 @@ import cpu_types_pkg::*;
 import capability_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_branchmiss_pc_qp5(clk, rse, pc_stack, bt, takb, current_pc,
-	misspc, missgrp, vector, live_stream, new_stream, icdp, icdp_chk, smij_vec,
-	syscall_vector, kernel_vector);
+module Qupls5_branchmiss_pc_qp5(rst, clk, rse, pc_stack, bt, takb, current_pc,
+	misspc, missgrp, vector, live_stream, icdp, icdp_chk, smij_vec,
+	syscall_vector, kernel_vector, clr_live_stream);
 parameter ABITS=32;
 //parameter RSTPC = Qupls5_pkg::RSTPC;
+input rst;
 input clk;
 input Qupls5_pkg::reservation_station_entry_t rse;
 input Qupls5_pkg::pc_address_ex_t [Qupls5_pkg::ISTACK_DEPTH-1:0] pc_stack;
@@ -58,7 +59,7 @@ input Qupls5_pkg::pc_address_ex_t  [4:0] kernel_vector;
 output Qupls5_pkg::pc_address_ex_t misspc;
 output reg [2:0] missgrp;
 output cpu_types_pkg::pc_stream_t live_stream;
-input cpu_types_pkg::pc_stream_t new_stream;
+input clr_live_stream;
 
 Qupls5_pkg::pc_address_ex_t dstpc;
 Qupls5_pkg::micro_op_t ir;
@@ -212,11 +213,18 @@ begin
 end
 
 always_ff @(posedge clk)
-begin
-	live_stream <= 7'd0;
+if (rst) begin
+	live_stream <= 7'd1;
 	misspc <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
 	misspc.cap.offset <= Qupls5_pkg::RSTPC;
 	misspc.stream <= 7'd1;
+end
+else begin
+	misspc <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
+	misspc.cap.offset <= Qupls5_pkg::RSTPC;
+	misspc.stream <= 7'd1;
+	if (clr_live_stream)
+		live_stream <= 7'd0;
 	case(1'b1)
 	/*+
 	BTS_REG:

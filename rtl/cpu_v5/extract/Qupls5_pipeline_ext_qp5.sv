@@ -51,7 +51,7 @@ module Qupls5_pipeline_ext_qp5(rst_i, clk_i, en_i,
 	micro_machine_active, cline_fet, cline_ext, new_cline_ext,
 	reglist_active, grp_i, grp_o, btb_pc, exc_i, excv_i,
 	takb_fet, vl, branch_resolved, live_stream,
-	pc0_fet, uop_num_fet, uop_num_ext,
+	pc0_fet, uop_num_fet, uop_num_ext, ip_lo_i, ip_hi_i,
 	ls_bmf_i, pack_regs_i, scale_regs_i, regcnt_i,
 	pg_ext, new_stream, alloc_stream, do_stomp,
 	new_address_o, do_ret, ret_pc, do_call, get,
@@ -123,6 +123,8 @@ output reg [MWIDTH-1:0] alloc_chkpt;
 input checkpt_ndx_t [MWIDTH-1:0] cndx;
 input restore;
 input checkpt_ndx_t rst_cp;
+input [63:0] ip_lo_i;
+input [63:0] ip_hi_i;
 
 genvar g;
 integer nn,hh,n1,n2,n3,n4,n5,n6,n7,n8;
@@ -218,6 +220,8 @@ always_comb
 begin
 	adr = fnUcGetAddress(pc0_fet.cap);
 	ic_line_aligned = {{32{fnNopInsn()}},cline_fet} >> {adr[5:2],5'd0};
+	if (ip_lo_i[31:6] != adr[31:6])
+		$finish;
 //	ic_line_aligned = cline_fet;// >> {adr[3:2],5'd0};
 end
 
@@ -349,10 +353,10 @@ assign jsrr1 = Qupls5_pkg::fnDecJsrr(ins_ext[1].op);
 assign jsrr2 = Qupls5_pkg::fnDecJsrr(ins_ext[2].op);
 assign jsrr3 = Qupls5_pkg::fnDecJsrr(ins_ext[3].op);
 
-assign chgflow0 = (bsr[0] | jsr[0] | bcc[0] | bra[0] | jmp[0] | bcc_reg[0] | sys[0] | smij[0]) & ~nop2[0];
-assign chgflow1 = (bsr[1] | jsr[1] | bcc[1] | bra[1] | jmp[1] | bcc_reg[1] | sys[1] | smij[1]) & ~nop2[1];
-assign chgflow2 = (bsr[2] | jsr[2] | bcc[2] | bra[2] | jmp[2] | bcc_reg[2] | sys[2] | smij[2]) & ~nop2[2];
-assign chgflow3 = (bsr[3] | jsr[3] | bcc[3] | bra[3] | jmp[3] | bcc_reg[3] | sys[3] | smij[3]) & ~nop2[3];
+assign chgflow0 = (bsr[0] | jsr[0] | bcc[0] | bra[0] | jmp[0] | bcc_reg[0] | sys[0] | smij[0]) & ~nop2[0] & ~branch_stomp[1];
+assign chgflow1 = (bsr[1] | jsr[1] | bcc[1] | bra[1] | jmp[1] | bcc_reg[1] | sys[1] | smij[1]) & ~nop2[1] & ~branch_stomp[1];
+assign chgflow2 = (bsr[2] | jsr[2] | bcc[2] | bra[2] | jmp[2] | bcc_reg[2] | sys[2] | smij[2]) & ~nop2[2] & ~branch_stomp[1];
+assign chgflow3 = (bsr[3] | jsr[3] | bcc[3] | bra[3] | jmp[3] | bcc_reg[3] | sys[3] | smij[3]) & ~nop2[3] & ~branch_stomp[1];
 assign chgflowi = irq_i > ipl_fet || irq_i==6'd63;
 assign chgflow = chgflow0|chgflow1|chgflow2|chgflow3 | chgflowi;
 
@@ -532,7 +536,7 @@ always_comb
 	xop_v = prev_xop_addr==pc_fet[0].cap.offset-4'd4 && prev_xop.prefix;
 
 reg [5:0] rstreg,resetreg;
-reg [1:0] branch_stomp;
+reg [2:0] branch_stomp;
 always_ff @(posedge clk_i)
 if (rst_i)
 	branch_stomp <= 2'b00;
@@ -540,9 +544,9 @@ else begin
 	if (en) begin
 		branch_stomp <= {branch_stomp,1'b0};
 		if (override_pos != 3'd7 && p_override && (bra[override_pos] || jmp[override_pos]))
-			branch_stomp <= 2'b11;
+			branch_stomp <= 3'b111;
 		if (override_pos != 3'd7 && p_override && bcc[override_pos] && takb_fet[override_pos])
-			branch_stomp <= 2'b11;
+			branch_stomp <= 3'b111;
 	end
 end
 
@@ -647,7 +651,7 @@ else begin
 					pg_ext.pr[n2].exc <= Qupls5_pkg::FLT_NONE;
 					pg_ext.pr[n2].om <= Qupls5_pkg::OM_SECURE;
 					pg_ext.pr[n2].op.cli <= fnUcGetAddress(pc_fet[0].cap) + (n2 * 4);
-					if (stomp_ext||branch_stomp[1]) begin
+					if (/*stomp_ext||*/branch_stomp[1]) begin
 						pg_ext.pr[n2].op.uop <= fnUopNop();
 						pg_ext.pr[n2].done <= 2'b11;
 					end
@@ -714,7 +718,7 @@ else begin
 				end
 			end
 			// If stomping on this stage, stomp on all instructions in bundle.
-			if (stomp_ext||branch_stomp[1])
+			if (/*stomp_ext||*/branch_stomp[1])
 				tBranchStomp(0);
 		end
 		if (prev_xop.prefix && xop_v)

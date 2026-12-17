@@ -39,12 +39,13 @@ import const_pkg::*;
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_pipeline_fet(rst, clk, en, ihit,
+module Qupls5_pipeline_fet_qp5(rst, clk, en, ihit,
 	irq_in_ic, irq_ic, irq_in_fet, irq_fet, irq_sn_ic, irq_sn_fet,
 	pc_i, misspc, misspc_fet, uop_num_ic, uop_num_fet, flush_i,flush_fet,
 	pc0_fet, pc1_fet, stomp_fet, kept_stream, ic_carry_mod,
 	inject_cl, ic_line_i, inj_line_i, ic_line_fet, nmi_i, carry_mod_fet,
-	excv_i, exc_i, excv_o, exc_o
+	excv_i, exc_i, excv_o, exc_o,
+	ip_lo_i, ip_hi_i, ip_lo_o, ip_hi_o
 );
 input rst;
 input clk;
@@ -78,6 +79,10 @@ input excv_i;
 input Qupls5_pkg::cause_code_t exc_i;
 output reg excv_o;
 output Qupls5_pkg::cause_code_t exc_o;
+input [63:0] ip_lo_i;
+input [63:0] ip_hi_i;
+output reg [63:0] ip_lo_o;
+output reg [63:0] ip_hi_o;
 
 Qupls5_pkg::pc_address_ex_t pc0_f;
 Qupls5_pkg::pc_address_ex_t pc1_f;
@@ -130,12 +135,16 @@ always_ff @(posedge clk)
 if (rst)
 	ic_line_fet <= {32{Qupls5_pkg::fnNopInsn()}};
 else begin
-	if (en) begin//|inject_cl) begin
+//	if (en)
+	begin//|inject_cl) begin
 //		if (inject_cl)
 //			ic_line_fet <= {{32{Qupls5_pkg::fnRibo(Qupls5_pkg::fnNopInsn())}},inj_line_i};
-//		else if (en2)
-//			ic_line_fet <= {32{fnRibo(fnNopInsn())}};
-//		else
+/*
+		if (en2)
+			ic_line_fet <= {32{fnNopInsn()}};
+		else
+*/
+		if (en)
 			ic_line_fet <= ic_line_i;
 	end
 end
@@ -198,6 +207,22 @@ else begin
 		excv_o <= excv_i;
 		exc_o <= exc_i;
 	end
+end
+
+always_ff @(posedge clk)
+if (rst)
+	ip_lo_o <= Qupls5_pkg::RSTPC;
+else begin
+	if (en)
+		ip_lo_o <= ip_lo_i;
+end
+
+always_ff @(posedge clk)
+if (rst)
+	ip_hi_o <= Qupls5_pkg::RSTPC;
+else begin
+	if (en)
+		ip_hi_o <= ip_hi_i;
 end
 
 endmodule

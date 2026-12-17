@@ -2205,8 +2205,12 @@ Qupls5_instruction_buffer uib1
 );
 */
 assign ic_line = {ic_line_hi.data,ic_line_lo.data};
+assign ic_ip_lo = ic_line_lo.vtag;
+assign ic_ip_hi = ic_line_hi.vtag;
+wire [63:0] fet_ip_lo;
+wire [63:0] fet_ip_hi;
 
-Qupls5_pipeline_fet ufet1
+Qupls5_pipeline_fet_qp5 ufet1
 (
 	.rst(~rstcnt[9]),
 	.clk(clk),
@@ -2229,6 +2233,10 @@ Qupls5_pipeline_fet ufet1
 //	.hwipc_fet(hwipc_fet),
 	.pc0_fet(pc0_fet),
 	.pc1_fet(),
+	.ip_lo_i(ic_ip_lo),
+	.ip_hi_i(ic_ip_hi),
+	.ip_lo_o(fet_ip_lo),
+	.ip_hi_o(fet_ip_hi),
 	.stomp_fet(stomp_fet),
 	.kept_stream(kept_stream),
 	.inject_cl(1'b0),
@@ -2311,6 +2319,8 @@ Qupls5_pipeline_ext_qp5 #(.MWIDTH(MWIDTH)) uiext1
 	.misspc_fet(misspc_fet),
 	.btb_pc(pc),	// predicted from BTB
 	.pc0_fet(pc0_fet),
+	.ip_lo_i(fet_ip_lo),
+	.ip_hi_i(fet_ip_hi),
 	.hwipc_fet(hwipc_fet),
 	.micro_machine_active(1'b0),
 	.branchmiss(branchmissd),//branch_state > Qupls5_pkg::BS_STATE3),
@@ -4053,6 +4063,7 @@ always_comb
 // appropriate stream live.
 Qupls5_branchmiss_pc_qp5 umisspc1
 (
+	.rst(rst),
 	.clk(clk),
 	.rse(fcu_rser),
 	.pc_stack(pc_stack),
@@ -4066,7 +4077,8 @@ Qupls5_branchmiss_pc_qp5 umisspc1
 	.syscall_vector(syscall_vectors),
 	.kernel_vector(kernel_vectors),
 	.missgrp(fcu_missgrp),
-	.live_stream(live_stream)
+	.live_stream(live_stream),
+	.clr_live_stream(alloc_stream)
 );
 
 always_comb

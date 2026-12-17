@@ -133,8 +133,8 @@ else begin
 			wbm_req.tid.tranid <= {tid,2'd0};
 			wbm_req.blen <= 6'd1;
 			wbm_req.cti <= wishbone_pkg::FIXED;
-			wbm_req.cyc <= 1'b1;
-			wbm_req.stb <= 1'b1;
+			wbm_req.cyc <= 1'b0;
+			wbm_req.stb <= 1'b0;
 			wbm_req.sel <= 32'hFFFFFFFF;
 			wbm_req.we <= 1'b0;
 //			wbm_req.vadr <= {miss_vadr[$bits(fta_address_t)-1:cache_pkg::ICacheTagLoBit],{cache_pkg::ICacheTagLoBit{1'h0}}};
@@ -145,6 +145,12 @@ else begin
 			vadr <= {miss_vadr[$bits(wb_address_t)-1:cache_pkg::ICacheTagLoBit],{cache_pkg::ICacheTagLoBit{1'h0}}};
 			padr <= {miss_padr[$bits(wb_address_t)-1:cache_pkg::ICacheTagLoBit],{cache_pkg::ICacheTagLoBit{1'h0}}};
 			madr <= {miss_vadr[$bits(wb_address_t)-1:cache_pkg::ICacheTagLoBit],{cache_pkg::ICacheTagLoBit{1'h0}}};
+			req_state <= STATE2;
+		end
+	STATE2:
+		begin
+			wbm_req.cyc <= 1'b1;
+			wbm_req.stb <= 1'b1;
 			req_state <= STATE3;
 		end
 	STATE3:
@@ -157,14 +163,15 @@ else begin
 	STATE3a:
 		if (!ack_i) begin
 			wbm_req.tid.tranid <= {tid,2'd1};
-			wbm_req.cyc <= 1'b1;
-			wbm_req.stb <= 1'b1;
-//			wbm_req.vadr <= vadr + 6'd32;
 			wbm_req.adr <= padr + 6'd32;
 			vtags[{tid,2'd1}] <= madr + 6'd32;
 			ptags[{tid,2'd1}] <= padr + 6'd32;
+			req_state <= STATE4;
+		end
+	STATE4:
+		begin
+			wbm_req.stb <= 1'b1;
 			req_state <= WAIT_ACK;
-//				req_state <= STATE4;
 		end
 	/*
 	STATE4:
@@ -226,13 +233,17 @@ else begin
 	WAIT_ACK:
 		begin
 			if (ack_i) begin
-				tBusClear();
+				wbm_req.cyc <= 1'b0;
+				wbm_req.stb <= 1'b0;
 				req_state <= WAIT_UPD1;
 			end
 		end
 	WAIT_UPD1:
-		if (!ack_i)
-			req_state <= WAIT_UPD2;
+		begin
+			tBusClear();
+			if (!ack_i)
+				req_state <= WAIT_UPD2;
+		end
 	WAIT_UPD2:
 		begin
 			tid <= tid + 2'd1;
