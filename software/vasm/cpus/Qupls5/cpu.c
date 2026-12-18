@@ -29,7 +29,7 @@
 extern char* qual[MAX_QUALIFIERS];
 extern int qual_len[MAX_QUALIFIERS];
 
-const char *cpu_copyright="vasm Qupls5 cpu backend v0.19 (c) in 2026 Robert Finch";
+const char *cpu_copyright="vasm Qupls5 cpu backend v0.20 (c) in 2026 Robert Finch";
 
 const char *cpuname="Qupls5";
 int bitsperbyte=8;
@@ -150,64 +150,64 @@ mnemonic mnemonics[]={
 
 	"atom", {OP_IMM,0,0,0,0}, {ATOM,CPU_ALL,0,0,FMT2(0)|OPC(123LL),4,SZ_UNSIZED,0},	
 
-	"band",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|COND(9LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	"band",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|COND(9LL)|OPC(41LL),8,SZ_UNSIZED,0},
 
-	"bbc",	{OP_REG,OP_REG,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(6LL)|OPC(24LL),4,SZ_INT,2,0},
-	"bbc",	{OP_REG,OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(6LL)|OPC(24LL),4,SZ_INT,2, FLG_UI6},
-	"bbs",	{OP_REG,OP_REG,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(7LL)|OPC(24LL),4,SZ_INT,2},
-	"bbs",	{OP_REG,OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(7LL)|OPC(24LL),4,SZ_INT,2, FLG_UI6},
+	"bbc",	{OP_REG,OP_REG,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(6LL)|OPC(24LL),8,SZ_INT,2,0},
+	"bbc",	{OP_REG,OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(6LL)|OPC(24LL),8,SZ_INT,2, FLG_UI6},
+	"bbs",	{OP_REG,OP_REG,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(7LL)|OPC(24LL),8,SZ_INT,2},
+	"bbs",	{OP_REG,OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(7LL)|OPC(24LL),8,SZ_INT,2, FLG_UI6},
 
-	"bcc",	{OP_REG,OP_REG,OP_IMM,0,0}, {B,CPU_ALL,0,0,CM(1LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	"bcc",	{OP_REG,OP_REG,OP_IMM,0,0}, {B,CPU_ALL,0,0,CM(1LL)|OPC(41LL),8,SZ_UNSIZED,0},
 
 	"bcdadd", {OP_REG,OP_REG,OP_REG,OP_REG,0}, {R3,CPU_ALL,0,0,0x0000000000F5LL,8},	
 	"bcdmul", {OP_REG,OP_REG,OP_REG,OP_REG,0}, {R3,CPU_ALL,0,0,0x0400000000F5LL,8},	
 	"bcdsub", {OP_REG,OP_REG,OP_REG,OP_REG,0}, {R3,CPU_ALL,0,0,0x0200000000F5LL,8},	
 
 //	"bcs",	{OP_REG,OP_REG,OP_IMM,0,0}, {B,CPU_ALL,0,0,CM(1LL)|OPC(40LL),8,SZ_UNSIZED,0},
-	"beq",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(0LL)|OPC(40LL),4,SZ_UNSIZED,0},
-	"beqz",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(0LL)|OPC(40LL),4,SZ_INT,2, FLG_BZ},
+	"beq",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(0LL)|OPC(40LL),8,SZ_UNSIZED,0},
+	"beqz",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(0LL)|OPC(40LL),8,SZ_INT,2, FLG_BZ},
 //	"beven",	{OP_REG,OP_IMM,0,0,0}, {B,CPU_ALL,0,COND(13LL)|OPC(28LL),8},
 
-	"bge",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|OPC(41LL),4,SZ_UNSIZED,0},
-	"bgeu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|OPC(40LL),4,SZ_UNSIZED,0},
-	"bgez",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(4LL)|OPC(41LL),4,SZ_UNSIZED,0,FLG_BZ},
-	"bgt",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|OPC(41LL),4,SZ_UNSIZED,0},
-	"bgtu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|OPC(40LL),4,SZ_UNSIZED,0},
+	"bge",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|OPC(41LL),8,SZ_UNSIZED,0},
+	"bgeu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|OPC(40LL),8,SZ_UNSIZED,0},
+	"bgez",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(4LL)|OPC(41LL),8,SZ_UNSIZED,0,FLG_BZ},
+	"bgt",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|OPC(41LL),8,SZ_UNSIZED,0},
+	"bgtu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|OPC(40LL),8,SZ_UNSIZED,0},
 //	"bhi",	{OP_REG,OP_REG,OP_IMM,0,0}, {B,CPU_ALL,0,0,CM(1LL)|OPC(43LL),4,SZ_UNSIZED,0},
 //	"bhs",	{OP_REG,OP_REG,OP_IMM,0,0}, {B,CPU_ALL,0,0,CM(1LL)|OPC(41LL),4,SZ_UNSIZED,0},
-	"bland",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|COND(9LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
-	"ble",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(41LL),4,SZ_UNSIZED,0},
-	"bleq",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(0LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0},
-	"bleqz",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(0LL)|BLK|OPC(40LL),4,SZ_INT,2, FLG_BZ},
-	"bleu",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(40LL),4,SZ_UNSIZED,0},
-	"blez",		{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(3LL)|OPC(41LL),4,SZ_UNSIZED,0,FLG_BZ},
-	"blge",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
-	"blgeu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0},
-	"blgez",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(4LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
-	"blgt",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
-	"blgtu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0},
-	"bllt",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
-	"blltu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0},
-	"blltz",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(2LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
-	"blne",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(1LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0},
-	"blnez",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(1LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0, FLG_BZ},
-	"blor",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|BLK|COND(11LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	"bland",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|COND(9LL)|BLK|OPC(41LL),8,SZ_UNSIZED,0},
+	"ble",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(41LL),8,SZ_UNSIZED,0},
+	"bleq",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(0LL)|BLK|OPC(40LL),8,SZ_UNSIZED,0},
+	"bleqz",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(0LL)|BLK|OPC(40LL),8,SZ_INT,2, FLG_BZ},
+	"bleu",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(40LL),8,SZ_UNSIZED,0},
+	"blez",		{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(3LL)|OPC(41LL),8,SZ_UNSIZED,0,FLG_BZ},
+	"blge",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|BLK|OPC(41LL),8,SZ_UNSIZED,0},
+	"blgeu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|BLK|OPC(40LL),8,SZ_UNSIZED,0},
+	"blgez",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(4LL)|BLK|OPC(41LL),8,SZ_UNSIZED,0},
+	"blgt",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|BLK|OPC(41LL),8,SZ_UNSIZED,0},
+	"blgtu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|BLK|OPC(40LL),8,SZ_UNSIZED,0},
+	"bllt",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|BLK|OPC(41LL),8,SZ_UNSIZED,0},
+	"blltu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|BLK|OPC(40LL),8,SZ_UNSIZED,0},
+	"blltz",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(2LL)|BLK|OPC(41LL),8,SZ_UNSIZED,0},
+	"blne",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(1LL)|BLK|OPC(40LL),8,SZ_UNSIZED,0},
+	"blnez",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(1LL)|BLK|OPC(40LL),8,SZ_UNSIZED,0, FLG_BZ},
+	"blor",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|BLK|COND(11LL)|OPC(41LL),8,SZ_UNSIZED,0},
 //	"bleu",	{OP_REG,OP_IMM,OP_IMM,0,0}, {BI,CPU_ALL,0,0,BFN(3LL)|OPC(40LL),4,SZ_UNSIZED,0},
 //	"blo",	{OP_REG,OP_REG,OP_IMM,0,0}, {B,CPU_ALL,0,0,CM(1LL)|OPC(40LL),4,SZ_UNSIZED,0},
 //	"bls",	{OP_REG,OP_REG,OP_IMM,0,0}, {B,CPU_ALL,0,0,CM(1LL)|OPC(42LL),4,SZ_UNSIZED,0},
-	"blt",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(41LL),4,SZ_UNSIZED,0},
-	"bltu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(40LL),4,SZ_UNSIZED,0},
-	"bltz",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(2LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	"blt",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(41LL),8,SZ_UNSIZED,0},
+	"bltu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(40LL),8,SZ_UNSIZED,0},
+	"bltz",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(2LL)|OPC(41LL),8,SZ_UNSIZED,0},
 
 	"bmap", {OP_REG,OP_REG,OP_REG|OP_IMM,0,0}, {R2,CPU_ALL,0,0,FMT3(0)|R2FUNC(35)|IM2(0)|OPC(2LL),4,SZ_UNSIZED,0},	
 	"bmm", 	{OP_REG,OP_REG,OP_REG,0,0}, {R2,CPU_ALL,0,0,FMT3(0)|R2FUNC(34)|IM2(0)|OPC(2LL),4,SZ_UNSIZED,0},	
 
-	"bne",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(1LL)|OPC(40LL),4,SZ_UNSIZED,0},
-	"bnez",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(1LL)|OPC(40LL),4,SZ_UNSIZED,0, FLG_BZ},
+	"bne",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(1LL)|OPC(40LL),8,SZ_UNSIZED,0},
+	"bnez",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(1LL)|OPC(40LL),8,SZ_UNSIZED,0, FLG_BZ},
 //	"bodd",	{OP_REG,OP_IMM,0,0,0}, {B,CPU_ALL,0,COND(5LL)|OPC(28LL),8},
 //	"bodd",	{OP_REG,OP_IMM,0,0,0}, {B,CPU_ALL,0,COND(5LL)|OPC(28LL),8},
 
-	"bor",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|COND(11LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	"bor",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|COND(11LL)|OPC(41LL),8,SZ_UNSIZED,0},
 
 	"bra",	{OP_IMM,0,0,0,0}, {B2,CPU_ALL,0,0,RD(0LL)|OPC(32LL),4,SZ_UNSIZED,0},
 	"branch",	{OP_IMM,0,0,0,0}, {B2,CPU_ALL,0,0,RD(0LL)|OPC(32LL),4,SZ_UNSIZED,0},
@@ -259,9 +259,9 @@ mnemonic mnemonics[]={
 	"csrrw", {OP_REG,OP_REG,OP_IMM,0,0}, {RI,CPU_ALL,0,0,FUNC3(1)|OPC(7),4,SZ_UNSIZED,0},
 	"csrwr", {OP_REG,OP_REG,OP_IMM,0,0}, {RI,CPU_ALL,0,0,FUNC3(1)|OPC(7),4,SZ_UNSIZED,0},
 
-	"dbne",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(1LL)|OPC(24LL),4,SZ_INT,3},
-	"dbnez",{OP_REG|OP_IMM,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(1LL)|OPC(24LL),4,SZ_INT,3},
-	"dbra",	{OP_IMM,0,0,0,0},{B,CPU_ALL,0,0,0x00001F000021LL,4,SZ_UNSIZED,0},
+	"dbne",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(1LL)|OPC(24LL),8,SZ_INT,3},
+	"dbnez",{OP_REG|OP_IMM,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(1LL)|OPC(24LL),8,SZ_INT,3},
+	"dbra",	{OP_IMM,0,0,0,0},{B,CPU_ALL,0,0,0x00001F000021LL,8,SZ_UNSIZED,0},
 
 	"dep",  {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(92LL)|OPC(104LL),8,SZ_UNSIZED,0},	
 
@@ -314,10 +314,10 @@ mnemonic mnemonics[]={
 	"fsub", {OP_VREG|OP_REG,OP_VREG|OP_REG,OP_IMM,0}, {RI,CPU_ALL,0,0,OPC(20LL),8,SZ_FLTALL,SZ_DOUBLE, FLG_NEGIMM,FLG_FP},	
 	"ftoi", {OP_VREG|OP_REG,OP_VREG|OP_REG,0,0,0}, {R2,CPU_ALL,0,0,RB(2LL)|FUNC5(1LL)|OPC(12LL),8,SZ_FLTALL,SZ_DOUBLE,FLG_FP},	
 
-	"ible",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(28LL)|(1LL<<47LL),4,SZ_INT,3},
-	"ibleu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(24LL)|(1LL<<47LL),4,SZ_INT,3},
-	"iblt",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(28LL)|(1LL<<47LL),4,SZ_INT,3},
-	"ibltu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(24LL)|(1LL<<47LL),4,SZ_INT,3},
+	"ible",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(28LL)|(1LL<<47LL),8,SZ_INT,3},
+	"ibleu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(24LL)|(1LL<<47LL),8,SZ_INT,3},
+	"iblt",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(28LL)|(1LL<<47LL),8,SZ_INT,3},
+	"ibltu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(24LL)|(1LL<<47LL),8,SZ_INT,3},
 
 	"int",	{OP_IMM,OP_IMM,0,0,0}, {INT,CPU_ALL,0,0,0xA6LL,4},
 
@@ -566,7 +566,43 @@ mnemonic mnemonics[]={
 	"rts", {OP_NEXTREG,OP_REG,0,0,0}, {RTDR,CPU_ALL,0,0,RTYPE(0LL)|OPC(35LL),8,SZ_INTALL,SZ_HEXI},	
 	"rts", {0,0,0,0,0}, {RTDR,CPU_ALL,0,0,RTYPE(0LL)|RA(56LL)|OPC(35LL),8,SZ_UNSIZED,0},	
 
+	"sbeq",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(0LL)|OPC(40LL),4,SZ_UNSIZED,0},
+	"sbeqz",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(0LL)|OPC(40LL),4,SZ_INT,2, FLG_BZ},
+	"sbge",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	"sbgeu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|OPC(40LL),4,SZ_UNSIZED,0},
+	"sbgez",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(4LL)|OPC(41LL),4,SZ_UNSIZED,0,FLG_BZ},
+	"sbgt",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	"sbgtu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|OPC(40LL),4,SZ_UNSIZED,0},
+	"sbland",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|COND(9LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
+	"sble",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	"sbleq",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(0LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0},
+	"sbleqz",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(0LL)|BLK|OPC(40LL),4,SZ_INT,2, FLG_BZ},
+	"sbleu",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(40LL),4,SZ_UNSIZED,0},
+	"sblez",		{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(3LL)|OPC(41LL),4,SZ_UNSIZED,0,FLG_BZ},
+	"sblge",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
+	"sblgeu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(4LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0},
+	"sblgez",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(4LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
+	"sblgt",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
+	"sblgtu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(5LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0},
+	"sbllt",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
+	"sblltu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0},
+	"sblltz",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(2LL)|BLK|OPC(41LL),4,SZ_UNSIZED,0},
+	"sblne",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(1LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0},
+	"sblnez",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(1LL)|BLK|OPC(40LL),4,SZ_UNSIZED,0, FLG_BZ},
+	"sblor",		{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|BLK|COND(11LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	"sblt",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	"sbltu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(40LL),4,SZ_UNSIZED,0},
+	"sbltz",	{OP_REG|OP_IMM,OP_IMM,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(2LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	"sbne",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(1LL)|OPC(40LL),4,SZ_UNSIZED,0},
+	"sbnez",	{OP_REG,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(1LL)|OPC(40LL),4,SZ_UNSIZED,0, FLG_BZ},
+	"sbor",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|COND(11LL)|OPC(41LL),4,SZ_UNSIZED,0},
+	
 	"sbx", {OP_VREG|OP_REG,OP_VREG|OP_REG,OP_IMM,OP_IMM,0}, {RI,CPU_ALL,0,0,FUNC3(3LL)|OPC(13LL),8,SZ_INTALL,SZ_HEXI},	
+	
+	"sdbne",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(1LL)|OPC(24LL),4,SZ_INT,3},
+	"sdbnez",{OP_REG|OP_IMM,OP_IMM,0,0,0}, {BZ,CPU_ALL,0,0,BRMS(6LL)|COND(1LL)|OPC(24LL),4,SZ_INT,3},
+	"sdbra",	{OP_IMM,0,0,0,0},{B,CPU_ALL,0,0,0x00001F000021LL,4,SZ_UNSIZED,0},
+
 
 	"sei",	{OP_REG,OP_NEXTREG,OP_REG,0,0},{R3RR,CPU_ALL,0,0,0x2E0000000007LL,8},	
 
@@ -575,6 +611,11 @@ mnemonic mnemonics[]={
 	"seq", {OP_REG,OP_REG,OP_IMM,0,0}, {RIB,CPU_ALL,MS3(4LL)|R3FUNC(120LL)|OP3(1LL)|OPC(104LL),4,SZ_INT,3},	
 	
 	"set",  {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(93LL)|OPC(104LL),4,SZ_UNSIZED,0},	
+
+	"sible",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(28LL)|(1LL<<47LL),4,SZ_INT,3},
+	"sibleu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(3LL)|OPC(24LL)|(1LL<<47LL),4,SZ_INT,3},
+	"siblt",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(28LL)|(1LL<<47LL),4,SZ_INT,3},
+	"sibltu",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,COND(2LL)|OPC(24LL)|(1LL<<47LL),4,SZ_INT,3},
 
 	"sle", {OP_REG,OP_REG,OP_REG,0,0}, {R2,CPU_ALL,0,0,MS3(4LL)|OP3(1LL)|R2FUNC(123LL)|OPC(104LL),4,SZ_UNSIZED,0},	
 	"sle", {OP_REG,OP_IMM,OP_REG,0,0}, {RIA,CPU_ALL,0,0,MS3(4LL)|OP3(1LL)|R2FUNC(123LL)|OPC(104LL),4,SZ_UNSIZED,0},	
@@ -800,6 +841,10 @@ static char *parse_reloc_attr(char *p,operand *op)
     else if (!strncmp(p,"64",2)) {
       op->dispsz = DISP64;
       p += 2;
+    }
+    else if (!strncmp(p,"8",1)) {
+      op->dispsz = DISP8;
+      p += 1;
     }
     if (chk!=DISP_NONE && chk!=op->dispsz)
       cpu_error(8);  /* multiple hi/lo modifiers */
@@ -1711,6 +1756,7 @@ static thuge make_reloc(int reloctype,operand *op,section *sec,
 	  	val.hi = 0xFFFFFFFFFFFFFFFFLL;
 //  if (!eval_expr_huge(op->value,&val)) {
   	*constexpr = 0;
+  	op->curval = val.lo;
     /* non-constant expression requires a relocation entry */
     symbol *base;
     int btype,pos,size,disp;
@@ -1749,10 +1795,6 @@ static thuge make_reloc(int reloctype,operand *op,section *sec,
 					return (val);
 				}
       }
-
-			eval_expr(op->value,&val.lo,sec,pc);
-		  if (val.lo & 0x8000000000000000LL)
-		  	val.hi = 0xFFFFFFFFFFFFFFFFLL;
 
       /* determine reloc size, offset and mask */
       if (OP_DATAM(op->type)) {  /* data operand */
@@ -1796,8 +1838,9 @@ static thuge make_reloc(int reloctype,operand *op,section *sec,
       	case BI:	/* ToDo: fix for branch to external, REL_QUPLS_BRANCH */
 		      add_extnreloc_masked(reloclist,base,addend.lo,reloctype,
                          22,6,0,0x3fLL);
-		      add_extnreloc_masked(reloclist,base,addend.lo,reloctype,
-                         0,32,4,0xffffffffc0LL);
+      		if (op->dispsz==DISP32)
+			      add_extnreloc_masked(reloclist,base,addend.lo,reloctype,
+                         0,32,4,0x3fffffffcLL);
       		break;
 
       	case B2:
@@ -1954,6 +1997,7 @@ static thuge make_reloc(int reloctype,operand *op,section *sec,
 	  eval_expr(op->value,&val.lo,sec,pc);
 	  if (val.lo & 0x8000000000000000LL)
 	  	val.hi = 0xFFFFFFFFFFFFFFFFLL;
+	  op->curval = val.lo;
 //		eval_expr_huge(op->value,&val);
 		switch(op->format) {
 		case BI:
@@ -3037,11 +3081,11 @@ static int encode_vmask(instruction_buf* insn, mnemonic* mnemo, operand* op, int
    Registers are already encoded by a generic function, what's left to encode
    is constant values.
 */
-static size_t encode_branch_B(instruction_buf* insn, operand* op, int64_t val, int i, unsigned int flags)
+static size_t encode_branch_B(instruction_buf* insn, operand* op, int constexpr, int64_t val, int i, unsigned int flags)
 {
 	uint64_t tgt;
 	thuge hg;
-	size_t isize = 4;
+	size_t isize = insn->opcode_size;
 	int opcode = (insn->opcode & 0x7fLL);
 	
 	if (op->type == OP_IMM) {
@@ -3069,13 +3113,21 @@ static size_t encode_branch_B(instruction_buf* insn, operand* op, int64_t val, i
 			break;
 
 		case 2:
-			isize = 8;
+			hg = huge_from_int(val);
+			if (!is_nbit(hg,34))
+				cpu_error(20,val);	/* branch out of range */
 	  	if (insn) {
-				hg = huge_from_int(val);
- 				insn->opcode |= (((val >> 2LL) & 0x3fLL) << 22LL) | 0x80000000LL;
- 				insn->opcode |= (((val >> 8LL) & 0xffffffffLL) << 32LL);
-				if (!is_nbit(hg,40))
-					cpu_error(20,val);	/* branch out of range */
+				if (op->dispsz == DISP8) {
+					isize = 4;
+ 					insn->opcode |= (((val >> 2LL) & 0x3fLL) << 22LL) | 0x80000000LL;
+ 				}
+ 				// Switch to long format branches.
+ 				else {
+ 					isize = 8;
+ 					op->dispsz = DISP32;
+ 					insn->opcode |= (32LL << 22LL) | 0x80000000LL;
+ 					insn->opcode |= (((val >> 2LL) & 0xffffffffLL) << 32LL);
+ 				}
   		}
 			break;
 		}
@@ -3183,7 +3235,7 @@ static int encode_J4(instruction_buf* insn, operand* op, int64_t val, int i, int
 /* Evaluate branch operands excepting GPRs which are handled earlier.
 	Returns 1 if the branch was processed, 0 if illegal branch format.
 */
-static int encode_branch(instruction_buf* insn, mnemonic* mnemo, operand* op, int64_t val, int* isize, int i)
+static int encode_branch(instruction_buf* insn, mnemonic* mnemo, operand* op, int64_t val, int constexpr, int* isize, int i)
 {
 	uint64_t tgt;
 	*isize = 4;
@@ -3192,11 +3244,11 @@ static int encode_branch(instruction_buf* insn, mnemonic* mnemo, operand* op, in
 	switch(mnemo->ext.format) {
 
 	case B:
-		*isize = encode_branch_B(insn, op, val, i, mnemo->ext.flags);
+		*isize = encode_branch_B(insn, op, constexpr, val, i, mnemo->ext.flags);
   	return (1);
 
 	case BI:
-		*isize = encode_branch_B(insn, op, val, i, mnemo->ext.flags);
+		*isize = encode_branch_B(insn, op, constexpr, val, i, mnemo->ext.flags);
   	return (1);
 
 	case B2:
@@ -3204,7 +3256,7 @@ static int encode_branch(instruction_buf* insn, mnemonic* mnemo, operand* op, in
   	return (1);
 
 	case BZ:
-		*isize = encode_branch_B(insn, op, val, i+1, mnemo->ext.flags);
+		*isize = encode_branch_B(insn, op, constexpr, val, i+1, mnemo->ext.flags);
   	return (1);
 
 	case BL2:
@@ -3786,6 +3838,7 @@ size_t encode_qupls_instruction(instruction *ip,section *sec,taddr pc,
       else {
       	val.lo = val.hi = 0;
         if (!eval_expr(op.value,&val.lo,sec,pc)) {
+        	op.curval = val.lo;
         	if (val.lo & 0x8000000000000000LL)
         		val.hi = 0xFFFFFFFFFFFFFFFFLL;
         	if (is_branch_target_oper(mnemo, i, &bropt))
@@ -3803,6 +3856,7 @@ size_t encode_qupls_instruction(instruction *ip,section *sec,taddr pc,
     else {
 //      if (!eval_expr(op.value,&val,sec,pc))
       if (!eval_expr(op.value,&val.lo,sec,pc)) {
+      	op.curval = val.lo;
       	if (val.lo & 0x8000000000000000LL)
       		val.hi = 0xFFFFFFFFFFFFFFFFLL;
         if (insn != NULL) {
@@ -3892,7 +3946,7 @@ size_t encode_qupls_instruction(instruction *ip,section *sec,taddr pc,
 			TRACE("Etho3:");
 			isize = encode_immed(insn, mnemo, &op, val, constexpr, i, vector_insn, pc, sec, ip);
     }
-    else if (encode_branch(insn, mnemo, &op, val.lo, &isize, i)) {
+    else if (encode_branch(insn, mnemo, &op, val.lo, constexpr, &isize, i)) {
 			TRACE("Etho4:");
   	}
     else if (mnemo->operand_type[i]==OP_PREDSTR) {
@@ -3933,7 +3987,7 @@ size_t instruction_size(instruction *ip,section *sec,taddr pc)
 	sz = encode_qupls_instruction(ip,sec,pc,&modifier1,&modifier2,&insn,NULL);
 	sz = sz + (modifier1 >> 32LL) + (modifier2 >> 32LL);
 	insn_sizes1[sz1ndx++] = sz;
-	TRACE2("isize=%d ", sz);
+	TRACE("isize=%d ", sz);
   return (sz);
 }
 

@@ -47,6 +47,7 @@ typedef struct {
   expr *value;
   uint64_t mask;
   size_t isize;
+  int64_t curval;
 } operand;
 
 /* operand-types */
@@ -76,7 +77,6 @@ typedef struct {
 #define OP_IMM7						0x04000000L
 #define OP_CAREGIND				0x08000000L
 #define OP_REGIND_DISP		0x10000000L
-
 #define OP_NEXT			0x20000000L
 #define OP_NEXTREG	0x10000000L
 
@@ -85,6 +85,8 @@ typedef struct {
 #define DISP13	1
 #define DISP32	2
 #define DISP64	3
+#define DISP8		4
+
 
 /* supersets of other operands */
 //#define OP_IMM			(OP_IMM7|OP_IMM23|OP_IMM5|OP_IMM46|OP_IMM64)
