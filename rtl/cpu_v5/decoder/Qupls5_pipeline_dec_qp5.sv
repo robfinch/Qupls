@@ -40,7 +40,7 @@ import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_pipeline_dec_qp5(rst, clk, en, regFPCSR,
-	new_cline_ext, cline, branch_resolved, live_stream,
+	branch_resolved, live_stream,
 	cr0, uop_num,
 	tags2free, freevals, bo_wr, bo_preg,
 	stomp_dec, stomp_ext, kept_stream, pg_mot,
@@ -60,8 +60,6 @@ input rst;
 input clk;
 input en;
 input aregno_t regFPCSR;
-input new_cline_ext;
-input [1023:0] cline;
 input Qupls5_pkg::status_reg_t cr0;
 input [4:0] uop_num;
 input stomp_dec;
@@ -105,7 +103,6 @@ reg hwi_ignore;
 Qupls5_pkg::regs_t fregs_i;
 Qupls5_pkg::regs_t fregs_o;
 Qupls5_pkg::pipeline_group_reg_t pg_dec1,pg_dec2,pg_dec3,pg_dec4;
-reg [511:0] cline1,cline2,cline3,cline4;
 reg p_override, p_overrided;
 reg [7:0] last_seqnum;
 reg [63:0] br_tgt [0:3];
@@ -191,10 +188,6 @@ always_ff @(posedge clk)
 	if (en) pg_dec1 <= pg_mot;
 always_ff @(posedge clk)
 	if (en) pg_dec2 <= pg_dec1;
-always_ff @(posedge clk)
-	if (en) cline1 <= cline;
-always_ff @(posedge clk)
-	if (en) cline2 <= cline1;
 
 reg rd_ext;
 reg [2:0] uop_mark1 [0:MAX_MICROOPS-1];
@@ -400,7 +393,6 @@ Qupls5_decoder_qp5 udeci0
 	.om(cr0.om),
 	.ipl(cr0.ipl),
 	.instr(pg_mot.pr[g].op.uop),
-	.instr_raw(336'(cline >> {pg_mot.pr[g].op.cli,3'b0})),
 	.dbo(dec[g])
 );
 end
@@ -426,6 +418,10 @@ reg predicted_correctly;
 
 always_comb
 if (rst) begin
+	p_override = FALSE;
+	new_address_o = Qupls5_pkg::RSTPC;
+    hwi_ignore = FALSE;
+	fregs_o = 15'd0;
 	foreach (pr_dec[n9])
 		pr_dec[n9] = fnPregNop();
 	bsr0_tgt = Qupls5_pkg::RSTPC;

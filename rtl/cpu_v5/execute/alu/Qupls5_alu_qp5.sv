@@ -127,7 +127,6 @@ reg [WID:0] bus;
 reg [WID-1:0] busx;
 wire bus_nan;
 reg [22:0] ii;
-reg [WID-1:0] aa,bb;
 reg [WID-1:0] sd;
 reg [WID-1:0] sum_ab;
 reg [WID+1:0] sum_gc;
@@ -320,7 +319,7 @@ Qupls5_cmp #(.WID(WID)) ualu_cmp
 	.om(cr0.om),
 	.cr(t),
 	.a(a),
-	.b(b),
+	.b(bi),
 	.i(i),
 	.o(cmpo)
 );
@@ -574,493 +573,531 @@ begin
 	8'd8:	base_eleno = {chunk,3'd0};
 	8'd16:base_eleno = {chunk,2'd0};
 	8'd32:base_eleno = {chunk,1'd0};
-	8'd64:base_eleno = chunk;
+	default:base_eleno = chunk;
 	endcase
 	mask1 = c >> base_eleno;
+	mask2 = 64'd0;
+	bmap = 64'd0;
 	case(ir.opcode)
 	Qupls5_pkg::OP_VR3B,Qupls5_pkg::OP_VR3W,Qupls5_pkg::OP_VR3T,Qupls5_pkg::OP_VR3O,
 	Qupls5_pkg::OP_VSR3B,Qupls5_pkg::OP_VSR3W,Qupls5_pkg::OP_VSR3T,Qupls5_pkg::OP_VSR3O:
-		case(ir.func)
-		Qupls5_pkg::FN_BMAP:
-			begin
-				case(WID)
-				64:
-					begin
-						bus = zero;
-						bmap[ 7: 0] = a >> {b[ 2: 0],3'b0};
-						bmap[15: 8] = a >> {b[ 6: 4],3'b0};
-						bmap[23:16] = a >> {b[10: 8],3'b0};
-						bmap[31:24] = a >> {b[14:12],3'b0};
-						bmap[39:32] = a >> {b[18:16],3'b0};
-						bmap[47:40] = a >> {b[22:20],3'b0};
-						bmap[55:48] = a >> {b[26:24],3'b0};
-						bmap[63:56] = a >> {b[30:28],3'b0};
-					end
-				32:
-					begin
-						bus = zero;
-						bmap[ 7: 0] = a >> {b[ 2: 0],3'b0};
-						bmap[15: 8] = a >> {b[ 6: 4],3'b0};
-						bmap[23:16] = a >> {b[10: 8],3'b0};
-						bmap[31:24] = a >> {b[14:12],3'b0};
-					end
-				16:
-					begin
-						bus = zero;
-						bmap[ 7: 0] = a >> {b[ 2: 0],3'b0};
-						bmap[15: 8] = a >> {b[ 6: 4],3'b0};
-					end
-				8:
-					begin
-						bus = zero;
-						bmap[ 7: 0] = a >> {b[ 2: 0],3'b0};
-					end
-				endcase
-				case(ir.op3)
-				3'd0:	bus = bmap & c;
-				3'd1:	bus = bmap | c;
-				3'd2: bus = bmap ^ c;
-				3'd3:	bus = bmap + c;
-				3'd4:	bus = bmap << c[5:0];
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
-		Qupls5_pkg::FN_BMAPH:
-			begin
-				case(WID)
-				64:
-					begin
-						bus = zero;
-						bmap[ 7: 0] = {b,a} >> {c[ 3: 0],3'b0};
-						bmap[15: 8] = {b,a} >> {c[ 7: 4],3'b0};
-						bmap[23:16] = {b,a} >> {c[11: 8],3'b0};
-						bmap[31:24] = {b,a} >> {c[15:12],3'b0};
-						bmap[39:32] = {b,a} >> {c[19:16],3'b0};
-						bmap[47:40] = {b,a} >> {c[23:20],3'b0};
-						bmap[55:48] = {b,a} >> {c[27:24],3'b0};
-						bmap[63:56] = {b,a} >> {c[31:28],3'b0};
-					end
-				32:
-					begin
-						bus = zero;
-						bmap[ 7: 0] = {b,a} >> {c[ 3: 0],3'b0};
-						bmap[15: 8] = {b,a} >> {c[ 7: 4],3'b0};
-						bmap[23:16] = {b,a} >> {c[11: 8],3'b0};
-						bmap[31:24] = {b,a} >> {c[15:12],3'b0};
-					end
-				16:
-					begin
-						bus = zero;
-						bmap[ 7: 0] = {b,a} >> {c[ 3: 0],3'b0};
-						bmap[15: 8] = {b,a} >> {c[ 7: 4],3'b0};
-					end
-				8:
-					begin
-						bus = zero;
-						bmap[ 7: 0] = {b,a} >> {c[ 3: 0],3'b0};
-					end
-				endcase
-				bus = bmap;
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
-		Qupls5_pkg::FN_CMP,Qupls5_pkg::FN_CMPU:
-			begin
-				bus = t;
-				case(ir.op3)
-				3'd0:	bus = cmpo & c;
-				3'd1:	bus = cmpo | c;
-				3'd2:	bus = cmpo ^ c;
-				3'd6: bus = mask1[LANE] ? cmpo : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+		if (SUPPORT_VECTOR)
+			case(ir.func)
+			Qupls5_pkg::FN_BMAP:
+				begin
+					case(WID)
+					64:
+						begin
+							bus = zero;
+							bmap[ 7: 0] = a >> {bi[ 2: 0],3'b0};
+							bmap[15: 8] = a >> {bi[ 6: 4],3'b0};
+							bmap[23:16] = a >> {bi[10: 8],3'b0};
+							bmap[31:24] = a >> {bi[14:12],3'b0};
+							bmap[39:32] = a >> {bi[18:16],3'b0};
+							bmap[47:40] = a >> {bi[22:20],3'b0};
+							bmap[55:48] = a >> {bi[26:24],3'b0};
+							bmap[63:56] = a >> {bi[30:28],3'b0};
+						end
+					32:
+						begin
+							bus = zero;
+							bmap[ 7: 0] = a >> {bi[ 2: 0],3'b0};
+							bmap[15: 8] = a >> {bi[ 6: 4],3'b0};
+							bmap[23:16] = a >> {bi[10: 8],3'b0};
+							bmap[31:24] = a >> {bi[14:12],3'b0};
+						end
+					16:
+						begin
+							bus = zero;
+							bmap[ 7: 0] = a >> {bi[ 2: 0],3'b0};
+							bmap[15: 8] = a >> {bi[ 6: 4],3'b0};
+						end
+					8:
+						begin
+							bus = zero;
+							bmap[ 7: 0] = a >> {bi[ 2: 0],3'b0};
+						end
+					endcase
+					case(ir.op3)
+					3'd0:	bus = bmap & c;
+					3'd1:	bus = bmap | c;
+					3'd2: bus = bmap ^ c;
+					3'd3:	bus = bmap + c;
+					3'd4:	bus = bmap << c[5:0];
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
+			Qupls5_pkg::FN_BMAPH:
+				begin
+					case(WID)
+					64:
+						begin
+							bus = zero;
+							bmap[ 7: 0] = {bi,a} >> {c[ 3: 0],3'b0};
+							bmap[15: 8] = {bi,a} >> {c[ 7: 4],3'b0};
+							bmap[23:16] = {bi,a} >> {c[11: 8],3'b0};
+							bmap[31:24] = {bi,a} >> {c[15:12],3'b0};
+							bmap[39:32] = {bi,a} >> {c[19:16],3'b0};
+							bmap[47:40] = {bi,a} >> {c[23:20],3'b0};
+							bmap[55:48] = {bi,a} >> {c[27:24],3'b0};
+							bmap[63:56] = {bi,a} >> {c[31:28],3'b0};
+						end
+					32:
+						begin
+							bus = zero;
+							bmap[ 7: 0] = {bi,a} >> {c[ 3: 0],3'b0};
+							bmap[15: 8] = {bi,a} >> {c[ 7: 4],3'b0};
+							bmap[23:16] = {bi,a} >> {c[11: 8],3'b0};
+							bmap[31:24] = {bi,a} >> {c[15:12],3'b0};
+						end
+					16:
+						begin
+							bus = zero;
+							bmap[ 7: 0] = {bi,a} >> {c[ 3: 0],3'b0};
+							bmap[15: 8] = {bi,a} >> {c[ 7: 4],3'b0};
+						end
+					8:
+						begin
+							bus = zero;
+							bmap[ 7: 0] = {bi,a} >> {c[ 3: 0],3'b0};
+						end
+					endcase
+					bus = bmap;
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
+			Qupls5_pkg::FN_CMP,Qupls5_pkg::FN_CMPU:
+				begin
+					bus = t;
+					case(ir.op3)
+					3'd0:	bus = cmpo & c;
+					3'd1:	bus = cmpo | c;
+					3'd2:	bus = cmpo ^ c;
+					3'd6: bus = mask1[LANE] ? cmpo : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_SEQ:
-			begin
-				bus = t;
-				case(ir.op3)
-				3'd0:	bus = ($signed(a) == $signed(b)) & c;
-				3'd1:	bus = ($signed(a) == $signed(b)) | c;
-				3'd2:	bus = ($signed(a) == $signed(b)) ^ c;
-				3'd3:	bus = ($signed(a) == $signed(b)) + c;
-				3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? $signed(a) == $signed(b) : t;
-				3'd7:	bus[base_eleno + LANE] = mask1[LANE] && $signed(a) == $signed(b) ? 1 : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_SEQ:
+				begin
+					bus = t;
+					case(ir.op3)
+					3'd0:	bus = ($signed(a) == $signed(bi)) & c;
+					3'd1:	bus = ($signed(a) == $signed(bi)) | c;
+					3'd2:	bus = ($signed(a) == $signed(bi)) ^ c;
+					3'd3:	bus = ($signed(a) == $signed(bi)) + c;
+					3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? $signed(a) == $signed(bi) : t;
+					3'd7:	bus[base_eleno + LANE] = mask1[LANE] && $signed(a) == $signed(bi) ? 1 : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_SNE:
-			begin
-				bus = t;
-				case(ir.op3)
-				3'd0:	bus = ($signed(a) != $signed(b)) & c;
-				3'd1:	bus = ($signed(a) != $signed(b)) | c;
-				3'd2:	bus = ($signed(a) != $signed(b)) ^ c;
-				3'd3:	bus = ($signed(a) != $signed(b)) + c;
-				3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? $signed(a) != $signed(b) : t;
-				3'd7:	bus[base_eleno + LANE] = mask1[LANE] && $signed(a) != $signed(b) ? 1 : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_SNE:
+				begin
+					bus = t;
+					case(ir.op3)
+					3'd0:	bus = ($signed(a) != $signed(bi)) & c;
+					3'd1:	bus = ($signed(a) != $signed(bi)) | c;
+					3'd2:	bus = ($signed(a) != $signed(bi)) ^ c;
+					3'd3:	bus = ($signed(a) != $signed(bi)) + c;
+					3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? $signed(a) != $signed(bi) : t;
+					3'd7:	bus[base_eleno + LANE] = mask1[LANE] && $signed(a) != $signed(bi) ? 1 : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_SLT:
-			begin
-				bus = t;
-				case(ir.op3)
-				3'd0:	bus = ($signed(a) < $signed(b)) & c;
-				3'd1:	bus = ($signed(a) < $signed(b)) | c;
-				3'd2:	bus = ($signed(a) < $signed(b)) ^ c;
-				3'd3:	bus = ($signed(a) < $signed(b)) + c;
-				3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? $signed(a) < $signed(b) : t;
-				3'd7:	bus[base_eleno + LANE] = mask1[LANE] && $signed(a) < $signed(b) ? 1 : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_SLT:
+				begin
+					bus = t;
+					case(ir.op3)
+					3'd0:	bus = ($signed(a) < $signed(bi)) & c;
+					3'd1:	bus = ($signed(a) < $signed(bi)) | c;
+					3'd2:	bus = ($signed(a) < $signed(bi)) ^ c;
+					3'd3:	bus = ($signed(a) < $signed(bi)) + c;
+					3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? $signed(a) < $signed(bi) : t;
+					3'd7:	bus[base_eleno + LANE] = mask1[LANE] && $signed(a) < $signed(bi) ? 1 : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_SLE:
-			begin
-				bus = t;
-				case(ir.op3)
-				3'd0:	bus = ($signed(a) <= $signed(b)) & c;
-				3'd1:	bus = ($signed(a) <= $signed(b)) | c;
-				3'd2:	bus = ($signed(a) <= $signed(b)) ^ c;
-				3'd3:	bus = ($signed(a) <= $signed(b)) + c;
-				3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? $signed(a) <= $signed(b) : t;
-				3'd7:	bus[base_eleno + LANE] = mask1[LANE] && $signed(a) <= $signed(b) ? 1 : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_SLE:
+				begin
+					bus = t;
+					case(ir.op3)
+					3'd0:	bus = ($signed(a) <= $signed(bi)) & c;
+					3'd1:	bus = ($signed(a) <= $signed(bi)) | c;
+					3'd2:	bus = ($signed(a) <= $signed(bi)) ^ c;
+					3'd3:	bus = ($signed(a) <= $signed(bi)) + c;
+					3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? $signed(a) <= $signed(bi) : t;
+					3'd7:	bus[base_eleno + LANE] = mask1[LANE] && $signed(a) <= $signed(bi) ? 1 : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_SLTU:
-			begin
-				bus = t;
-				case(ir.op3)
-				3'd0:	bus = (a < b) & c;
-				3'd1:	bus = (a < b) | c;
-				3'd2:	bus = (a < b) ^ c;
-				3'd3:	bus = (a < b) + c;
-				3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? a < b : t;
-				3'd7:	bus[base_eleno + LANE] = mask1[LANE] && a < b ? 1 : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_SLTU:
+				begin
+					bus = t;
+					case(ir.op3)
+					3'd0:	bus = (a < bi) & c;
+					3'd1:	bus = (a < bi) | c;
+					3'd2:	bus = (a < bi) ^ c;
+					3'd3:	bus = (a < bi) + c;
+					3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? a < bi : t;
+					3'd7:	bus[base_eleno + LANE] = mask1[LANE] && a < bi ? 1 : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_SLEU:
-			begin
-				bus = t;
-				case(ir.op3)
-				3'd0:	bus = (a <= b) & c;
-				3'd1:	bus = (a <= b) | c;
-				3'd2:	bus = (a <= b) ^ c;
-				3'd3:	bus = (a <= b) + c;
-				3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? a <= b : t;
-				3'd7:	bus[base_eleno + LANE] = mask1[LANE] && a <= b ? 1 : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_SLEU:
+				begin
+					bus = t;
+					case(ir.op3)
+					3'd0:	bus = (a <= bi) & c;
+					3'd1:	bus = (a <= bi) | c;
+					3'd2:	bus = (a <= bi) ^ c;
+					3'd3:	bus = (a <= bi) + c;
+					3'd6:	bus[base_eleno + LANE] = mask1[LANE] ? a <= bi : t;
+					3'd7:	bus[base_eleno + LANE] = mask1[LANE] && a <= bi ? 1 : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_ADD:
-			begin
-				case(ir.op3)
-				3'd0:	bus = (a + b) & c;
-				3'd1:	bus = (a + b) | c;
-				3'd2:	bus = (a + b) ^ c;
-				3'd3:	bus = (a + b) + c;
-				3'd6:	bus = mask1[LANE] ? a + b : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = fnAddOverflow(bus[WID-1],a[WID-1],b[WID-1]);
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = bus[WID];
-				flags_o.ptr = a_flags.ptr ^ b_flags.ptr;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_ADD:
+				begin
+					flags_o.ovf = FALSE;
+					case(ir.op3)
+					3'd0:	bus = (a + bi) & c;
+					3'd1:	bus = (a + bi) | c;
+					3'd2:	bus = (a + bi) ^ c;
+					3'd3:	bus = (a + bi) + c;
+					3'd6:	bus = mask1[LANE] ? a + bi : t;
+					default:	bus = zero;
+					endcase
+					flags_o.ovf = fnAddOverflow(bus[WID-1],a[WID-1],bi[WID-1]);
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = bus[WID];
+					flags_o.ptr = a_flags.ptr ^ b_flags.ptr;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_SUB:
-			begin
-				case(ir.op3)
-				3'd0:	bus = (a - b) & c;
-				3'd1:	bus = (a - b) | c;
-				3'd2:	bus = (a - b) ^ c;
-				3'd3:	bus = (a - b) - c;
-				3'd6:	bus = mask1[LANE] ? a - b : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = fnSubOverflow(bus[WID-1],a[WID-1],b[WID-1]);
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = bus[WID];
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_SUB:
+				begin
+					flags_o.ovf = FALSE;
+					case(ir.op3)
+					3'd0:	bus = (a - bi) & c;
+					3'd1:	bus = (a - bi) | c;
+					3'd2:	bus = (a - bi) ^ c;
+					3'd3:	bus = (a - bi) + c;
+					3'd6:	bus = mask1[LANE] ? a - bi : t;
+					default:	bus = zero;
+					endcase
+					flags_o.ovf = fnSubOverflow(bus[WID-1],a[WID-1],bi[WID-1]);
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = bus[WID];
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_AND:
-			begin
-				case(ir.op3)
-				3'd0:	bus = (a & b) & c;
-				3'd1:	bus = (a & b) | c;
-				3'd2:	bus = (a & b) ^ c;
-				3'd3:	bus = (a & b) + c;
-				3'd6:	bus = mask1[LANE] ? a & b : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_SUBF:
+				begin
+					flags_o.ovf = FALSE;
+					case(ir.op3)
+					3'd0:	bus = (bi - a) & c;
+					3'd1:	bus = (bi - a) | c;
+					3'd2:	bus = (bi - a) ^ c;
+					3'd3:	bus = (bi - a) + c;
+					3'd6:	bus = mask1[LANE] ? bi - a : t;
+					default:	bus = zero;
+					endcase
+					flags_o.ovf = fnSubOverflow(bus[WID-1],bi[WID-1],a[WID-1]);
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = bus[WID];
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_OR:
-			begin
-				case(ir.op3)
-				3'd0:	bus = (a | b) & c;
-				3'd1:	bus = (a | b) | c;
-				3'd2:	bus = (a | b) ^ c;
-				3'd3:	bus = (a | b) + c;
-				3'd6:	bus = mask1[LANE] ? a | b : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_AND:
+				begin
+					case(ir.op3)
+					3'd0:	bus = (a & bi) & c;
+					3'd1:	bus = (a & bi) | c;
+					3'd2:	bus = (a & bi) ^ c;
+					3'd3:	bus = (a & bi) + c;
+					3'd6:	bus = mask1[LANE] ? a & bi : t;
+					default:	bus = zero;
+					endcase
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+					did_op = TRUE;
+				end
 
-		Qupls5_pkg::FN_XOR:
-			begin
-				case(ir.op3)
-				3'd0:	bus = (a ^ b) & c;
-				3'd1:	bus = (a ^ b) | c;
-				3'd2:	bus = (a ^ b) ^ c;
-				3'd3:	bus = (a ^ b) + c;
-				3'd6:	bus = mask1[LANE] ? a ^ b : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
-			
-		Qupls5_pkg::FN_ASL:
-			if (SUPPORT_SHIFT) begin
-				case(ir.op3)
-				3'd0:	bus = shl & c;
-				3'd1:	bus = shl | c;
-				3'd2:	bus = shl ^ c;
-				3'd3:	bus = shl + c;
-				3'd6:	bus = mask1[LANE] ? shl : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				mask2 = ({{WID-1{1'b0}},1'b1} << b[5:0]) - 1;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				// Overflow: if any of the bits shifted out are not equal to the sign bit.
-				flags_o.ovf = bus[WID-1] ? (shl[WID*2-1:WID] & mask2) != ({WID{1'b1}} & mask2) :
-																	(shl[WID*2-1:WID] & mask2) != {WID{1'b0}};
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = |shl[WID*2-1:WID];
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_OR:
+				begin
+					case(ir.op3)
+					3'd0:	bus = (a | bi) & c;
+					3'd1:	bus = (a | bi) | c;
+					3'd2:	bus = (a | bi) ^ c;
+					3'd3:	bus = (a | bi) + c;
+					3'd6:	bus = mask1[LANE] ? a | bi : t;
+					default:	bus = zero;
+					endcase
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+					did_op = TRUE;
+				end
 
-		Qupls5_pkg::FN_LSR:
-			if (SUPPORT_SHIFT) begin
-				case(ir.op3)
-				3'd0:	bus = shr[WID*2-1:WID] & c;
-				3'd1:	bus = shr[WID*2-1:WID] | c;
-				3'd2:	bus = shr[WID*2-1:WID] ^ c;
-				3'd3:	bus = shr[WID*2-1:WID] + c;
-				3'd6:	bus = mask1[LANE] ? shr[WID*2-1:WID] : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = |shr[WID-1:0];
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_XOR:
+				begin
+					case(ir.op3)
+					3'd0:	bus = (a ^ bi) & c;
+					3'd1:	bus = (a ^ bi) | c;
+					3'd2:	bus = (a ^ bi) ^ c;
+					3'd3:	bus = (a ^ bi) + c;
+					3'd6:	bus = mask1[LANE] ? a ^ bi : t;
+					default:	bus = zero;
+					endcase
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+					did_op = TRUE;
+				end
+				
+			Qupls5_pkg::FN_ASL:
+				if (SUPPORT_SHIFT) begin
+					case(ir.op3)
+					3'd0:	bus = shl & c;
+					3'd1:	bus = shl | c;
+					3'd2:	bus = shl ^ c;
+					3'd3:	bus = shl + c;
+					3'd6:	bus = mask1[LANE] ? shl : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					mask2 = ({{WID-1{1'b0}},1'b1} << b[5:0]) - 1;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					// Overflow: if any of the bits shifted out are not equal to the sign bit.
+					flags_o.ovf = bus[WID-1] ? (shl[WID*2-1:WID] & mask2) != ({WID{1'b1}} & mask2) :
+																		(shl[WID*2-1:WID] & mask2) != {WID{1'b0}};
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = |shl[WID*2-1:WID];
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_ASR:
-			if (SUPPORT_SHIFT) begin
-				case(ir.op3)
-				3'd0: bus = asr[WID*2-1:WID];
-				3'd1:	bus = asr[WID*2-1:WID];
-				3'd2:	bus = asr[WID*2-1:WID];
-				3'd3:	bus = asr[WID*2-1:WID];
-				3'd6:	bus = mask1[LANE] ? asr[WID*2-1:WID] : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = |asr[WID-1:0];
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_LSR:
+				if (SUPPORT_SHIFT) begin
+					case(ir.op3)
+					3'd0:	bus = shr[WID*2-1:WID] & c;
+					3'd1:	bus = shr[WID*2-1:WID] | c;
+					3'd2:	bus = shr[WID*2-1:WID] ^ c;
+					3'd3:	bus = shr[WID*2-1:WID] + c;
+					3'd6:	bus = mask1[LANE] ? shr[WID*2-1:WID] : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = |shr[WID-1:0];
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_ROL:
-			if (SUPPORT_SHIFT) begin
-				case(ir.op3)
-				3'd0: bus = (shl | shl[WID*2-1:WID]) & c;
-				3'd1:	bus = (shl | shl[WID*2-1:WID]) | c;
-				3'd2:	bus = (shl | shl[WID*2-1:WID]) ^ c;
-				3'd3:	bus = (shl | shl[WID*2-1:WID]) + c;
-				3'd6:	bus = mask1[LANE] ? (shl | shl[WID*2-1:WID]) : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = |shl[WID*2-1:WID];
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
+			Qupls5_pkg::FN_ASR:
+				if (SUPPORT_SHIFT) begin
+					case(ir.op3)
+					3'd0: bus = asr[WID*2-1:WID];
+					3'd1:	bus = asr[WID*2-1:WID];
+					3'd2:	bus = asr[WID*2-1:WID];
+					3'd3:	bus = asr[WID*2-1:WID];
+					3'd6:	bus = mask1[LANE] ? asr[WID*2-1:WID] : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = |asr[WID-1:0];
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		Qupls5_pkg::FN_ROR:
-			if (SUPPORT_SHIFT) begin
-				case(ir.op3)
-				3'd0: bus = (shr | shr[WID*2-1:WID]) & c;
-				3'd1:	bus = (shr | shr[WID*2-1:WID]) | c;
-				3'd2:	bus = (shr | shr[WID*2-1:WID]) ^ c;
-				3'd3:	bus = (shr | shr[WID*2-1:WID]) + c;
-				3'd6:	bus = mask1[LANE] ? (shr | shr[WID*2-1:WID]) : t;
-				default:	bus = zero;
-				endcase
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = |shr[WID-1:0];
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
-			
-		Qupls5_pkg::FN_MOVE:
-			begin
-				bus = b;
-				did_op = TRUE;
-				flags_o = b_flags;
-			end
+			Qupls5_pkg::FN_ROL:
+				if (SUPPORT_SHIFT) begin
+					case(ir.op3)
+					3'd0: bus = (shl | shl[WID*2-1:WID]) & c;
+					3'd1:	bus = (shl | shl[WID*2-1:WID]) | c;
+					3'd2:	bus = (shl | shl[WID*2-1:WID]) ^ c;
+					3'd3:	bus = (shl | shl[WID*2-1:WID]) + c;
+					3'd6:	bus = mask1[LANE] ? (shl | shl[WID*2-1:WID]) : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = |shl[WID*2-1:WID];
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
 
-		default:	bus = zero;
-		endcase
+			Qupls5_pkg::FN_ROR:
+				if (SUPPORT_SHIFT) begin
+					case(ir.op3)
+					3'd0: bus = (shr | shr[WID*2-1:WID]) & c;
+					3'd1:	bus = (shr | shr[WID*2-1:WID]) | c;
+					3'd2:	bus = (shr | shr[WID*2-1:WID]) ^ c;
+					3'd3:	bus = (shr | shr[WID*2-1:WID]) + c;
+					3'd6:	bus = mask1[LANE] ? (shr | shr[WID*2-1:WID]) : t;
+					default:	bus = zero;
+					endcase
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = |shr[WID-1:0];
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
+				
+			Qupls5_pkg::FN_MOVE:
+				begin
+					bus = b;
+					did_op = TRUE;
+					flags_o = b_flags;
+				end
+
+			default:	bus = zero;
+			endcase
+		else begin
+			exc = Qupls5_pkg::FLT_UNIMP;
+			flags_o.inx = FALSE;
+			flags_o.unf = FALSE;
+			flags_o.ovf = FALSE;
+			flags_o.dbz = FALSE;
+			flags_o.inv = FALSE;
+			flags_o.cry = FALSE;
+			flags_o.ptr = FALSE;
+			flags_o.cap = FALSE;
+		end
 
 	Qupls5_pkg::OP_R3B,Qupls5_pkg::OP_R3W,Qupls5_pkg::OP_R3T,Qupls5_pkg::OP_R3O:
 		case(ir.func)
@@ -1113,7 +1150,7 @@ begin
 			end
 		Qupls5_pkg::FN_SEQ:
 			begin
-				bus = a==b;
+				bus = a==bi;
 				did_op = TRUE; 
 				flags_o.inx = FALSE;
 				flags_o.unf = FALSE;
@@ -1126,7 +1163,7 @@ begin
 			end
 		Qupls5_pkg::FN_SNE:
 			begin
-				bus = a != b;
+				bus = a != bi;
 				did_op = TRUE;
 				flags_o.inx = FALSE;
 				flags_o.unf = FALSE;
@@ -1139,7 +1176,7 @@ begin
 			end
 		Qupls5_pkg::FN_SLT:
 			begin
-				bus = $signed(a) < $signed(b);
+				bus = $signed(a) < $signed(bi);
 				did_op = TRUE;
 				flags_o.inx = FALSE;
 				flags_o.unf = FALSE;
@@ -1152,7 +1189,7 @@ begin
 			end
 		Qupls5_pkg::FN_SLE:
 			begin
-				bus = $signed(a) <= $signed(b);
+				bus = $signed(a) <= $signed(bi);
 				did_op = TRUE;
 				flags_o.inx = FALSE;
 				flags_o.unf = FALSE;
@@ -1165,7 +1202,7 @@ begin
 			end
 		Qupls5_pkg::FN_SLTU:
 			begin
-				bus = a < b;
+				bus = a < bi;
 				did_op = TRUE;
 				flags_o.inx = FALSE;
 				flags_o.unf = FALSE;
@@ -1178,7 +1215,7 @@ begin
 			end
 		Qupls5_pkg::FN_SLEU:
 			begin
-				bus = a <= b;
+				bus = a <= bi;
 				did_op = TRUE;
 				flags_o.inx = FALSE;
 				flags_o.unf = FALSE;
@@ -1192,16 +1229,16 @@ begin
 		Qupls5_pkg::FN_ADD:
 			begin
 				case(ir.op3)
-				3'd0: bus = (a + b) & c;
-				3'd1:	bus = (a + b) | c;
-				3'd2:	bus = (a + b) ^ c;
-				3'd3:	bus = a + b + c;
+				3'd0: bus = (a + bi) & c;
+				3'd1:	bus = (a + bi) | c;
+				3'd2:	bus = (a + bi) ^ c;
+				3'd3:	bus = a + bi + c;
 				default:	bus = zero;
 				endcase
 				did_op = TRUE;
 				flags_o.inx = FALSE;
 				flags_o.unf = FALSE;
-				flags_o.ovf = fnAddOverflow(bus[WID-1],a[WID-1],b[WID-1]);
+				flags_o.ovf = fnAddOverflow(bus[WID-1],a[WID-1],bi[WID-1]);
 				flags_o.dbz = FALSE;
 				flags_o.inv = FALSE;
 				flags_o.cry = bus[WID];
@@ -1211,16 +1248,35 @@ begin
 		Qupls5_pkg::FN_SUB:
 			begin
 				case(ir.op3)
-				3'd0: bus = (a - b) & c;
-				3'd1:	bus = (a - b) | c;
-				3'd2:	bus = (a - b) ^ c;
-				3'd3:	bus = a - b - c;
+				3'd0: bus = (a - bi) & c;
+				3'd1:	bus = (a - bi) | c;
+				3'd2:	bus = (a - bi) ^ c;
+				3'd3:	bus = a - bi - c;
 				default:	bus = zero;
 				endcase
 				did_op = TRUE;
 				flags_o.inx = FALSE;
 				flags_o.unf = FALSE;
-				flags_o.ovf = fnSubOverflow(bus[WID-1],a[WID-1],b[WID-1]);
+				flags_o.ovf = fnSubOverflow(bus[WID-1],a[WID-1],bi[WID-1]);
+				flags_o.dbz = FALSE;
+				flags_o.inv = FALSE;
+				flags_o.cry = bus[WID];
+				flags_o.ptr = FALSE;
+				flags_o.cap = FALSE;
+			end
+		Qupls5_pkg::FN_SUBF:
+			begin
+				case(ir.op3)
+				3'd0: bus = (bi - a) & c;
+				3'd1:	bus = (bi - a) | c;
+				3'd2:	bus = (bi - a) ^ c;
+				3'd3:	bus = bi - a - c;
+				default:	bus = zero;
+				endcase
+				did_op = TRUE;
+				flags_o.inx = FALSE;
+				flags_o.unf = FALSE;
+				flags_o.ovf = fnSubOverflow(bus[WID-1],bi[WID-1],a[WID-1]);
 				flags_o.dbz = FALSE;
 				flags_o.inv = FALSE;
 				flags_o.cry = bus[WID];
@@ -1230,10 +1286,29 @@ begin
 		Qupls5_pkg::FN_AND:
 			begin
 				case(ir.op3)
-				3'd0: bus = (a & b) & c;
-				3'd1:	bus = (a & b) | c;
-				3'd2:	bus = (a & b) ^ c;
-				3'd3:	bus = (a & b) + c;
+				3'd0: bus = (a & bi) & c;
+				3'd1:	bus = (a & bi) | c;
+				3'd2:	bus = (a & bi) ^ c;
+				3'd3:	bus = (a & bi) + c;
+				default:	bus = zero;
+				endcase
+				did_op = TRUE;
+				flags_o.inx = FALSE;
+				flags_o.unf = FALSE;
+				flags_o.ovf = FALSE;
+				flags_o.dbz = FALSE;
+				flags_o.inv = FALSE;
+				flags_o.cry = FALSE;
+				flags_o.ptr = FALSE;
+				flags_o.cap = FALSE;
+			end
+		Qupls5_pkg::FN_NAND:
+			begin
+				case(ir.op3)
+				3'd0: bus = ~(a & bi) & c;
+				3'd1:	bus = ~(a & bi) | c;
+				3'd2:	bus = ~(a & bi) ^ c;
+				3'd3:	bus = ~(a & bi) + c;
 				default:	bus = zero;
 				endcase
 				did_op = TRUE;
@@ -1249,10 +1324,29 @@ begin
 		Qupls5_pkg::FN_OR:
 			begin
 				case(ir.op3)
-				3'd0: bus = (a | b) & c;
-				3'd1:	bus = (a | b) | c;
-				3'd2:	bus = (a | b) ^ c;
-				3'd3:	bus = (a | b) + c;
+				3'd0: bus = (a | bi) & c;
+				3'd1:	bus = (a | bi) | c;
+				3'd2:	bus = (a | bi) ^ c;
+				3'd3:	bus = (a | bi) + c;
+				default:	bus = zero;
+				endcase
+				did_op = TRUE;
+				flags_o.inx = FALSE;
+				flags_o.unf = FALSE;
+				flags_o.ovf = FALSE;
+				flags_o.dbz = FALSE;
+				flags_o.inv = FALSE;
+				flags_o.cry = FALSE;
+				flags_o.ptr = FALSE;
+				flags_o.cap = FALSE;
+			end
+		Qupls5_pkg::FN_NOR:
+			begin
+				case(ir.op3)
+				3'd0: bus = ~(a | bi) & c;
+				3'd1:	bus = ~(a | bi) | c;
+				3'd2:	bus = ~(a | bi) ^ c;
+				3'd3:	bus = ~(a | bi) + c;
 				default:	bus = zero;
 				endcase
 				did_op = TRUE;
@@ -1268,10 +1362,29 @@ begin
 		Qupls5_pkg::FN_XOR:
 			begin
 				case(ir.op3)
-				3'd0: bus = (a ^ b) & c;
-				3'd1:	bus = (a ^ b) | c;
-				3'd2:	bus = (a ^ b) ^ c;
-				3'd3:	bus = (a ^ b) + c;
+				3'd0: bus = (a ^ bi) & c;
+				3'd1:	bus = (a ^ bi) | c;
+				3'd2:	bus = (a ^ bi) ^ c;
+				3'd3:	bus = (a ^ bi) + c;
+				default:	bus = zero;
+				endcase
+				did_op = TRUE;
+				flags_o.inx = FALSE;
+				flags_o.unf = FALSE;
+				flags_o.ovf = FALSE;
+				flags_o.dbz = FALSE;
+				flags_o.inv = FALSE;
+				flags_o.cry = FALSE;
+				flags_o.ptr = FALSE;
+				flags_o.cap = FALSE;
+			end
+		Qupls5_pkg::FN_XNOR:
+			begin
+				case(ir.op3)
+				3'd0: bus = ~(a ^ bi) & c;
+				3'd1:	bus = ~(a ^ bi) | c;
+				3'd2:	bus = ~(a ^ bi) ^ c;
+				3'd3:	bus = ~(a ^ bi) + c;
 				default:	bus = zero;
 				endcase
 				did_op = TRUE;
@@ -1494,228 +1607,253 @@ begin
 		endcase
 
 	Qupls5_pkg::OP_FLTH,Qupls5_pkg::OP_FLTS,Qupls5_pkg::OP_FLTD,Qupls5_pkg::OP_FLTQ:
-		case(ir.func)
-		Qupls5_pkg::FLT_MIN:
-			begin
-				bus = fmin;
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
-		Qupls5_pkg::FLT_MAX:
-			begin
-				bus = fmax;
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
-		Qupls5_pkg::FLT_NEG:
-			begin
-				bus = (aNan ? a : {~a[WID-1],a[WID-2:0]});
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
-		Qupls5_pkg::FLT_SEQ:
-			begin	
-				bus = ((aNan|bNan) ? 1'b0 : cmpo[0]);
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
-		Qupls5_pkg::FLT_SNE:
-			begin	
-				bus = ((aNan|bNan) ? 1'b0 : cmpo[8]);
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
-		Qupls5_pkg::FLT_SLT:
-			begin	
-				bus = ((aNan|bNan) ? 1'b0 : cmpo[1]);
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
-		Qupls5_pkg::FLT_SGNJ:
-			begin	
-				bus = (aNan ? a : bNan ? b : {a[WID-1],b[WID-2:0]});
-				did_op = TRUE;
-				flags_o.inx = FALSE;
-				flags_o.unf = FALSE;
-				flags_o.ovf = FALSE;
-				flags_o.dbz = FALSE;
-				flags_o.inv = FALSE;
-				flags_o.cry = FALSE;
-				flags_o.ptr = FALSE;
-				flags_o.cap = FALSE;
-			end
-		default:	bus = zero;
-		endcase
+		if (SUPPORT_FLOAT)
+			case(ir.func)
+			Qupls5_pkg::FLT_MIN:
+				begin
+					bus = fmin;
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
+			Qupls5_pkg::FLT_MAX:
+				begin
+					bus = fmax;
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
+			Qupls5_pkg::FLT_NEG:
+				begin
+					bus = (aNan ? a : {~a[WID-1],a[WID-2:0]});
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
+			Qupls5_pkg::FLT_SEQ:
+				begin	
+					bus = ((aNan|bNan) ? 1'b0 : cmpo[0]);
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
+			Qupls5_pkg::FLT_SNE:
+				begin	
+					bus = ((aNan|bNan) ? 1'b0 : cmpo[8]);
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
+			Qupls5_pkg::FLT_SLT:
+				begin	
+					bus = ((aNan|bNan) ? 1'b0 : cmpo[1]);
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
+			Qupls5_pkg::FLT_SGNJ:
+				begin	
+					bus = (aNan ? a : bNan ? b : {a[WID-1],b[WID-2:0]});
+					did_op = TRUE;
+					flags_o.inx = FALSE;
+					flags_o.unf = FALSE;
+					flags_o.ovf = FALSE;
+					flags_o.dbz = FALSE;
+					flags_o.inv = FALSE;
+					flags_o.cry = FALSE;
+					flags_o.ptr = FALSE;
+					flags_o.cap = FALSE;
+				end
+			default:	bus = zero;
+			endcase
+		else begin
+			exc = Qupls5_pkg::FLT_UNIMP;
+			flags_o.inx = FALSE;
+			flags_o.unf = FALSE;
+			flags_o.ovf = FALSE;
+			flags_o.dbz = FALSE;
+			flags_o.inv = FALSE;
+			flags_o.cry = FALSE;
+			flags_o.ptr = FALSE;
+			flags_o.cap = FALSE;
+		end
 	
 	Qupls5_pkg::OP_VFLTH,Qupls5_pkg::OP_VFLTS,Qupls5_pkg::OP_VFLTD,
 	Qupls5_pkg::OP_VSFLTH,Qupls5_pkg::OP_VSFLTS,Qupls5_pkg::OP_VSFLTD:
-		case(ir.func)
-		Qupls5_pkg::FLT_MIN:
-			begin
-				bus = mask1[LANE] ? fmin : t;
-				did_op = TRUE;
-				if (mask1[LANE]) begin
-					flags_o.inx = FALSE;
-					flags_o.unf = FALSE;
-					flags_o.ovf = FALSE;
-					flags_o.dbz = FALSE;
-					flags_o.inv = FALSE;
-					flags_o.cry = FALSE;
-					flags_o.ptr = FALSE;
-					flags_o.cap = FALSE;
+		if (SUPPORT_VECTOR & SUPPORT_FLOAT) begin
+			case(ir.func)
+			Qupls5_pkg::FLT_MIN:
+				begin
+					bus = mask1[LANE] ? fmin : t;
+					did_op = TRUE;
+					if (mask1[LANE]) begin
+						flags_o.inx = FALSE;
+						flags_o.unf = FALSE;
+						flags_o.ovf = FALSE;
+						flags_o.dbz = FALSE;
+						flags_o.inv = FALSE;
+						flags_o.cry = FALSE;
+						flags_o.ptr = FALSE;
+						flags_o.cap = FALSE;
+					end
+					else
+						flags_o = t_flags;
 				end
-				else
-					flags_o = t_flags;
-			end
-		Qupls5_pkg::FLT_MAX:
-			begin
-				bus = mask1[LANE] ? fmax : t;
-				did_op = TRUE;
-				if (mask1[LANE]) begin
-					flags_o.inx = FALSE;
-					flags_o.unf = FALSE;
-					flags_o.ovf = FALSE;
-					flags_o.dbz = FALSE;
-					flags_o.inv = FALSE;
-					flags_o.cry = FALSE;
-					flags_o.ptr = FALSE;
-					flags_o.cap = FALSE;
+			Qupls5_pkg::FLT_MAX:
+				begin
+					bus = mask1[LANE] ? fmax : t;
+					did_op = TRUE;
+					if (mask1[LANE]) begin
+						flags_o.inx = FALSE;
+						flags_o.unf = FALSE;
+						flags_o.ovf = FALSE;
+						flags_o.dbz = FALSE;
+						flags_o.inv = FALSE;
+						flags_o.cry = FALSE;
+						flags_o.ptr = FALSE;
+						flags_o.cap = FALSE;
+					end
+					else
+						flags_o = t_flags;
 				end
-				else
-					flags_o = t_flags;
-			end
-		Qupls5_pkg::FLT_NEG:
-			begin
-				bus = mask1[LANE] ? (aNan ? a : {~a[WID-1],a[WID-2:0]}) : t;
-				did_op = TRUE;
-				if (mask1[LANE]) begin
-					flags_o.inx = FALSE;
-					flags_o.unf = FALSE;
-					flags_o.ovf = FALSE;
-					flags_o.dbz = FALSE;
-					flags_o.inv = FALSE;
-					flags_o.cry = FALSE;
-					flags_o.ptr = FALSE;
-					flags_o.cap = FALSE;
+			Qupls5_pkg::FLT_NEG:
+				begin
+					bus = mask1[LANE] ? (aNan ? a : {~a[WID-1],a[WID-2:0]}) : t;
+					did_op = TRUE;
+					if (mask1[LANE]) begin
+						flags_o.inx = FALSE;
+						flags_o.unf = FALSE;
+						flags_o.ovf = FALSE;
+						flags_o.dbz = FALSE;
+						flags_o.inv = FALSE;
+						flags_o.cry = FALSE;
+						flags_o.ptr = FALSE;
+						flags_o.cap = FALSE;
+					end
+					else
+						flags_o = t_flags;
 				end
-				else
-					flags_o = t_flags;
-			end
-		Qupls5_pkg::FLT_SEQ:
-			begin	
-				bus = t;
-				bus[base_eleno + LANE] = mask1[LANE] ? ((aNan|bNan) ? 1'b0 : cmpo[0]) : t[LANE];
-				did_op = TRUE;
-				if (mask1[LANE]) begin
-					flags_o.inx = FALSE;
-					flags_o.unf = FALSE;
-					flags_o.ovf = FALSE;
-					flags_o.dbz = FALSE;
-					flags_o.inv = FALSE;
-					flags_o.cry = FALSE;
-					flags_o.ptr = FALSE;
-					flags_o.cap = FALSE;
+			Qupls5_pkg::FLT_SEQ:
+				begin	
+					bus = t;
+					bus[base_eleno + LANE] = mask1[LANE] ? ((aNan|bNan) ? 1'b0 : cmpo[0]) : t[LANE];
+					did_op = TRUE;
+					if (mask1[LANE]) begin
+						flags_o.inx = FALSE;
+						flags_o.unf = FALSE;
+						flags_o.ovf = FALSE;
+						flags_o.dbz = FALSE;
+						flags_o.inv = FALSE;
+						flags_o.cry = FALSE;
+						flags_o.ptr = FALSE;
+						flags_o.cap = FALSE;
+					end
+					else
+						flags_o = t_flags;
 				end
-				else
-					flags_o = t_flags;
-			end
-		Qupls5_pkg::FLT_SNE:
-			begin	
-				bus = t;
-				bus[base_eleno + LANE] = mask1[LANE] ? ((aNan|bNan) ? 1'b0 : cmpo[8]) : t[LANE];
-				did_op = TRUE;
-				if (mask1[LANE]) begin
-					flags_o.inx = FALSE;
-					flags_o.unf = FALSE;
-					flags_o.ovf = FALSE;
-					flags_o.dbz = FALSE;
-					flags_o.inv = FALSE;
-					flags_o.cry = FALSE;
-					flags_o.ptr = FALSE;
-					flags_o.cap = FALSE;
+			Qupls5_pkg::FLT_SNE:
+				begin	
+					bus = t;
+					bus[base_eleno + LANE] = mask1[LANE] ? ((aNan|bNan) ? 1'b0 : cmpo[8]) : t[LANE];
+					did_op = TRUE;
+					if (mask1[LANE]) begin
+						flags_o.inx = FALSE;
+						flags_o.unf = FALSE;
+						flags_o.ovf = FALSE;
+						flags_o.dbz = FALSE;
+						flags_o.inv = FALSE;
+						flags_o.cry = FALSE;
+						flags_o.ptr = FALSE;
+						flags_o.cap = FALSE;
+					end
+					else
+						flags_o = t_flags;
 				end
-				else
-					flags_o = t_flags;
-			end
-		Qupls5_pkg::FLT_SLT:
-			begin	
-				bus = t;
-				bus[base_eleno + LANE] = mask1[LANE] ? ((aNan|bNan) ? 1'b0 : cmpo[1]) : t[LANE];
-				did_op = TRUE;
-				if (mask1[LANE]) begin
-					flags_o.inx = FALSE;
-					flags_o.unf = FALSE;
-					flags_o.ovf = FALSE;
-					flags_o.dbz = FALSE;
-					flags_o.inv = FALSE;
-					flags_o.cry = FALSE;
-					flags_o.ptr = FALSE;
-					flags_o.cap = FALSE;
+			Qupls5_pkg::FLT_SLT:
+				begin	
+					bus = t;
+					bus[base_eleno + LANE] = mask1[LANE] ? ((aNan|bNan) ? 1'b0 : cmpo[1]) : t[LANE];
+					did_op = TRUE;
+					if (mask1[LANE]) begin
+						flags_o.inx = FALSE;
+						flags_o.unf = FALSE;
+						flags_o.ovf = FALSE;
+						flags_o.dbz = FALSE;
+						flags_o.inv = FALSE;
+						flags_o.cry = FALSE;
+						flags_o.ptr = FALSE;
+						flags_o.cap = FALSE;
+					end
+					else
+						flags_o = t_flags;
 				end
-				else
-					flags_o = t_flags;
-			end
-		Qupls5_pkg::FLT_SGNJ:
-			begin	
-				bus = mask1[LANE] ? (aNan ? a : bNan ? b : {a[WID-1],b[WID-2:0]}) : t;
-				did_op = TRUE;
-				if (mask1[LANE]) begin
-					flags_o.inx = FALSE;
-					flags_o.unf = FALSE;
-					flags_o.ovf = FALSE;
-					flags_o.dbz = FALSE;
-					flags_o.inv = FALSE;
-					flags_o.cry = FALSE;
-					flags_o.ptr = FALSE;
-					flags_o.cap = FALSE;
+			Qupls5_pkg::FLT_SGNJ:
+				begin	
+					bus = mask1[LANE] ? (aNan ? a : bNan ? b : {a[WID-1],b[WID-2:0]}) : t;
+					did_op = TRUE;
+					if (mask1[LANE]) begin
+						flags_o.inx = FALSE;
+						flags_o.unf = FALSE;
+						flags_o.ovf = FALSE;
+						flags_o.dbz = FALSE;
+						flags_o.inv = FALSE;
+						flags_o.cry = FALSE;
+						flags_o.ptr = FALSE;
+						flags_o.cap = FALSE;
+					end
+					else
+						flags_o = t_flags;
 				end
-				else
-					flags_o = t_flags;
-			end
-		default:	bus = zero;
-		endcase
+			default:	bus = zero;
+			endcase
+		end
+		else begin
+			exc = Qupls5_pkg::FLT_UNIMP;
+			flags_o.inx = FALSE;
+			flags_o.unf = FALSE;
+			flags_o.ovf = FALSE;
+			flags_o.dbz = FALSE;
+			flags_o.inv = FALSE;
+			flags_o.cry = FALSE;
+			flags_o.ptr = FALSE;
+			flags_o.cap = FALSE;
+		end
 
 	/*
 	Qupls5_pkg::OP_FLTH,Qupls5_pkg::OP_FLTS,Qupls5_pkg::OP_FLTD,Qupls5_pkg::OP_FLTQ:
@@ -1733,14 +1871,14 @@ begin
 	Qupls5_pkg::OP_CHK:
 		begin
 			case(ir.Rd)
-			4'd0:	if (!(a >= b && a < c)) exc = Qupls5_pkg::FLT_CHK;
-			4'd1: if (!(a >= b && a <= c)) exc = Qupls5_pkg::FLT_CHK;
-			4'd2: if (!(a > b && a < c)) exc = Qupls5_pkg::FLT_CHK;
-			4'd3: if (!(a > b && a <= c)) exc = Qupls5_pkg::FLT_CHK;
-			4'd4:	if (a >= b && a < c) exc = Qupls5_pkg::FLT_CHK;
-			4'd5: if (a >= b && a <= c) exc = Qupls5_pkg::FLT_CHK;
-			4'd6: if (a > b && a < c) exc = Qupls5_pkg::FLT_CHK;
-			4'd7: if (a > b && a <= c) exc = Qupls5_pkg::FLT_CHK;
+			4'd0:	if (!(a >= bi && a < c)) exc = Qupls5_pkg::FLT_CHK;
+			4'd1: if (!(a >= bi && a <= c)) exc = Qupls5_pkg::FLT_CHK;
+			4'd2: if (!(a > bi && a < c)) exc = Qupls5_pkg::FLT_CHK;
+			4'd3: if (!(a > bi && a <= c)) exc = Qupls5_pkg::FLT_CHK;
+			4'd4:	if (a >= bi && a < c) exc = Qupls5_pkg::FLT_CHK;
+			4'd5: if (a >= bi && a <= c) exc = Qupls5_pkg::FLT_CHK;
+			4'd6: if (a > bi && a < c) exc = Qupls5_pkg::FLT_CHK;
+			4'd7: if (a > bi && a <= c) exc = Qupls5_pkg::FLT_CHK;
 			4'd8:	if (!(a >= cpl)) exc = Qupls5_pkg::FLT_CHK;
 			4'd9:	if (!(a <= cpl)) exc = Qupls5_pkg::FLT_CHK;
 			4'd10:	if (!(a==canary)) exc = Qupls5_pkg::FLT_CHK;

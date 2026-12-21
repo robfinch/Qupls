@@ -35,11 +35,12 @@
 //
 import Qupls5_pkg::*;
 
-module Qupls5_mem_state(rst_i, clk_i, ack_i, more_i, set_ready_i, set_avail_i, state_o);
+module Qupls5_mem_state(rst_i, clk_i, ack_i, more_i, done_i, set_ready_i, set_avail_i, state_o);
 input rst_i;
 input clk_i;
 input ack_i;
 input more_i;
+input done_i;
 input set_ready_i;
 input set_avail_i;
 output Qupls5_pkg::dram_state_t state_o;
@@ -58,13 +59,14 @@ else begin
 	Qupls5_pkg::DRAMSLOT_DELAY:
 		if (more_i)
 			state_o <= Qupls5_pkg::DRAMSLOT_ACTIVE2;
-		else
+		else if (done_i)
 			state_o <= Qupls5_pkg::DRAMSLOT_AVAIL;
 	Qupls5_pkg::DRAMSLOT_ACTIVE2:
 		if (ack_i)
 			state_o <= Qupls5_pkg::DRAMSLOT_DELAY2;
 	Qupls5_pkg::DRAMSLOT_DELAY2:
-		state_o <= Qupls5_pkg::DRAMSLOT_AVAIL;
+		if (done_i)
+			state_o <= Qupls5_pkg::DRAMSLOT_AVAIL;
 	default:
 		state_o <= Qupls5_pkg::DRAMSLOT_AVAIL;
 	endcase

@@ -39,7 +39,7 @@ import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_expipe45_sm(rst, clk, stall, rse_i, rse_o, agen_rse, adrv, agen_v,
-	ld_adr, clr_agen_rse, tlb_v, done64, done, done_wait, rob_done);
+	ld_adr, clr_agen_rse, tlb_v, done64, done, done_wait, rob_done, tlb_done);
 input rst;
 input clk;
 output stall;
@@ -55,6 +55,7 @@ input done64;
 output reg done;
 output done_wait;
 input Qupls5_pkg::rob_bitmask_t rob_done;
+output tlb_done;
 
 typedef enum logic [3:0] {
 	WAIT_FOR_OP 	= 4'd0,
@@ -186,5 +187,6 @@ assign ld_adr = state==MEM_LDA;
 assign clr_agen_rse = state==CLEAR_RSE;
 assign done_wait = state==DONE_WAIT;
 assign stall = (state==WAIT_FOR_OP && rse_i.v) || stall1;
+assign tlb_done = (state==MEM_WAIT_FOR_DONE) && tlb_v;
 
 endmodule

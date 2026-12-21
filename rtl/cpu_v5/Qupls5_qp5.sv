@@ -32,6 +32,7 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
+// 170000 LUTs / 116000 FFs / 175 BRAMs (3 pipes)
 // 201000 LUTs / 122500 FFs / 107 BRAMs 86MHz
 // 95400 LUTs / 41300 FFs / 119 BRAMs (2 ALU, 1 FPU, 16 checkpoints 32 ROB)
 // 91k LUTs / 43.5k FFs / 90 BRAMs (14 vec registers - 1 ALU, 8 checkpoints)
@@ -107,6 +108,7 @@ parameter SUPPORT_XPIPE5 = Qupls5_pkg::SUPPORT_XPIPE5;
 parameter SUPPORT_XPIPE6 = Qupls5_pkg::SUPPORT_XPIPE6;
 parameter SUPPORT_XPIPE = {Qupls5_pkg::SUPPORT_XPIPE5,Qupls5_pkg::SUPPORT_XPIPE4,Qupls5_pkg::SUPPORT_XPIPE3,
 	Qupls5_pkg::SUPPORT_XPIPE2,Qupls5_pkg::SUPPORT_XPIPE1,Qupls5_pkg::SUPPORT_XPIPE0};
+parameter PERFORMANCE = Qupls5_pkg::PERFORMANCE;
 input [63:0] coreno_i;
 input rst_i;
 input clk_i;
@@ -2257,7 +2259,6 @@ Qupls5_pipeline_fet_qp5 ufet1
 // -----------------------------------------------------------------------------
 
 wire exti_nop;	
-wire new_cline_ext;
 wire [1023:0] cline_ext;
 wire [2:0] uop_num_ext;
 wire [MWIDTH-1:0] alloc_chkpt;
@@ -2298,7 +2299,6 @@ Qupls5_pipeline_ext_qp5 #(.MWIDTH(MWIDTH)) uiext1
 	.branch_resolved(branch_resolved),
 	.live_stream(live_stream),
 	.cline_fet(ic_line_fet),
-	.new_cline_ext(new_cline_ext),
 	.cline_ext(cline_ext),
 	.ssm_flag(ssm_flag),
 	.irq_i(irq_i),
@@ -2434,8 +2434,6 @@ udecstg1
 	.en(advance_pipeline_seg2),
 	.branch_resolved(branch_resolved),
 	.regFPCSR(regFPCSR),
-	.new_cline_ext(new_cline_ext),
-	.cline(cline_mot),
 	.cr0(cr0),
 	.uop_num(uop_num_ext),
 	.tags2free(tags2free),
@@ -2482,7 +2480,7 @@ wire [MWIDTH-1:0] stomps;
 
 Qupls5_pkg::operand_t [NREG_RPORTS-1:0] rf_oper;
 Qupls5_pkg::cap_operand_t [NREG_RPORTS-1:0] cap_rf_oper;
-pregno_t [NREG_RPORTS+2:0] prn1,prnd;
+pregno_t [NREG_RPORTS-1:0] prn1,prnd;
 wire [NREG_RPORTS-1:0] prnv;
 wire [NREG_RPORTS-1:0] rf_regvo;
 wire [NREG_RPORTS-1:0] cap_rf_regvo;
@@ -2498,16 +2496,21 @@ always_ff @(posedge clk)
 
 // Operand bus loading. Supplies the reservation stations.
 always_ff @(posedge clk)
-//always_comb
-begin
+if (rst) begin
 	foreach (rf_oper[n37]) begin
 		rf_oper[n37] <= {$bits(Qupls5_pkg::operand_t){1'b0}};
-		rf_oper[n37].pRn <= rf_regvo[n37] ? rf_rego[n37] : 10'd511;
+		cap_rf_oper[n37] <= {$bits(Qupls5_pkg::cap_operand_t){1'b0}};
+	end
+end
+//always_comb
+else begin
+	foreach (rf_oper[n37]) begin
+		rf_oper[n37].pRn <= rf_rego[n37];// | ~{10{rf_regvo[n37]}};
 		rf_oper[n37].val <= rfo[n37];
 		rf_oper[n37].flags <= rfo_flags[n37];
 		rf_oper[n37].v <= rf_regvo[n37];
-		rf_oper[n37].is_const <= FALSE;
-		rf_oper[n37].z <= FALSE;
+//		rf_oper[n37].is_const <= FALSE;
+//		rf_oper[n37].z <= FALSE;
 	end
 	if (SUPPORT_CAPABILITIES)
 		foreach (cap_rf_oper[n37]) begin
@@ -2515,11 +2518,11 @@ begin
 			cap_rf_oper[n37].val <= cap_rfo[n37];
 			cap_rf_oper[n37].flags <= cap_rfo_flags[n37];
 			cap_rf_oper[n37].v <= cap_rf_regvo[n37];
-			cap_rf_oper[n37].is_const <= FALSE;
-			cap_rf_oper[n37].z <= FALSE;
+//			cap_rf_oper[n37].is_const <= FALSE;
+//			cap_rf_oper[n37].z <= FALSE;
 		end
-	foreach (rrl[n37])
-		rrl_r[n37] = rrl[n37];
+//	foreach (rrl[n37])
+//		rrl_r[n37] = rrl[n37];
 end
 /*
 always_comb
@@ -4030,7 +4033,7 @@ begin
 	end
 end
 
-Qupls5_copydst ucpydst1
+Qupls5_copydst #(.PERFORMANCE(PERFORMANCE)) ucpydst1
 (
 	.rst(rst),
 	.clk(clk),
@@ -4185,7 +4188,7 @@ else begin
 		endcase
 		$display("Qupls5: fcu_misspc=%h",fcu_misspc1);
 		// For now, until stream is fixed.
-		misspc.stream.stream = 5'd1;
+		misspc.stream.stream <= 5'd1;
 	end
 end
 
@@ -4353,6 +4356,8 @@ Qupls5_mem_sched umems1
 (
 	.rst(rst),
 	.clk(clk),
+	.dram0_avail(dram0==DRAMSLOT_AVAIL),
+	.dram1_avail(dram1==DRAMSLOT_AVAIL),
 	.lsq_head(lsq_head),
 	.cancel(cpu_request_cancel),
 	.seq_consistency(1'b1),
@@ -4374,6 +4379,7 @@ Qupls5_instruction_dispatcher #(.MWIDTH(MWIDTH), .DISPATCH_COUNT(DISPATCH_WIDTH)
 	.clk(clk),
 	.stomp(robentry_stomp),
 	.pgh(pgh),
+	.head(head),
 	.rob(rob),
 	.rse_busy(rs_busy),
 	.rse_o(rse),
@@ -4703,7 +4709,6 @@ Qupls5_expipe45_qp5 #(.PIPE(3'd4)) uxpipe4
 	.agen_v(agen0_v),
 	.agen_rse(agen0_rse),
 	.mem_rse_i(dram0_rse),
-	.mem_done_i(dram0_done),
 	.mem_res_i(dram0_oper.oper.val),
 	.mem_flags_i(dram0_oper.oper.flags),
 	.mem_stomp_i(dram0_stomp),
@@ -4750,7 +4755,6 @@ Qupls5_expipe45_qp5 #(.PIPE(3'd5)) uxpipe5
 	.adrv(agen1_adrv),
 	.agen_rse(agen1_rse),
 	.mem_rse_i(dram1_rse),
-	.mem_done_i(dram1_done),
 	.mem_res_i(dram1_oper.oper.val),
 	.mem_flags_i(dram1_oper.oper.flags),
 	.mem_stomp_i(dram1_stomp),
@@ -5521,6 +5525,7 @@ Qupls5_mem_state udrst0
 	.rst_i(rst),
 	.clk_i(clk),
 	.ack_i(dram0_ack),
+	.done_i(dram0_done),
 	.more_i(dram0_more & ~page_cross0),
 	.set_ready_i(dram0_setready),
 	.set_avail_i(dram0_timeout|dram0_stomp|dram0_setavail),
@@ -5547,9 +5552,10 @@ Qupls5_set_dram_work #(.CORENO(CORENO), .LSQNO(0)) usdr1 (
 	.clk_i(clk),
 	.rob_i(rob),
 	.stomp_i(robentry_stomp),
+	.robentry_done_i(robentry_done),
 	.lsndxv_i(mem0_lsndxv),
 	.dram_state_i(dram0),
-//	.dram_done_i(dram0_done),
+	.dram_done_i(dram0_done),
 	.dram_more_i(dram0_more),
 	.dram_idv_i(dram0_idv),
 	.dram_idv2_i(dram0_idv2),
@@ -5601,6 +5607,7 @@ generate begin : gMemory2
 			.rst_i(rst),
 			.clk_i(clk),
 			.ack_i(dram1_ack),
+			.done_i(dram1_done),
 			.more_i(dram1_more & ~page_cross1),
 			.set_ready_i(dram1_setready),
 			.set_avail_i(dram1_timeout|dram1_stomp|dram1_setavail),
@@ -5621,9 +5628,10 @@ generate begin : gMemory2
 			.clk_i(clk),
 			.rob_i(rob),
 			.stomp_i(robentry_stomp),
+			.robentry_done_i(robentry_done),
 			.lsndxv_i(mem1_lsndxv),
 			.dram_state_i(dram1),
-//			.dram_done_i(dram1_done),
+			.dram_done_i(dram1_done),
 			.dram_more_i(dram1_more),
 			.dram_idv_i(dram1_idv),
 			.dram_idv2_i(dram1_idv2),
@@ -6511,7 +6519,7 @@ always_ff @(posedge clk)
 if (rst)
 	store_opero <= {$bits(Qupls5_pkg::operand_t){1'b0}};
 else begin
-	if (!lsq[lsq_head.row][lsq_head.col].datav && lsq[lsq_head.row][lsq_head.col].v)
+	if (!lsq[store_argC_id.row][store_argC_id.col].datav && lsq[store_argC_id.row][store_argC_id.col].v)
 		store_opero <= store_opero1;
 	// negative transition on datav means store is finished.
 	if (tlsndx)
@@ -6549,10 +6557,11 @@ begin
 	if (THREADS > 1) used_streams[XSTREAMS] = 1'b1;
 	if (THREADS > 2) used_streams[XSTREAMS*2] = 1'b1;
 	if (THREADS > 3) used_streams[XSTREAMS*3] = 1'b1;
-	for (n40 = 0; n40 < Qupls5_pkg::ROB_ENTRIES; n40 = n40 + 1)
+	for (n40 = 0; n40 < ROB_ENTRIES; n40 = n40 + 1)
 		used_streams[rob[n40].op.uop.stream.stream] = 1'b1;
 	foreach(pg_ext.pr[n50]) begin
 		used_streams[pg_ext.pr[n50].op.uop.stream.stream] = 1'b1;
+		used_streams[pg_mot.pr[n50].op.uop.stream.stream] = 1'b1;
 		used_streams[pg_dec.pr[n50].op.uop.stream.stream] = 1'b1;
 		used_streams[pg_ren.pr[n50].op.uop.stream.stream] = 1'b1;
 	end
@@ -6563,6 +6572,7 @@ end
 // The outputs should always be qualified with fcu_branch_resolved.
 // No condition here to prevent latches.
 always_ff @(posedge clk)
+	if (PERFORMANCE)
 //	if (fcu_branch_resolved)
 		tGetSkipList(fcu_rse.rndx, fcu_found_destination, fcu_skip_list, fcu_m1, fcu_dst);
 
@@ -6757,11 +6767,13 @@ else begin
 	// Set an interrupt occurring in the predicate shadow to return to the
 	// branch destination. This is faster than trying to move the interrupt
 	// to the next instruction.
-	if (resolved_takb) begin
-		if (fcu_found_destination) begin
-			foreach (rob[n3]) begin
-				if (fcu_skip_list[n3])
-					rob[n3].eip_offs <= fcu_misspc1;
+	if (PERFORMANCE) begin
+		if (resolved_takb) begin
+			if (fcu_found_destination) begin
+				foreach (rob[n3]) begin
+					if (fcu_skip_list[n3])
+						rob[n3].eip_offs <= fcu_misspc1;
+				end
 			end
 		end
 	end
@@ -6888,9 +6900,9 @@ else begin
 			// if a store, then no previous flow control dependency
 			(rob[nn].op.decbus.cstore ? !rob[nn].fc_dep : TRUE) &&
 			// if serializing the previous instruction must be done...
-			(Qupls5_pkg::SERIALIZE ? &rob[(nn + Qupls5_pkg::ROB_ENTRIES-1)%Qupls5_pkg::ROB_ENTRIES].done || ~|rob[(nn + Qupls5_pkg::ROB_ENTRIES-1)%Qupls5_pkg::ROB_ENTRIES].v : TRUE) &&
+			(Qupls5_pkg::SERIALIZE ? &rob[(nn + ROB_ENTRIES-1)%ROB_ENTRIES].done || ~|rob[(nn + ROB_ENTRIES-1)%ROB_ENTRIES].v : TRUE) &&
 			// A REXT prefix must be done
-			(rob[(nn + Qupls5_pkg::ROB_ENTRIES - 1) % Qupls5_pkg::ROB_ENTRIES].op.decbus.pfx ? &rob[(nn + Qupls5_pkg::ROB_ENTRIES - 1) % Qupls5_pkg::ROB_ENTRIES].done : TRUE)
+			(rob[(nn + ROB_ENTRIES - 1) % ROB_ENTRIES].op.decbus.pfx ? &rob[(nn + ROB_ENTRIES - 1) % ROB_ENTRIES].done : TRUE)
 			;
 
 	// Must delay an extra cycle for RL_STRATEGY(0). The dispatch needs a cycle to latch
@@ -7043,20 +7055,6 @@ else begin
 	// hence also be marked valid in the reservation station. Once all the args
 	// are valid the instruction can issue.
 	// Argument valid indicators are tracked in two spots: the ROB and the RS.
-	/*
-	if (RL_STRATEGY==0) begin
-		foreach (rrl_r[nn]) begin
-			case(rrl_r[nn].ondx)
-			3'd0:	if (rf_oper[nn].v) rob[rrl_r[nn].rndx].argA_v <= VAL;
-			3'd1:	if (rf_oper[nn].v) rob[rrl_r[nn].rndx].argB_v <= VAL;
-			3'd2:	if (rf_oper[nn].v) rob[rrl_r[nn].rndx].argC_v <= VAL;
-			3'd3:	if (rf_oper[nn].v) rob[rrl_r[nn].rndx].argD_v <= VAL;
-			3'd4:	if (rf_oper[nn].v) rob[rrl_r[nn].rndx].argT_v <= VAL;
-			3'd5:	if (rf_oper[nn].v) rob[rrl_r[nn].rndx].argDRM_v <= VAL;
-			default:	;
-			endcase
-		end
-	*/
 		/*
 		foreach (wp_tap[nn]) begin
 			foreach (rob[n69]) begin
@@ -7119,58 +7117,15 @@ else begin
 			*/
 //		end
 //	end
-	// For the first register lookup strategy which uses the register file write
-	// port history to fill in unknown values.
-	//
-	// Populate the argument values with values from register file. These values
-	// may not be the final values if the register was still invaiid. If the
-	// register was not valid, then the register tag is stored in the argument
-	// value so it may be validated later.
-	// In the case of a REXT prefix the values will be populated into the
-	// wrong values slots, but this will be corrected later.
-	// ----------------------------------------------------------------------------
-	/* Values are not stored in the ROB.
-	if (RL_STRATEGY==0) begin
-		for (nn = 0; nn < MWIDTH; nn = nn + 1) begin
-			rob[reg_tails[nn]].argA <= (rf_regv[nn*4+0]) ? rfo[nn*4+0] : rf_reg[nn*4+0];
-			rob[reg_tails[nn]].argB <= (rf_regv[nn*4+1]) ? rfo[nn*4+1] : rf_reg[nn*4+1];
-			rob[reg_tails[nn]].argC <= (rf_regv[nn*4+2]) ? rfo[nn*4+2] : rf_reg[nn*4+2];
-			rob[reg_tails[nn]].argT <= (rf_regv[nn*4+3]) ? rfo[nn*4+3] : rf_reg[nn*4+3];
-			// Values may have already been marked as valid, sont set them invalid!
-			if (rf_regv[nn*4+0]) rob[reg_tails[nn]].argA_v <= VAL;
-			if (rf_regv[nn*4+1]) rob[reg_tails[nn]].argB_v <= VAL;
-			if (rf_regv[nn*4+2]) rob[reg_tails[nn]].argC_v <= VAL;
-			if (rf_regv[nn*4+3]) rob[reg_tails[nn]].argT_v <= VAL;
-			rob[reg_tails[nn]].reg_read_done <= TRUE;
-		end
-	end
-*/
 
 // ----------------------------------------------------------------------------
-// ISSUE 
+// ISSUE
+// - issue is handled in the reservation stations 
 // ----------------------------------------------------------------------------
 // determines what instructions are ready to go, then places them
 // in the various ALU queues.  
 // also invalidates instructions following a branch-miss BEQ or any JALR (STOMP logic)
 //
-	/*
-	for (nn = 0; nn < Qupls5_pkg::ROB_ENTRIES; nn = nn + 1) begin
-		if (sau0_args_valid)
-			rob[sau0_rndx].all_args_valid <= VAL;
-		if (sau1_args_valid)
-			rob[sau1_rndx].all_args_valid <= VAL;
-		if (fpu0_args_valid)
-			rob[fpu0_rndx].all_args_valid <= VAL;
-		if (fpu1_args_valid)
-			rob[fpu1_rndx].all_args_valid <= VAL;
-		if (agen0_args_valid)
-			rob[agen0_rndx].all_args_valid <= VAL;
-		if (agen1_args_valid)
-			rob[agen1_rndx].all_args_valid <= VAL;
-		if (fcu_args_valid)
-			rob[fcu_rndx].all_args_valid <= VAL;
-	end
-	*/
 
 	// It takes a clock cycle for the register to be read once it is known to be
 	// valid. A flag, load_lsq_argc, is set to delay by a clock. This flag pulses
@@ -7188,7 +7143,8 @@ else begin
 		lsq_cmd[2].n <= 0;
 		lsq_cmd[2].data <= store_opero.z ? value_zero : store_opero.val;//rfo_store_argC;
 		lsq_cmd[2].flags <= store_opero.flags;//rfo_store_argC_flags;
-		lsq_cmd[2].datav <= store_opero.v;//rfo_store_argC_valid;
+		if (store_opero.v)
+			lsq_cmd[2].datav <= VAL;//rfo_store_argC_valid;
 //		lsq[store_argC_id1.row][store_argC_id1.col].res <= {rfo_store_argC_flags,rfo_store_argC};//prnv[23] ? rfo_store_argC : rob[lsq[store_argC_id1.row][store_argC_id1.col].rndx].argC;
 //		lsq[store_argC_id1.row][store_argC_id1.col].flags <= rfo_store_argC_flags;
 //		lsq[store_argC_id1.row][store_argC_id1.col].datav <= rfo_store_argC_valid;
@@ -7232,12 +7188,12 @@ else begin
 	// If data for stomped instruction, ignore
 	// dram_vn will be false for stomped data
 	if (Qupls5_pkg::SUPPORT_MEM4) begin
-		if ((dram0_done|dram0_stomp) && rob[ dram0_work.rndx ].v && dram0_work.rndxv)
+		if (dram0_done && rob[ dram0_work.rndx ].v && dram0_work.rndxv)
 			tSetROBMemDone(6, dram0_work,dram0_oper,dram0_oper.exc,dram0_oper.state);
 	end
 	
 	if (Qupls5_pkg::SUPPORT_MEM5) begin
-		if ((dram1_done|dram1_stomp) && rob[ dram1_work.rndx ].v && dram1_work.rndxv)
+		if (dram1_done && rob[ dram1_work.rndx ].v && dram1_work.rndxv)
 			tSetROBMemDone(7, dram1_work,dram1_oper,dram1_oper.exc,dram1_oper.state);
 	end
 
@@ -7340,28 +7296,30 @@ else begin
 		end
 	end
 
-	// Set LSQ register C, it may be waiting for data
-
-  for (n3 = 0; n3 < Qupls5_pkg::LSQ_ENTRIES; n3 = n3 + 1) begin
-  	for (n12 = 0; n12 < Qupls5_pkg::NDATA_PORTS; n12 = n12 + 1) begin
-	  	if (lsq[n3][n12].v==VAL && lsq[n3][n12].datav==INV && lsq[n3][n12].store) begin
-	  		// Make the store data value available one cycle earlier than can be 
-	  		// read from the register file.
-	  		foreach (wrport0_v[n45]) begin
-		  		if (lsq[n3][n12].datav==INV && lsq[n3][n12].pRc==wrport0_Rt[n45] && wrport0_v[n45]==VAL) begin
-		  			$display("Qupls5: LSQ bypass from wrport0=%h r%d", wrport0_res[n45], wrport0_Rt[n45]);
-						lsq_cmd[3].cmd <= Qupls5_pkg::LSQ_CMD_SETRES;
-						lsq_cmd[3].lndx <= {n3,n12[0]};
-						lsq_cmd[3].rndx <= 0;
-						lsq_cmd[3].n <= 0;
-						lsq_cmd[3].data <= wrport0_res[n45];
-						lsq_cmd[3].flags <= wrport0_tag[n45];
-						lsq_cmd[3].datav <= VAL;
+	// Set LSQ register C, it may be waiting for data. Not strictly needed as
+	// rf_oper will also supply the 'C' operand.
+	if (PERFORMANCE) begin
+	  for (n3 = 0; n3 < Qupls5_pkg::LSQ_ENTRIES; n3 = n3 + 1) begin
+	  	for (n12 = 0; n12 < Qupls5_pkg::NDATA_PORTS; n12 = n12 + 1) begin
+		  	if (lsq[n3][n12].v==VAL && lsq[n3][n12].datav==INV && lsq[n3][n12].store) begin
+		  		// Make the store data value available one cycle earlier than can be 
+		  		// read from the register file.
+		  		foreach (wrport0_v[n45]) begin
+			  		if (lsq[n3][n12].datav==INV && lsq[n3][n12].pRc==wrport0_Rt[n45] && wrport0_v[n45]==VAL) begin
+			  			$display("Qupls5: LSQ bypass from wrport0=%h r%d", wrport0_res[n45], wrport0_Rt[n45]);
+							lsq_cmd[3].cmd <= Qupls5_pkg::LSQ_CMD_SETRES;
+							lsq_cmd[3].lndx <= {n3,n12[0]};
+							lsq_cmd[3].rndx <= 0;
+							lsq_cmd[3].n <= 0;
+							lsq_cmd[3].data <= wrport0_res[n45];
+							lsq_cmd[3].flags <= wrport0_tag[n45];
+							lsq_cmd[3].datav <= VAL;
+			  		end
 		  		end
-	  		end
+		  	end
 	  	end
-  	end
-  end
+	  end
+	end
   
   // Set the arg field in the ROB for CSR type instructions.
   // If there are multiple CSR instructions updating then the updates will not
@@ -7435,14 +7393,8 @@ else begin
 	// flag.
 	
 
-	if (lsq[mem0_lsndx.row][mem0_lsndx.col].v2p && lsq[mem0_lsndx.row][mem0_lsndx.col].v) begin
-		if (lsq[mem0_lsndx.row][mem0_lsndx.col].agen) begin
-			// Prevent multiple updates
-//			tInvalidateLSQ(lsq[mem0_lsndx.row][mem0_lsndx.col].rndx,FALSE,FALSE,dram0_oper.oper.val);
-			rob[lsq[mem0_lsndx.row][mem0_lsndx.col].rndx].done <= 2'b11;
-			rob[lsq[mem0_lsndx.row][mem0_lsndx.col].rndx].load_data <= dram0_oper.oper.val;
-		end
-	end
+	if (lsq[mem0_lsndx.row][mem0_lsndx.col].v2p && lsq[mem0_lsndx.row][mem0_lsndx.col].v)
+		;
   else if (dram0 == Qupls5_pkg::DRAMSLOT_AVAIL && mem0_lsndxv && !robentry_stomp[lsq[mem0_lsndx.row][mem0_lsndx.col].rndx] && !dram0_work.rndxv && !dram0_idv2) begin
 		rob[lsq[mem0_lsndx.row][mem0_lsndx.col].rndx].out <= {VAL,VAL};
 		dram0_stomp <= FALSE;
@@ -7569,13 +7521,15 @@ else begin
 			tCommits(11, head[3]);
 //			group_len <= group_len - 4;
 		end
-		if (cmtcnt > 3'd4) begin
-			tCommits(12, head[4]);
-//			group_len <= group_len - 5;
-		end
-		if (cmtcnt > 3'd5) begin
-			tCommits(13, head[5]);
-//			group_len <= group_len - 6;
+		if (FALSE) begin
+			if (cmtcnt > 3'd4) begin
+				tCommits(12, head[4]);
+	//			group_len <= group_len - 5;
+			end
+			if (cmtcnt > 3'd5) begin
+				tCommits(13, head[5]);
+	//			group_len <= group_len - 6;
+			end
 		end
 //		if (group_len <= 0)
 //			group_len <= rob[head[0]].group_len;
@@ -7664,12 +7618,11 @@ else begin
 
 	// Ivalidate load / store queue entries.	
 	// This does just one per clock cycle.
-	n54 = FALSE;
 	foreach (rob[nn]) begin
-		if (rob[nn].lsq && !n54) begin
+		if (rob[nn].lsq) begin
 			if (&rob[nn].done) begin
 				tInvalidateLSQ(14, nn, FALSE, FALSE, rob[nn].load_data);
-				n54 = TRUE;
+				break;
 			end
 		end
 	end
@@ -9031,10 +8984,14 @@ begin
 //				lsq_cmd_ndx = lsq_cmd_ndx + 2'd1;
 		// It is possible that a load operation already in progress got
 		// cancelled.
+		// tInvalidateLSQ is called only after the instruction is done.
+		// Cannot stomp on something already done.
+		/*
 		if (dram0_work.rndx==id)
 			dram0_stomp <= TRUE;
 		if (Qupls5_pkg::NDATA_PORTS > 1 && dram1_work.rndx==id)
 			dram1_stomp <= TRUE;
+		*/
 		if (can)
 			cpu_request_cancel[id] <= 1'b1;
 //	end
@@ -9399,7 +9356,7 @@ begin
 	rob[tail].out <= {INV,INV};
 	rob[tail].lsq <= INV;
 	rob[tail].takb <= 1'b0;
-	rob[tail].op.bt <<= pt;
+	rob[tail].op.bt <= pt;
 
 	// Check for decode exception, but not if it is being stomped on.
 	// If it is stomped on, we do not care.
@@ -9541,14 +9498,7 @@ begin
 		rob[tail].op.pRd <= prn_ren[6*which+4];
 		rob[tail].op.pDRM <= prn_ren[6*which+5];
 	end	
-`ifndef SYNTHESIS	
-	for (i=0; i < NRENAME; i = i + 1) begin
-		$write("prn_renx[%d]=%b ", i[4:0], prn_ren[i]);
-		if ((i % 6)==5)
-			$display(" ");
-	end
-	$display("  ");
-`endif
+	rob[tail].op.decbus.erc <= db.store;
 //	rob[tail].op <= next_robe.op;
 	brtgt <= next_brtgt;
 	brtgtv <= next_brtgtv;
@@ -9562,6 +9512,7 @@ begin
 	ddc.otype <= 24'hffffff;
 end
 endtask
+
 
 task tAllArgsValid;
 input rob_ndx_t ndx;
@@ -10343,28 +10294,32 @@ task tGetSkipList;
 input rob_ndx_t ndx;
 output reg fnd;
 output Qupls5_pkg::rob_bitmask_t skip_list;
-output rob_ndx_t m1;
+output rob_ndx_t m1a;
 output rob_ndx_t dst;
 rob_ndx_t p1;
+rob_ndx_t m1;
 rob_ndx_t m2;
 rob_ndx_t m3;
 rob_ndx_t m4;
 rob_ndx_t m5;
 rob_ndx_t m6;
 rob_ndx_t m7;
+rob_ndx_t m8;
 reg [2:0] found;
+rob_ndx_t dst1;
 integer nn;
 begin
 	skip_list <= {Qupls5_pkg::ROB_ENTRIES{1'b0}};
 	found = 3'd0;
 	p1 = (ndx + Qupls5_pkg::ROB_ENTRIES - 1) % Qupls5_pkg::ROB_ENTRIES;
-	m1 = (ndx + Qupls5_pkg::ROB_ENTRIES + 1) % Qupls5_pkg::ROB_ENTRIES;
-	m2 = (ndx + Qupls5_pkg::ROB_ENTRIES + 2) % Qupls5_pkg::ROB_ENTRIES;
-	m3 = (ndx + Qupls5_pkg::ROB_ENTRIES + 3) % Qupls5_pkg::ROB_ENTRIES;
-	m4 = (ndx + Qupls5_pkg::ROB_ENTRIES + 4) % Qupls5_pkg::ROB_ENTRIES;
-	m5 = (ndx + Qupls5_pkg::ROB_ENTRIES + 5) % Qupls5_pkg::ROB_ENTRIES;
-	m6 = (ndx + Qupls5_pkg::ROB_ENTRIES + 6) % Qupls5_pkg::ROB_ENTRIES;
-	m7 = (ndx + Qupls5_pkg::ROB_ENTRIES + 7) % Qupls5_pkg::ROB_ENTRIES;
+	m1 = (ndx + 1) % Qupls5_pkg::ROB_ENTRIES;
+	m2 = (ndx + 2) % Qupls5_pkg::ROB_ENTRIES;
+	m3 = (ndx + 3) % Qupls5_pkg::ROB_ENTRIES;
+	m4 = (ndx + 4) % Qupls5_pkg::ROB_ENTRIES;
+	m5 = (ndx + 5) % Qupls5_pkg::ROB_ENTRIES;
+	m6 = (ndx + 6) % Qupls5_pkg::ROB_ENTRIES;
+	m7 = (ndx + 7) % Qupls5_pkg::ROB_ENTRIES;
+	m8 = (ndx + 8) % Qupls5_pkg::ROB_ENTRIES;
 	dst <= p1;	// the last ROB entry it could be
 	if (rob[m1].op.uop.seqnum > rob[ndx].op.uop.seqnum && rob[m1].op.uop.stream==rob[ndx].op.uop.stream && rob[m1].op.uop.ip == rob[ndx].brtgt && rob[m1].op.uop.stream==rob[ndx].op.uop.stream)
 		found = 3'd1;
@@ -10380,17 +10335,20 @@ begin
 		found = 3'd6;
 
 	case(found)
-	3'd1:	dst <= m2;
-	3'd2:	dst <= m3;
-	3'd3:	dst <= m4;
-	3'd4:	dst <= m5;
-	3'd5:	dst <= m6;
-	3'd6:	dst <= m7;
-	default:	;
+	3'd0:	dst1 = m1;
+	3'd1:	dst1 = m2;
+	3'd2:	dst1 = m3;
+	3'd3:	dst1 = m4;
+	3'd4:	dst1 = m5;
+	3'd5:	dst1 = m6;
+	3'd6:	dst1 = m7;
+	3'd7:	dst1 = m8;
 	endcase
+	m1a <= m1;
+	dst <= dst1;
 	fnd <= |found;
 	foreach (rob[nn])
-		if (rob[nn].op.uop.seqnum > rob[ndx].op.uop.seqnum && rob[nn].op.uop.stream==rob[ndx].op.uop.stream && rob[nn].op.uop.seqnum < rob[dst].op.uop.seqnum)
+		if (rob[nn].op.uop.seqnum > rob[ndx].op.uop.seqnum && rob[nn].op.uop.stream==rob[ndx].op.uop.stream && rob[nn].op.uop.seqnum < rob[dst1].op.uop.seqnum)
 			skip_list[nn] <= 1'b1;
 end
 endtask
@@ -10411,7 +10369,7 @@ begin
 end
 endtask
 
-// A look-back is made for only up to six micro-ops. Most instructions have
+// A look-back is made for only up to five micro-ops. Most instructions have
 // fewer micro-ops and searching cost LUTs. If the lead micro-op has not been
 // found, the last micro-op searched is marked as interrupted. The interrupt
 // will be deferred again later until finally the first micro-op of an
@@ -10453,14 +10411,10 @@ begin
 		ih = m4;
 		inv = TRUE;
 	end
-	else if (rob[m5].op.uop.lead && rob[m5].op.uop.seqnum > rob[ndx].op.uop.seqnum) begin
-		ih = m5;
-		inv = TRUE;
-	end
 	// Cannot find lead micro-op, must not be queued yet. Select tail position as
 	// place for interrupt. It may be moved again later.
 	else
-		ih = m6;//(tails[0] + Qupls5_pkg::ROB_ENTRIES - 1) % Qupls5_pkg::ROB_ENTRIES;
+		ih = m5;//(tails[0] + Qupls5_pkg::ROB_ENTRIES - 1) % Qupls5_pkg::ROB_ENTRIES;
 	if (ih != ndx) begin
 		rob[ih].op.hwi <= TRUE;
 		// If the lead instruction was found, invalidate it.
@@ -10558,10 +10512,15 @@ begin
 	end
   rob[ dram_work.rndx ].out <= {INV,INV};
   rob[ dram_work.rndx ].done <= done;
+`ifndef SYNTHESIS  
 	if (done==2'b11)
 		rob[dram_work.rndx].load_data <= dram_oper.oper.val;
   else
   	tIncLSQAddr(n, dram_work.rndx);
+`else
+	if (done!=2'b11)
+  	tIncLSQAddr(n, dram_work.rndx);
+`endif
 end
 endtask
 

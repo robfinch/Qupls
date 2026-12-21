@@ -391,7 +391,7 @@ generate begin : gPCs
 			pcs[g].cap.top <= 65'h10000000000000000;
 			pcs[g].cap.base <= 64'd0;
 			pcs[g].stream.stream <= 5'd1;
-			pcs[g].stream.thread = g >> $clog2(XSTREAMS);
+			pcs[g].stream.thread <= g >> $clog2(XSTREAMS);
 			pcs[g].cap.offset <= Qupls5_pkg::RSTPC;
 		end
 		else if (clk_en) begin

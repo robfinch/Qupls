@@ -42,11 +42,12 @@ module Qupls5_backout_machine(rst, clk, backout, fcu_id, rob, tail,
 	restore,
 	backout_state,
 	bo_wr, bo_areg, bo_preg, bo_nreg, stall);
+parameter ROB_ENTRIES = Qupls5_pkg::ROB_ENTRIES;
 input rst;
 input clk;
 input backout;
 input rob_ndx_t fcu_id;
-input Qupls5_pkg::rob_entry_t [Qupls5_pkg::ROB_ENTRIES-1:0] rob;
+input Qupls5_pkg::rob_entry_t [ROB_ENTRIES-1:0] rob;
 input rob_ndx_t tail;
 input restore;
 output reg [1:0] backout_state;
@@ -124,18 +125,18 @@ else begin
 		else
 		*/
 		if (backout_id != fcu_id)
-			backout_id <= (backout_id + Qupls5_pkg::ROB_ENTRIES - 1) % Qupls5_pkg::ROB_ENTRIES;
+			backout_id <= (backout_id + ROB_ENTRIES - 1) % ROB_ENTRIES;
 		else begin
-			if (rob[(fcu_id + Qupls5_pkg::ROB_ENTRIES - 3) % Qupls5_pkg::ROB_ENTRIES].grp==rob[fcu_id].grp) begin
-				backout_id <= (fcu_id + Qupls5_pkg::ROB_ENTRIES - 3) % Qupls5_pkg::ROB_ENTRIES;
+			if (rob[(fcu_id + ROB_ENTRIES - 3) % ROB_ENTRIES].grp==rob[fcu_id].grp) begin
+				backout_id <= (fcu_id + ROB_ENTRIES - 3) % ROB_ENTRIES;
 				backout_state <= 2'd2;
 			end
-			else if (rob[(fcu_id + Qupls5_pkg::ROB_ENTRIES - 2) % Qupls5_pkg::ROB_ENTRIES].grp==rob[fcu_id].grp) begin
-				backout_id <= (fcu_id + Qupls5_pkg::ROB_ENTRIES - 2) % Qupls5_pkg::ROB_ENTRIES;
+			else if (rob[(fcu_id + ROB_ENTRIES - 2) % ROB_ENTRIES].grp==rob[fcu_id].grp) begin
+				backout_id <= (fcu_id + ROB_ENTRIES - 2) % ROB_ENTRIES;
 				backout_state <= 2'd2;
 			end
-			else if (rob[(fcu_id + Qupls5_pkg::ROB_ENTRIES - 1) % Qupls5_pkg::ROB_ENTRIES].grp==rob[fcu_id].grp) begin
-				backout_id <= (fcu_id + Qupls5_pkg::ROB_ENTRIES - 1) % Qupls5_pkg::ROB_ENTRIES;
+			else if (rob[(fcu_id + ROB_ENTRIES - 1) % ROB_ENTRIES].grp==rob[fcu_id].grp) begin
+				backout_id <= (fcu_id + ROB_ENTRIES - 1) % ROB_ENTRIES;
 				backout_state <= 2'd2;
 			end
 			else begin
@@ -146,7 +147,7 @@ else begin
 	// State 2: iterate forwards to the mispredicted branch.
 	2'd2:
 		if (backout_id != fcu_id)
-			backout_id <= (backout_id + 1) % Qupls5_pkg::ROB_ENTRIES;
+			backout_id <= (backout_id + 1) % ROB_ENTRIES;
 		else
 			backout_state <= 2'd0;
 	default:

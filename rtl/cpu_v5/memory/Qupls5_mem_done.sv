@@ -71,7 +71,7 @@ else begin
 	else if (!(store|cstore|load|cload) && dram_idv)
 		done <= ~dp[3] & ~dp[2] & ~dp[4];
     // Stores are done right-away. Loads once loaded.
-	else if ((store|cstore) ? dram_idv :
+	else if (/*(store|cstore) ? dram_idv :*/
 		(dram_oper.state==2'b11) && dram_oper.oper.v)
 		done <= ~dp[3] & ~dp[2] & ~dp[4];
 	else

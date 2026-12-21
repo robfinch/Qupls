@@ -594,7 +594,6 @@ typedef enum logic [6:0] {
 	OP_MULUI = 7'd14,
 	OP_GRAPHICS = 7'd15,
 	OP_SHIFT = 7'd16,
-	OP_EXTOP = 7'd18,
 	OP_CMPUI = 7'd19,
 	OP_LOADA = 7'd20,
 	OP_DIVUI = 7'd21,
@@ -698,7 +697,8 @@ typedef enum logic [6:0] {
 	OP_VR3T = 7'd118,
 	OP_VR3O = 7'd119,
 	
-	OP_REXT = 7'd120,
+	OP_EXTOP = 7'd120,
+	OP_REXT = 7'd18,
 	OP_PRED = 7'd121,
 	OP_SYS = 7'd122,
 	OP_FENCE = 7'd123,
@@ -758,6 +758,8 @@ typedef enum logic [6:0] {
 
 	FN_BMAPH = 7'd72,
 	FN_CLSR = 7'd74,
+
+	FN_SUBF = 7'd77,
 	
 	FN_ROL = 7'd80,
 	FN_ROR = 7'd81,
@@ -1151,44 +1153,6 @@ typedef struct packed
 	regspec_t Rd;
 	opcode_e opcode;
 } cmov_inst_t;
-
-typedef struct packed
-{
-	logic v;
-	logic exc;
-	logic lead;
-	logic [4:0] num;
-	logic resv2;
-	logic [6:0] func;
-	logic [2:0] ms;
-	logic [2:0] op3;
-	logic [3:0] vn;
-	regspec_t Rs3;
-	logic [3:0] resv;
-	logic [1:0] Rs1h;
-	logic [1:0] Rdh;
-	regspec_t Rs1;
-	regspec_t Rd;
-	opcode_e opcode;
-} move_inst_t;
-
-typedef struct packed
-{
-	logic v;
-	logic exc;
-	logic lead;
-	logic [4:0] num;
-	logic resv2;
-	logic [6:0] func;
-	logic [2:0] ms;
-	logic [2:0] op3;
-	logic [3:0] vn;
-	regspec_t Rs3;
-	regspec_t Rs2;
-	regspec_t Rs1;
-	regspec_t Rd;
-	opcode_e opcode;
-} bmap_inst_t;
 
 */
 
@@ -2744,78 +2708,28 @@ endfunction
 function fnSourceRs1v;
 input micro_op_t ir;
 begin
-	case(ir.opcode)
-	OP_ADDI,OP_CMPI,OP_MULI,OP_DIVI,OP_SUBFI:	fnSourceRs1v = 1'b1;
-	OP_CHK:	fnSourceRs1v = fnConstReg(ir.Rs1) || fnImma(ir);
-//	OP_RTD:		fnSourceRs1v = fnConstReg(ir.ins.rtd.Ra.num) || fnImma(ir);
-//	OP_JSR:		fnSourceRs1v = fnConstReg(ir.ins.Ra.num) || fnImma(ir);
-	OP_R3B,OP_R3W,OP_R3T,OP_R3O:
-			fnSourceRs1v = fnConstReg(ir.Rs1) || fnImma(ir);
-	OP_SHIFT:	fnSourceRs1v = fnConstReg(ir.Rs1) || fnImma(ir);
-//	OP_MOV:		fnSourceRs1v = fnConstReg({ir.ins.move.Rs1h,ir.ins.move.Rs1}) || fnImma(ir);
-	OP_BCC,
-	OP_BCCU:
-		fnSourceRs1v = fnConstReg(ir.Rs1) || fnImma(ir);
-	OP_LOADA,OP_LOADN,OP_LOADZN,
-	OP_LOAD0,OP_LOADZ0,OP_LOAD1,OP_LOADZ1,OP_LOAD2,OP_LOADZ2,OP_LOAD3,OP_CLOAD:
-		fnSourceRs1v = fnConstReg(ir.Rs1);
-	OP_STOREN,
-	OP_STORE0,OP_STORE1,OP_STORE2,OP_STORE3,OP_STPTR,OP_CSTORE:
-		fnSourceRs1v = fnConstReg(ir.Rs1);
-	default:	fnSourceRs1v = 1'b1;
-	endcase
+	fnSourceRs1v = ~ir.src[0];
 end
 endfunction
 
 function fnSourceRs2v;
 input micro_op_t ir;
 begin
-	case(ir.opcode)
-	OP_CHK:	fnSourceRs2v = fnConstReg(ir.Rs2) || fnImmb(ir);
-//	OP_RTD:		fnSourceRs2v = 1'b0;
-//	OP_JSR,OP_BSR,
-	OP_ADDI,OP_CMPI,OP_MULI,OP_DIVI,OP_SUBFI:
-		fnSourceRs2v = 1'b1;
-	OP_R3B,OP_R3W,OP_R3T,OP_R3O:
-			fnSourceRs2v = fnConstReg(ir.Rs2) || fnImmb(ir);
-	OP_SHIFT:	fnSourceRs2v = fnConstReg(ir.Rs2) || ir[31];
-	OP_BCC,
-	OP_BCCU:
-		fnSourceRs2v = fnConstReg(ir.Rs2) || fnImmb(ir);
-	OP_LOADA,OP_LOADN,OP_LOADZN,
-	OP_LOAD0,OP_LOADZ0,OP_LOAD1,OP_LOADZ1,OP_LOAD2,OP_LOADZ2,OP_LOAD3,OP_CLOAD:
-		fnSourceRs2v = fnConstReg(ir.Rs2);
-	OP_STORE0,OP_STORE1,OP_STORE2,OP_STORE3,OP_STOREN,OP_STPTR,OP_CSTORE:
-		fnSourceRs2v = fnConstReg(ir.Rs2);
-	default:	fnSourceRs2v = 1'b1;
-	endcase
+	fnSourceRs2v = ~ir.src[1];
 end
 endfunction
 
 function fnSourceRs3v;
 input micro_op_t ir;
 begin
-	case(ir.opcode)
-	OP_R3B,OP_R3W,OP_R3T,OP_R3O:
-			fnSourceRs3v = fnConstReg(ir.Rs3) || fnImmc(ir);
-	OP_CHK:	fnSourceRs3v = fnConstReg(ir.Rs3);
-//	OP_RTD:
-//		fnSourceRs3v = 1'd0;
-	default:
-		fnSourceRs3v = 1'b1;
-	endcase
+	fnSourceRs3v = ~ir.src[2];
 end
 endfunction
 
 function fnSourceRs4v;
 input micro_op_t ir;
 begin
-	case(ir.opcode)
-	OP_EXTD:
-			fnSourceRs4v = fnConstReg(ir.Rs4) || fnImmd(ir);
-	default:
-		fnSourceRs4v = 1'b1;
-	endcase
+	fnSourceRs4v = ~ir.src[4];
 end
 endfunction
 
@@ -2836,7 +2750,7 @@ endfunction
 function fnSourceRdv;
 input micro_op_t ir;
 begin
-	fnSourceRdv = 1'b1;
+	fnSourceRdv = ~ir.src[3];
 end
 endfunction
 
@@ -3010,6 +2924,34 @@ begin
 			3'b111:	fnMapRawToUop.byteno = 6'd7;
 			endcase
 		end
+	OP_LDIP:
+		begin
+			fnMapRawToUop.v = 1'b1;
+			fnMapRawToUop.lead = 1'b1;
+			fnMapRawToUop.last = 1'b1;
+			fnMapRawToUop.Rd = raw[11:7];
+			fnMapRawToUop.Rs1 = raw[16:12];
+			fnMapRawToUop.Rs2 = 5'd0;
+			fnMapRawToUop.imm = {{51{raw[29]}},raw[29:17]};
+			fnMapRawToUop.op3 = raw[16:14];
+			fnMapRawToUop.iprel = raw[16:14]==3'd1 || raw[16:14]==3'd3;
+			fnMapRawToUop.ms = 4'b0011;
+			fnMapRawToUop.sc = 3'd0;
+			fnMapRawToUop.src = 7'b0001000;
+			fnMapRawToUop.dst = 1'b1;
+			fnMapRawToUop.x = raw[30];
+			fnMapRawToUop.o = raw[17];
+			case({raw[31],raw[1:0]})
+			3'b000:	fnMapRawToUop.byteno = 6'd8;
+			3'b001:	fnMapRawToUop.byteno = 6'd1;
+			3'b010:	fnMapRawToUop.byteno = 6'd2;
+			3'b011:	fnMapRawToUop.byteno = 6'd3;
+			3'b100:	fnMapRawToUop.byteno = 6'd4;
+			3'b101:	fnMapRawToUop.byteno = 6'd5;
+			3'b110:	fnMapRawToUop.byteno = 6'd6;
+			3'b111:	fnMapRawToUop.byteno = 6'd7;
+			endcase
+		end
 	Qupls5_pkg::OP_STORE0,Qupls5_pkg::OP_STORE1,Qupls5_pkg::OP_STORE2,Qupls5_pkg::OP_STORE3:
 		begin
 			fnMapRawToUop.v = 1'b1;
@@ -3105,6 +3047,7 @@ begin
 			fnMapRawToUop.ms = 4'b1110;
 			fnMapRawToUop.ms[0] = raw[23];
 			fnMapRawToUop.ms[1] = raw[24];
+			fnMapRawToUop.ms[3:2] = 3'b11;			// Rs4,Rs3 = constant zero
 			fnMapRawToUop.func = raw[31:25];
 			fnMapRawToUop.prc = raw[1:0];
 			fnMapRawToUop.src = 7'b0001001;
@@ -3130,9 +3073,9 @@ begin
 			fnMapRawToUop.vlen = 6'd8;
 			fnMapRawToUop.op3 = 3'd1;
 			fnMapRawToUop.rmd = 3'd0;			// for ASR
-			fnMapRawToUop.ms = 4'b1110;
 			fnMapRawToUop.ms[0] = raw[23];
 			fnMapRawToUop.ms[1] = raw[24];
+			fnMapRawToUop.ms[3:2] = 3'b11;			// Rs4,Rs3 = constant zero
 			fnMapRawToUop.func = raw[31:25];
 			fnMapRawToUop.prc = raw[1:0];
 			fnMapRawToUop.src = 7'b0001001;
@@ -3159,9 +3102,9 @@ begin
 			fnMapRawToUop.vlen = 6'd8;
 			fnMapRawToUop.op3 = 3'd1;
 			fnMapRawToUop.rmd = 3'd0;			// for ASR
-			fnMapRawToUop.ms = 4'b1110;
 			fnMapRawToUop.ms[0] = raw[23];
 			fnMapRawToUop.ms[1] = raw[24];
+			fnMapRawToUop.ms[3:2] = 3'b11;			// Rs4,Rs3 = constant zero
 			fnMapRawToUop.func = raw[31:25];
 			fnMapRawToUop.prc = raw[1:0];
 			fnMapRawToUop.src = 7'b0001001;
@@ -3287,10 +3230,10 @@ begin
 			fnMapRawToUop.last = 1'b1;
 			fnMapRawToUop.func = raw[10:7];
 			// Detect increment / decrement branches here.
-			fnMapRawToUop.Rd = raw[10:8]==3'd6 ? raw[16:12] : 6'd0;
+			fnMapRawToUop.Rd = raw[16:12];
 			fnMapRawToUop.Rs1 = raw[16:12];
 			fnMapRawToUop.Rs2 = raw[21:17];
-			fnMapRawToUop.Rs3 = raw[31] ? 6'd0 : raw[26:22];
+			fnMapRawToUop.Rs3 = raw[26:22];
 			fnMapRawToUop.prc = raw[1:0];
 			fnMapRawToUop.imm = {{54{raw[28]}},raw[28:22],raw[11],2'b0};
 			fnMapRawToUop.ms = raw[31:29];
@@ -3298,7 +3241,7 @@ begin
 			fnMapRawToUop.src[2] = ~raw[31];
 			fnMapRawToUop.dst = raw[10:8]==3'd6;
 			fnMapRawToUop.inc = raw[10:8]==3'd6;
-			fnMapRawToUop.x = raw[31];
+			fnMapRawToUop.x = raw[27:22]==6'd32 && raw[31];
 		end
 	Qupls5_pkg::OP_BCCU:
 		begin
@@ -3307,10 +3250,10 @@ begin
 			fnMapRawToUop.last = 1'b1;
 			fnMapRawToUop.func = raw[10:7];
 			// Detect increment / decrement branches here.
-			fnMapRawToUop.Rd = raw[10:8]==3'd6 ? raw[16:12] : 6'd0;
+			fnMapRawToUop.Rd = raw[16:12];
 			fnMapRawToUop.Rs1 = raw[16:12];
 			fnMapRawToUop.Rs2 = raw[21:17];
-			fnMapRawToUop.Rs3 = raw[31] ? 6'd0 : raw[26:22];
+			fnMapRawToUop.Rs3 = raw[26:22];
 			fnMapRawToUop.prc = raw[1:0];
 			fnMapRawToUop.imm = {{54{raw[28]}},raw[28:22],raw[11],2'b0};
 			fnMapRawToUop.ms = raw[31:29];
@@ -3318,7 +3261,7 @@ begin
 			fnMapRawToUop.src[2] = ~raw[31];
 			fnMapRawToUop.dst = raw[10:8]==3'd6;
 			fnMapRawToUop.inc = raw[10:8]==3'd6;
-			fnMapRawToUop.x = raw[31];
+			fnMapRawToUop.x = raw[27:22]==6'd32 && raw[31];
 		end
 	Qupls5_pkg::OP_FBCC:
 		begin
@@ -3328,7 +3271,7 @@ begin
 			fnMapRawToUop.func = raw[10:7];
 			fnMapRawToUop.Rs1 = raw[16:12];
 			fnMapRawToUop.Rs2 = raw[21:17];
-			fnMapRawToUop.Rs3 = raw[31] ? 6'd0 : raw[26:22];
+			fnMapRawToUop.Rs3 = raw[26:22];
 			fnMapRawToUop.prc = raw[1:0];
 			fnMapRawToUop.imm = {{54{raw[28]}},raw[28:22],raw[11],2'b0};
 			fnMapRawToUop.ms = raw[31:29];
@@ -3336,7 +3279,7 @@ begin
 			fnMapRawToUop.src[2] = ~raw[31];
 			fnMapRawToUop.dst = 1'b0;
 			fnMapRawToUop.inc = 1'b0;
-			fnMapRawToUop.x = raw[31];
+			fnMapRawToUop.x = raw[27:22]==6'd32 && raw[31];
 		end
 	Qupls5_pkg::OP_MBCC:
 		begin

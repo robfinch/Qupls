@@ -39,12 +39,14 @@ import const_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_mem_sched(rst, clk, lsq_head, cancel, seq_consistency,
-	robentry_stomp, rob, lsq,
+	robentry_stomp, rob, lsq, dram0_avail, dram1_avail,
 	memissue, ndx0, ndx1, ndx0v, ndx1v);
 parameter WINDOW_SIZE = Qupls5_pkg::LSQ_ENTRIES;
 parameter LSQ_WINDOW_SIZE = Qupls5_pkg::LSQ_ENTRIES;
 input rst;
 input clk;
+input dram0_avail;
+input dram1_avail;
 input Qupls5_pkg::lsq_ndx_t lsq_head;
 input Qupls5_pkg::rob_bitmask_t robentry_stomp;
 input Qupls5_pkg::rob_bitmask_t cancel;
@@ -76,6 +78,7 @@ reg next_ndx0v;
 reg next_ndx1v;
 Qupls5_pkg::lsq_ndx_t tmp_ndx;
 Qupls5_pkg::rob_bitmask_t next_memissue;
+Qupls5_pkg::rob_bitmask_t memissue2;
 reg [1:0] islot [0:Qupls5_pkg::LSQ_ENTRIES*2-1];
 reg [1:0] next_islot [0:Qupls5_pkg::LSQ_ENTRIES*2-1];
 reg [1:0] can_issue [0:Qupls5_pkg::LSQ_ENTRIES-1];
@@ -125,7 +128,7 @@ Qupls5_is_fenced_out uifo1
 
 always_ff @(posedge clk)
 foreach (lsq_heads[q]) begin
-	lsq_heads[q].row <= (lsq_head.row + q) % Qupls5_pkg::LSQ_ENTRIES;
+	lsq_heads[q].row <= ({1'b0,lsq_head.row} + q) % Qupls5_pkg::LSQ_ENTRIES;
 	lsq_heads[q].col <= 1'd0;
 end
 
@@ -156,6 +159,7 @@ begin
 				 memready[rn] &&
 				// and not already issued in previous cycle (takes a cycle for ROB to update)
 				!memissue[rn] &&
+//				!memissue2[rn] &&
 				// and not stomped on
 				!robentry_stomp[rn] &&
 				// ... and previous mem op without an address yet, or not done
@@ -166,7 +170,10 @@ begin
 				(lsq[rob[rn].lsqndx.row][rob[rn].lsqndx.col].store ? !rob[rn].fc_dep : TRUE)
 				)
 			begin
-				can_issue[rob[rn].lsqndx.row][rob[rn].lsqndx.col] <= TRUE;
+				if (rob[rn].lsqndx.col==1'b0 && dram0_avail)
+					can_issue[rob[rn].lsqndx.row][rob[rn].lsqndx.col] <= TRUE;
+				if (rob[rn].lsqndx.col==1'b1 && dram1_avail)
+					can_issue[rob[rn].lsqndx.row][rob[rn].lsqndx.col] <= TRUE;
 			end
 		end
 	end
@@ -247,7 +254,7 @@ end
 always_ff @(posedge clk)
 if (rst) begin
 	memissue <= {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
-	
+	memissue2 <= {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
 	ndx0 <= 'd0;
 	ndx1 <= 'd0;
 	ndx0v <= INV;
@@ -259,6 +266,7 @@ end
 else
 begin
 	memissue <= next_memissue;
+	memissue2 <= memissue;
 	ndx0 <= next_ndx0;
 	ndx1 <= next_ndx1;
 	ndx0v <= next_ndx0v;

@@ -545,7 +545,7 @@ else begin
 						end
 					end
 					if (stomp[rse[rdy].rndx])
-						rse_o.uop.opcode = Qupls5_pkg::fnNop();
+						rse_o.uop.opcode <= Qupls5_pkg::fnNop();
 				end
 			end
 		end

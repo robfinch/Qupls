@@ -42,7 +42,7 @@ import Qupls5_pkg::*;
 module Qupls5_expipe45_qp5(rst, clk, clk3x, idle, stomp, rse_i, rse_o, rm, ddc,
 	z, cptgt, o, flags_o, sto, ust, otag, we_o, done, excv, exc, rob_done,
 	tlb_v, adr, adrv, agen_v, agen_rse, stall,
-	mem_rse_i, mem_done_i, mem_res_i, mem_flags_i, mem_stomp_i);
+	mem_rse_i, mem_res_i, mem_flags_i, mem_stomp_i);
 parameter QP5 = Qupls5_pkg::QP5;
 parameter POW = Qupls5_pkg::POW;
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
@@ -81,7 +81,6 @@ output adrv;
 output agen_v;
 output Qupls5_pkg::reservation_station_entry_t agen_rse;
 input Qupls5_pkg::reservation_station_entry_t mem_rse_i;
-input mem_done_i;
 input [WID-1:0] mem_res_i;
 input cpu_types_pkg::flags_t mem_flags_i;
 input mem_stomp_i;
@@ -130,6 +129,7 @@ wire [0:0] ust64;
 wire [7:0] sr64, sr128;
 reg done16, done32, done64, done128;
 wire isqrt_done;
+wire tlb_done;
 wire alu_did_op, alu_did_opd;
 
 // Convenience signal renames, just wire
@@ -165,7 +165,8 @@ Qupls5_expipe45_sm usm1
 	.tlb_v(tlb_v),
 	.done64(done64),
 	.done(done),
-	.done_wait(done_wait)
+	.done_wait(done_wait),
+	.tlb_done(tlb_done)
 );
 
 always_ff @(posedge clk)
@@ -493,6 +494,24 @@ begin
 					end
 				endcase
 			end
+		Qupls5_pkg::OP_V2P:
+			begin
+				o1 = mem_res_i;
+				done64 = tlb_done;
+			end
+		Qupls5_pkg::OP_LDIP:
+			case(ir.op3)
+			3'd0:	begin o1 = mem_res_i; end
+			3'd1:	begin o1 = mem_res_i; end
+			3'd2:	begin o1 = mem_res_i; done64 = tlb_done; end
+			3'd3:	begin o1 = mem_res_i; done64 = tlb_done; end
+			default:
+				begin
+					o1 = value_zero;
+					exc64 = {8{Qupls5_pkg::FLT_UNIMP}};
+					done64 = TRUE;
+				end
+			endcase
 		Qupls5_pkg::OP_LOAD0,
 		Qupls5_pkg::OP_LOADZ0,
 		Qupls5_pkg::OP_LOAD1,
@@ -503,7 +522,6 @@ begin
 		Qupls5_pkg::OP_LOADZ3:
 			begin
 				o1 = mem_res_i;
-				done64 = mem_done_i;
 			end
 		Qupls5_pkg::OP_STORE0,
 		Qupls5_pkg::OP_STORE1,
@@ -511,7 +529,6 @@ begin
 		Qupls5_pkg::OP_STORE3:
 			begin
 				o1 = value_zero;
-				done64 = mem_done_i|mem_stomp_i;
 			end
 		default:
 			begin

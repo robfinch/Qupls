@@ -38,23 +38,19 @@
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_decode_Rs4_qp5(om, instr, instr_raw, has_immd, Rs4, Rs4z);
+module Qupls5_decode_Rs4_qp5(om, instr, has_immd, Rs4, Rs4z);
 input Qupls5_pkg::operating_mode_t om;
 input Qupls5_pkg::micro_op_t instr;
-input [335:0] instr_raw;
 input has_immd;
 output aregno_t Rs4;
 output reg Rs4z;
 
 function aregno_t fnRs4;
 input Qupls5_pkg::micro_op_t instr;
-input [335:0] instr_raw;
 input has_immd;
 Qupls5_pkg::micro_op_t ir;
-reg has_rext;
 begin
 	ir = instr;
-	has_rext = instr_raw[54:48]==Qupls5_pkg::OP_REXT;
 	if (has_immd)
 		fnRs4 = 7'd0;
 	else
@@ -68,7 +64,7 @@ begin
 				fnRs4 = 7'd0;
 			endcase
 		Qupls5_pkg::OP_MBCC:
-			fnRs4 = has_rext ? instr_raw[48+41:48+35] : {2'b00,ir.Rs4};
+			fnRs4 = {2'b00,ir.Rs4};
 		default:
 			fnRs4 = 7'd0;
 		endcase
@@ -77,7 +73,7 @@ endfunction
 
 always_comb
 begin
-	Rs4 = fnRs4(instr, instr_raw, has_immd);
+	Rs4 = fnRs4(instr, has_immd);
 	Rs4z = ~|Rs4[4:0];
 end
 

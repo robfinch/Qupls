@@ -49,7 +49,7 @@ import const_pkg::*;
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_instruction_dispatcher(rst, clk, regFPCSR, pgh, rob, stomp,
+module Qupls5_instruction_dispatcher(rst, clk, regFPCSR, pgh, head, rob, stomp,
 	rse_busy, rse_o, rob_dispatched_o, rob_unimplemented_o);
 parameter DISPATCH_COUNT=6;
 parameter MWIDTH=Qupls5_pkg::MWIDTH;
@@ -63,6 +63,7 @@ input rst;
 input clk;
 input aregno_t regFPCSR;
 input Qupls5_pkg::pipeline_group_hdr_t [ROB_ENTRIES/MWIDTH-1:0] pgh;
+input rob_ndx_t [7:0] head;
 input Qupls5_pkg::rob_entry_t [ROB_ENTRIES-1:0] rob;
 input [Qupls5_pkg::ROB_ENTRIES-1:0] stomp;
 input [NRSE-1:0] rse_busy [0:5];
@@ -286,7 +287,7 @@ begin
 		rse[kk].arg[2].aRn = rob[nn].op.uop.Rs3;
 		rse[kk].arg[3].aRn = rob[nn].op.uop.Rs4;
 		rse[kk].arg[4].aRn = rob[nn].op.uop.Rd;
-		rse[kk].arg[5].aRn = {3'b111,5'b11111};
+		rse[kk].arg[5].aRn = 8'd39;
 
 		rse[kk].arg[0].z = rob[nn].op.decbus.Rs1z;
 		rse[kk].arg[1].z = rob[nn].op.decbus.Rs2z;

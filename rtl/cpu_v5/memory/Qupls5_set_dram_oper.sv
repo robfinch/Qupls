@@ -37,7 +37,7 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_set_dram_oper(rst_i, clk_i, cpu_dat_i, lsq_i, cndx_i,
+module Qupls5_set_dram_oper(rst_i, clk_i, cpu_dat_i, lsq_i, cndx_i, dram_done_i,
 	dram_more_i, dram_state_i, dram_ack_i, dram_work_i, dram_stomp_i, dram_oper_o);
 parameter CORENO = 6'd1;
 parameter LSQNO = 2'd0;
@@ -47,6 +47,7 @@ input clk_i;
 input [511:0] cpu_dat_i;
 input Qupls5_pkg::lsq_entry_t lsq_i;
 input checkpt_ndx_t cndx_i;
+input dram_done_i;
 input dram_more_i;
 input Qupls5_pkg::dram_state_t dram_state_i;
 input dram_ack_i;
@@ -89,7 +90,7 @@ else begin
 	case(dram_state_i)
 	Qupls5_pkg::DRAMSLOT_ACTIVE2:
 		if (dram_ack_i && dram_work_i.hi && Qupls5_pkg::SUPPORT_UNALIGNED_MEMORY) begin
-	    dram_oper_o.oper.v <= (dram_work_i.load|dram_work_i.cload|dram_work_i.cload_tags) & ~dram_stomp_i;
+	    dram_oper_o.oper.v <= (dram_work_i.load|dram_work_i.cload|dram_work_i.store|dram_work_i.cstore|dram_work_i.cload_tags) & ~dram_stomp_i;
 	    dram_oper_o.state <= 2'b11;
 	    dram_oper_o.rndx <= dram_work_i.rndx;
 	    dram_oper_o.oper.pRn <= dram_work_i.pRd;
@@ -114,7 +115,7 @@ else begin
 	Qupls5_pkg::DRAMSLOT_ACTIVE:
 		if (dram_ack_i) begin
 			// If there is more to do, trigger a second instruction issue.
-	    dram_oper_o.oper.v <= (dram_work_i.load|dram_work_i.cload|dram_work_i.cload_tags) & ~dram_more_i & ~dram_stomp_i;
+	    dram_oper_o.oper.v <= (dram_work_i.load|dram_work_i.cload|dram_work_i.store|dram_work_i.cstore|dram_work_i.cload_tags) & ~dram_more_i & ~dram_stomp_i;
 	    dram_oper_o.state <= dram_more_i ? 2'b01 : 2'b11;
 	    dram_oper_o.rndx <= dram_work_i.rndx;
 	    dram_oper_o.oper.pRn <= dram_work_i.pRd;
@@ -164,6 +165,10 @@ else begin
 		dram_oper_o.oper.v <= INV;
 	default:	;
 	endcase
+	if (dram_done_i) begin
+		dram_oper_o.oper.v <= INV;
+    dram_oper_o.state <= 2'b00;
+	end
 end
 
 endmodule

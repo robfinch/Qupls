@@ -44,11 +44,10 @@ import fp16Pkg::*;
 import fp32Pkg::*;
 import fp64Pkg::*;
 
-module Qupls5_decode_const_qp5(instr_raw, ip, ins, imma, immb, immc, immd,
+module Qupls5_decode_const_qp5(ip, ins, imma, immb, immc, immd,
 	has_imma, has_immb, has_immc, has_immd);
 parameter SUPPORT_POSTFIX = Qupls5_pkg::SUPPORT_POSTFIX;
 input cpu_types_pkg::pc_address_t ip;
-input [335:0] instr_raw;
 input Qupls5_pkg::micro_op_t ins;
 output reg [63:0] imma;
 output reg [63:0] immb;
@@ -99,18 +98,9 @@ FP32 c32Rs1,c32Rs2,c32Rs3;
 //fpConstROM32 ucr5 (.a(ins.Rs2), .o(c32Rs2));
 //fpConstROM32 ucr6 (.a(ins.Rs3), .o(c32Rs3));
 
-reg [31:0] cpfx [0:7];
 reg [1:0] q;
 reg [1:0] wh;
 reg [7:0] vpfx;					// valid postfix indicator
-
-genvar g;
-generate begin : gCpfx
-	for (g = 0; g < 6; g = g + 1)
-	  always_comb
-			cpfx[g] = instr_raw[g*32+31+32:g*32+32];
-end
-endgenerate
 
 always_comb
 begin
@@ -145,27 +135,21 @@ begin
 	Qupls5_pkg::OP_VSR3B,Qupls5_pkg::OP_VSR3W,Qupls5_pkg::OP_VSR3T,Qupls5_pkg::OP_VSR3O,
 	Qupls5_pkg::OP_CHK:
 		begin
-			if (SUPPORT_POSTFIX & has_cnsta) begin
-				imma = {cnsta,ins.Rs1[4:0]};
+			if (ins.ms[0]) begin
+				if (ins.x)
+					imma = ins.imm;
+				else
+					imma = {{59{ins.Rs1[4]}},ins.Rs1[4:0]};
 				has_imma = TRUE;
 			end
-			else if (ins.ms[0]) begin
-				imma = {{59{ins.Rs1[4]}},ins.Rs1[4:0]};
-				has_imma = TRUE;
-			end
-			if (SUPPORT_POSTFIX & has_cnstb) begin
-				immb = {cnstb,ins.Rs2[4:0]};
+			if (ins.ms[1]) begin
+				if (ins.x)
+					immb = ins.imm;
+				else
+					immb = {{59{ins.Rs2[4]}},ins.Rs2[4:0]};
 				has_immb = TRUE;
 			end
-			else if (ins.ms[1]) begin
-				immb = {{59{ins.Rs2[4]}},ins.Rs2[4:0]};
-				has_immb = TRUE;
-			end
-			if (SUPPORT_POSTFIX & has_cnstc) begin
-				immc = {cnstc,ins.Rs3[4:0]};
-				has_immc = TRUE;
-			end
-			else if (ins.ms[2]) begin
+			if (ins.ms[2]) begin
 				immc = {{59{ins.Rs3[4]}},ins.Rs3[4:0]};
 				has_immc = TRUE;
 			end
@@ -187,10 +171,7 @@ begin
 				end
 			*/
 			default:
-				if (SUPPORT_POSTFIX & has_cnsta) begin
-					imma = {cnsta,ins.Rs1[4:0]};
-					has_imma = TRUE;
-				end
+				;
 			endcase
 			/*
 			else if (ins.ms[0]) begin
@@ -215,10 +196,7 @@ begin
 				end
 			*/
 			default:
-				if (SUPPORT_POSTFIX & has_cnstb) begin
-					immb = {cnstb,ins.Rs2[4:0]};
-					has_immb = TRUE;
-				end
+				;
 			endcase
 			/*
 			else if (ins.ms[1]) begin
@@ -243,10 +221,7 @@ begin
 				end
 			*/
 			default:
-				if (SUPPORT_POSTFIX & has_cnstc) begin
-					immc = {cnstc,ins.Rs3[4:0]};
-					has_immc = TRUE;
-				end
+				;
 			endcase
 			/*
 			else if (ins.ms[2]) begin
@@ -275,10 +250,7 @@ begin
 				end
 			*/
 			default:
-				if (SUPPORT_POSTFIX & has_cnsta) begin
-					imma = {cnsta,ins.Rs1[4:0]};
-					has_imma = TRUE;
-				end
+				;
 			endcase
 			/*
 			else if (ins.ms[0]) begin
@@ -288,10 +260,7 @@ begin
 			*/
 			case(ins.Rs2[4:0])
 			default:
-				if (SUPPORT_POSTFIX & has_cnstb) begin
-					immb = {cnstb,ins.Rs2[4:0]};
-					has_immb = TRUE;
-				end
+				;
 			endcase
 			/*
 			else if (ins.ms[1]) begin
@@ -301,10 +270,7 @@ begin
 			*/
 			case(ins.Rs3[4:0])
 			default:
-				if (SUPPORT_POSTFIX & has_cnstc) begin
-					immc = {cnstc,ins.Rs3[4:0]};
-					has_immc = TRUE;
-				end
+				;
 			endcase
 			/*
 			else if (ins.ms[2]) begin
@@ -318,10 +284,7 @@ begin
 		begin
 			case(ins.Rs1[4:0])
 			default:
-				if (SUPPORT_POSTFIX & has_cnsta & cnsta85) begin
-					imma = {cnsta,ins.Rs1[4:0]};
-					has_imma = TRUE;
-				end
+				;
 			endcase
 			/*
 			else if (has_cnsta) begin
@@ -337,10 +300,7 @@ begin
 			*/
 			case(ins.Rs2[4:0])
 			default:
-				if (SUPPORT_POSTFIX & has_cnstb & cnstb85) begin
-					immb = {cnstb,ins.Rs2[4:0]};
-					has_immb = TRUE;
-				end
+				;
 			endcase
 			/*
 			else if (has_cnstb) begin
@@ -354,10 +314,7 @@ begin
 			*/
 			case(ins.Rs3[4:0])
 			default:
-				if (SUPPORT_POSTFIX & has_cnstc & cnstc85) begin
-					immc = {cnstc,ins.Rs3[4:0]};
-					has_immc = TRUE;
-				end
+				;
 			endcase
 			/*
 			else if (has_cnstc) begin
@@ -398,18 +355,12 @@ begin
 	Qupls5_pkg::OP_ANDI:
 		begin
 			has_immb = TRUE;
-			if (SUPPORT_POSTFIX & has_cnstb)
-				immb = {cnstb,ins.imm[12:0]};
-			else
-				immb = {{51{ins.imm[12]}},ins.imm[12:0]};
+			immb = ins.imm;
 		end
 
 	Qupls5_pkg::OP_LOADI:
 		begin
-			if (SUPPORT_POSTFIX & has_cnstb)
-				immb = {cnstb,ins.imm[12:0]};
-			else
-				immb = {{51{ins.imm[12]}},ins.imm[12:0]};
+			immb = ins.imm;
 			has_immb = TRUE;
 			imma = value_zero;
 			has_imma = TRUE;
@@ -417,11 +368,6 @@ begin
 
 	Qupls5_pkg::OP_CSR:
 		begin
-			// ToDo: fix
-			if (SUPPORT_POSTFIX & has_cnstb) begin
-				immb = cnstb;
-				has_immb = 1'b0;
-			end
 		end
 
 	Qupls5_pkg::OP_LOADA,
@@ -431,53 +377,18 @@ begin
 	Qupls5_pkg::OP_LOAD3,Qupls5_pkg::OP_LOADZ3,
 	Qupls5_pkg::OP_CLOAD:
 		begin
-			if (ins.Rs1==8'd0) begin
-				imma = value_zero;
-				has_imma = TRUE;
-			end
 			/*
 			else if (ins.Rs1==Qupls5_pkg::IP_REG) begin
 				imma = ip;
 				has_imma = TRUE;
 			end
 			*/
-			if (SUPPORT_POSTFIX & has_cnsta) begin
-				imma = {cnsta,ins.Rs1[4:0]};
-				has_imma = TRUE;
-			end
-			if (ins.Rs2==8'd0) begin
-				immb = value_zero;
-				has_immb = TRUE;
-			end
-			if (SUPPORT_POSTFIX & has_cnstb) begin
-				immb = {cnstb,ins.Rs2[4:0]};
-				has_immb = TRUE;
-			end
 			has_immc = TRUE;
-			if (SUPPORT_POSTFIX & has_cnstc)
-				immc = {cnstc,ins.imm[13:0]};
-			else
-				immc = {{50{ins.imm[13]}},ins.imm[13:0]};
+			immc = ins.imm;
 		end
 	Qupls5_pkg::OP_LOADN,Qupls5_pkg::OP_LOADZN,
 	Qupls5_pkg::OP_STOREN:
 		begin
-			if (ins.Rs1==8'd0) begin
-				imma = value_zero;
-				has_imma = TRUE;
-			end
-			if (SUPPORT_POSTFIX & has_cnsta) begin
-				imma = {cnsta,ins.Rs1[4:0]};
-				has_imma = TRUE;
-			end
-			if (ins.Rs2==8'd0) begin
-				immb = value_zero;
-				has_immb = TRUE;
-			end
-			if (SUPPORT_POSTFIX & has_cnstb) begin
-				immb = {cnstb,ins.Rs2[4:0]};
-				has_immb = TRUE;
-			end
 		end
 
 	Qupls5_pkg::OP_STORE0,
@@ -486,37 +397,14 @@ begin
 	Qupls5_pkg::OP_STORE3,
 	Qupls5_pkg::OP_CSTORE:
 		begin
-			if (ins.Rs1==8'd0) begin
-				imma = value_zero;
-				has_imma = TRUE;
-			end
 			/*
 			else if (ins.Rs1==Qupls5_pkg::IP_REG) begin
 				imma = ip;
 				has_imma = TRUE;
 			end
 			*/
-			if (SUPPORT_POSTFIX & has_cnsta) begin
-				imma = {cnsta,ins.Rs1[4:0]};
-				has_imma = TRUE;
-			end
-			if (ins.Rs2==9'd0) begin
-				immb = value_zero;
-				has_immb = TRUE;
-			end
-			if (SUPPORT_POSTFIX & has_cnstb) begin
-				immb = {cnstb,ins.Rs2[4:0]};
-				has_immb = TRUE;
-			end
 			has_immc = TRUE;
-			if (SUPPORT_POSTFIX & has_cnstc)
-				immc = {cnstc,ins.imm[13:0]};
-			else
-				immc = {{50{ins.imm[13]}},ins.imm[13:0]};
-			if (has_cnstd) begin
-				has_immd = TRUE;
-				immd = {cnstd,ins.Rd[4:0]};
-			end
+			immc = ins.imm;
 		end
 /*
 	Qupls5_pkg::OP_STI:
@@ -545,39 +433,23 @@ begin
 	Qupls5_pkg::OP_BCC,
 	Qupls5_pkg::OP_BCCU:
 		begin
-			if (SUPPORT_POSTFIX & has_cnsta) begin
-				imma = {cnsta,ins.Rs1[4:0]};
-				has_imma = TRUE;
-			end
-			else if (ins.ms[0]) begin
+			if (ins.ms[0]) begin
 				imma = {{59{ins.Rs1[4]}},ins.Rs1[4:0]};
 				has_imma = TRUE;
 			end
-			if (SUPPORT_POSTFIX & has_cnstb) begin
-				immb = {cnstb,ins.Rs2[4:0]};
-				has_immb = TRUE;
-			end
-			else if (ins.ms[1]) begin
+			if (ins.ms[1]) begin
 				immb = {{59{ins.Rs2[4]}},ins.Rs2[4:0]};
 				has_immb = TRUE;
 			end
-			if (SUPPORT_POSTFIX & has_cnstc) begin
-				immc = {cnstc,ins.Rs3[4:0]};
-				has_immc = TRUE;
-			end
 			// Immediate is already shifted left twice
-			else if (ins.ms[2]) begin
-				immc = {{54{ins.imm[9]}},ins.imm[9:0]};
+			if (ins.ms[2]) begin
+				immc = ins.imm;
 				has_immc = TRUE;
 			end
 		end
 
 	Qupls5_pkg::OP_FBCC:
 		begin
-			if (SUPPORT_POSTFIX & has_cnsta & cnsta85) begin
-				imma = {cnsta,ins.Rs1[4:0]};
-				has_imma = TRUE;
-			end
 			/*
 			else if (has_cnsta) begin
 				imma = {cnsta,ins.Rs1[5:0],18'd0};
@@ -590,10 +462,6 @@ begin
 				has_imma = TRUE;
 			end
 			*/
-			if (SUPPORT_POSTFIX & has_cnstb & cnstb85) begin
-				immb = {cnstb,ins.Rs2[4:0]};
-				has_immb = TRUE;
-			end
 			/*
 			else if (has_cnstb) begin
 				immb = {cnstb,ins.Rs2[5:0],18'd0};
@@ -606,12 +474,8 @@ begin
 				has_immb = TRUE;
 			end
 			*/
-			if (SUPPORT_POSTFIX & has_cnstc) begin
-				immc = {cnstc,ins.Rs3[4:0]};
-				has_immc = TRUE;
-			end
-			else if (ins.ms[2]) begin
-				immc = {{54{ins.imm[9]}},ins.imm[9:0]};
+			if (ins.ms[2]) begin
+				immc = ins.imm;
 				has_immc = TRUE;
 			end
 		end
@@ -620,9 +484,7 @@ begin
 	Qupls5_pkg::OP_BSR,Qupls5_pkg::OP_JSR:
 		begin
 			has_imma = TRUE;
-			imma = {{42{ins.imm[21]}},ins.imm[21:0]};
-			if (SUPPORT_POSTFIX & has_cnsta)
-				imma = {cnsta,ins.imm[21:0]};
+			imma = ins.imm;
 		end
 		
 	Qupls5_pkg::OP_CAP:
@@ -648,51 +510,6 @@ begin
 	default:
 		immb = 64'd0;
 	endcase
-
-	// Limit of six postfixes
-	// A postfix is not valid unless there is a valid postfix before it.
-	vpfx = 8'h00;
-	if (SUPPORT_POSTFIX) begin
-	if (cpfx[0][6:2]==5'd15) begin
-		vpfx[0] = VAL;
-	if (cpfx[1][6:2]==5'd15) begin
-		vpfx[1] = VAL;
-	if (cpfx[2][6:2]==5'd15) begin
-		vpfx[2] = VAL;
-	if (cpfx[3][6:2]==5'd15) begin
-		vpfx[3] = VAL;
-	if (cpfx[4][6:2]==5'd15) begin
-		vpfx[4] = VAL;
-	if (cpfx[5][6:2]==5'd15) begin
-		vpfx[5] = VAL;
-	end
-	end
-	end
-	end
-	end
-	end
-	end
-
-	foreach (cpfx[n])
-		if (SUPPORT_POSTFIX & vpfx[n]) begin
-			wh = cpfx[n][1:0];
-			q = cpfx[n][8:7];
-			case({q,wh})
-			4'b0000:	begin cnsta = {{39{cpfx[n][31]}},cpfx[n][31:9]}; has_cnsta = TRUE; end
-			4'b0001:	begin cnstb = {{39{cpfx[n][31]}},cpfx[n][31:9]}; has_cnstb = TRUE; end
-			4'b0010:	begin cnstc = {{39{cpfx[n][31]}},cpfx[n][31:9]}; has_cnstc = TRUE; end
-			4'b0011:	begin cnstd = {{39{cpfx[n][31]}},cpfx[n][31:9]}; has_cnstd = TRUE; end
-			4'b0100:	begin cnsta = {{18{cpfx[n][31]}},cpfx[n][31:9],cnsta[22:0]}; has_cnsta = TRUE; end
-			4'b0101:	begin cnstb = {{18{cpfx[n][31]}},cpfx[n][31:9],cnstb[22:0]}; has_cnstb = TRUE; end
-			4'b0110:	begin cnstc = {{18{cpfx[n][31]}},cpfx[n][31:9],cnstc[22:0]}; has_cnstc = TRUE; end
-			4'b0111:	begin cnstd = {{18{cpfx[n][31]}},cpfx[n][31:9],cnstd[22:0]}; has_cnstd = TRUE; end
-			4'b1000:	begin cnsta = {cpfx[n][31:9],cnsta[45:0]}; has_cnsta = TRUE; cnsta85 = TRUE; end
-			4'b1001:	begin cnstb = {cpfx[n][31:9],cnstb[45:0]}; has_cnstb = TRUE; cnstb85 = TRUE; end
-			4'b1010:	begin cnstc = {cpfx[n][31:9],cnstc[45:0]}; has_cnstc = TRUE; cnstc85 = TRUE; end
-			4'b1011:	begin cnstd = {cpfx[n][31:9],cnstd[45:0]}; has_cnstd = TRUE; cnstd85 = TRUE; end
-			default:	;
-			endcase
-		end
 
 end
 

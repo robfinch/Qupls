@@ -39,7 +39,8 @@ import const_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_set_dram_work(rst_i, clk_i, rob_i, stomp_i, lsndxv_i,
-	dram_state_i, dram_more_i, dram_idv_i, dram_idv2_i, dram_ack_i,
+	robentry_done_i,
+	dram_state_i, dram_done_i, dram_more_i, dram_idv_i, dram_idv2_i, dram_ack_i,
 	dram_stomp_i, cpu_dat_i, lsq_i, dram_oper_o, dram_work_o, page_cross_o, sel_o
 );
 parameter CORENO = 6'd1;
@@ -50,8 +51,9 @@ input clk_i;
 input Qupls5_pkg::rob_entry_t [ROB_ENTRIES-1:0] rob_i;
 input Qupls5_pkg::rob_bitmask_t stomp_i;
 input lsndxv_i;
+input Qupls5_pkg::rob_bitmask_t robentry_done_i;
 input Qupls5_pkg::dram_state_t dram_state_i;
-//input dram_done_i;
+input dram_done_i;
 input dram_more_i;
 input dram_idv_i;
 input dram_idv2_i;
@@ -85,6 +87,7 @@ usdo1
 	.cpu_dat_i(cpu_dat_i),
 	.lsq_i(lsq_i),
 	.cndx_i(rob_i[lsq_i.rndx].op.uop.checkpoint),
+	.dram_done_i(dram_done_i),
 	.dram_more_i(dram_more_i),
 	.dram_state_i(dram_state_i),
 	.dram_ack_i(dram_ack_i),
@@ -133,7 +136,7 @@ else begin
 		else if (Qupls5_pkg::SUPPORT_STORE_FORWARDING && lsq_i.load && lsq_i.state==2'b11)
 			;
 	  else begin
-  		if (lsndxv_i && !stomp_i[lsq_i.rndx] && dram_idv_i && !dram_idv2_i) begin
+  		if (/*lsndxv_i &&*/ !stomp_i[lsq_i.rndx] && dram_idv_i && !robentry_done_i[lsq_i.rndx]) begin
 				dram_work_o.exc <= Qupls5_pkg::FLT_NONE;
 				dram_work_o.rndx <= lsq_i.rndx;
 				dram_work_o.rndxv <= VAL;
@@ -216,6 +219,10 @@ else begin
 
 	if (stomp_i[dram_work_o.rndx])
 		dram_work_o.rndxv <= INV;
+		
+	if (robentry_done_i[dram_work_o.rndx] && dram_work_o.rndxv) begin
+		dram_work_o.rndxv <= INV;
+	end
 /*
 	if (dram_done_i) begin
 		

@@ -38,7 +38,7 @@
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_decoder_qp5(rst, clk, regFPCSR, en, ip, om, ipl, instr, instr_raw, dbo);
+module Qupls5_decoder_qp5(rst, clk, regFPCSR, en, ip, om, ipl, instr, dbo);
 parameter SUPPORT_CANARY = Qupls5_pkg::SUPPORT_CANARY;
 parameter SUPPORT_CAPABILITIES = Qupls5_pkg::SUPPORT_CAPABILITIES;
 input rst;
@@ -49,7 +49,6 @@ input cpu_types_pkg::pc_address_t ip;
 input Qupls5_pkg::operating_mode_t om;
 input [5:0] ipl;
 input Qupls5_pkg::micro_op_t instr;
-input [335:0] instr_raw;
 output Qupls5_pkg::decode_bus_t dbo;
 
 Qupls5_pkg::decode_bus_t db;
@@ -66,7 +65,6 @@ Qupls5_decode_expipe_qp5 uexpipe1
 Qupls5_decode_const_qp5 udcimm
 (
 	.ins(instr),
-	.instr_raw(instr_raw),
 	.ip(ip),
 	.imma(dbo.imma),
 	.immb(dbo.immb),
@@ -82,7 +80,6 @@ Qupls5_decode_Rs1_qp5 udcra
 (
 	.om(om),
 	.instr(instr),
-	.instr_raw(instr_raw),
 	.has_imma(dbo.has_imma),
 	.Rs1(dbo.Rs1),
 	.Rs1z(dbo.Rs1z),
@@ -93,7 +90,6 @@ Qupls5_decode_Rs2_qp5 udcrb
 (
 	.om(om),
 	.instr(instr),
-	.instr_raw(instr_raw),
 	.has_immb(dbo.has_immb),
 	.Rs2(dbo.Rs2),
 	.Rs2z(dbo.Rs2z),
@@ -104,7 +100,6 @@ Qupls5_decode_Rs3_qp5 udcrc
 (
 	.om(om),
 	.instr(instr),
-	.instr_raw(instr_raw),
 	.has_immc(dbo.has_immc),
 	.Rs3(dbo.Rs3),
 	.Rs3z(dbo.Rs3z)
@@ -114,7 +109,6 @@ Qupls5_decode_Rs4_qp5 udcr4
 (
 	.om(om),
 	.instr(instr),
-	.instr_raw(instr_raw),
 	.has_immd(dbo.has_immd),
 	.Rs4(dbo.Rs4),
 	.Rs4z(dbo.Rs4z)
@@ -131,7 +125,6 @@ Qupls5_decode_Rd_qp5 udcrm
 (
 	.om(om),
 	.instr(instr),
-	.instr_raw(instr_raw),
 	.Rd(dbo.Rd),
 	.Rdv(dbo.Rdv),
 	.Rdz(dbo.Rdz),

@@ -63,25 +63,27 @@ input clr_live_stream;
 
 Qupls5_pkg::pc_address_ex_t dstpc;
 Qupls5_pkg::micro_op_t ir;
-Qupls5_pkg::pc_address_ex_t pc = rse.pc;
-value_t argA = rse.arg[0].val;
-value_t argB = rse.arg[1].val;
-value_t argC = rse.arg[2].val;
-value_t argI = rse.argI;
-uc64_capability_t capa = rse.cap_arg.val;
+Qupls5_pkg::pc_address_ex_t pc;
+value_t argA;
+value_t argB;
+value_t argC;
+value_t argI;
+uc64_capability_t capa;
 
 always_comb
 	ir = rse.uop;
 
-reg [5:0] ino;
-reg [5:0] ino5;
-reg [63:0] disp;
-reg [ABITS-1:0] rg;
 
 always_comb
 begin
 //	disp = {{38{instr.ins.immHi[3]}},instr.ins.immHi,instr.ins.immLo};
 //	misspc.bno_f = 6'd1;
+    pc = rse.pc;
+    argA = rse.arg[0].val;
+    argB = rse.arg[1].val;
+    argC = rse.arg[2].val;
+    argI = rse.argI;
+    capa = rse.cap_arg.val;
 	dstpc = pc;					// copy bno fields
 	icdp_chk = FALSE;
 	icdp = 64'hFFFFFFFFFFFFFB80;

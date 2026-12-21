@@ -38,10 +38,9 @@
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_decode_Rs2_qp5(om, instr, instr_raw, has_immb, Rs2, Rs2z, has_Rs2);
+module Qupls5_decode_Rs2_qp5(om, instr, has_immb, Rs2, Rs2z, has_Rs2);
 input Qupls5_pkg::operating_mode_t om;
 input Qupls5_pkg::micro_op_t instr;
-input [335:0] instr_raw;
 input has_immb;
 output aregno_t Rs2;
 output reg Rs2z;
@@ -115,7 +114,6 @@ endfunction
 
 function aregno_t fnRs2;
 input Qupls5_pkg::micro_op_t instr;
-input [335:0] instr_raw;
 input has_immb;
 Qupls5_pkg::micro_op_t ir;
 begin
@@ -174,8 +172,8 @@ endfunction
 always_comb
 begin
 	has_Rs2 = fnHas_Rs2(instr, has_immb);
-	Rs2 = fnRs2(instr, instr_raw, has_immb);
-	Rs2z = ~|Rs2[4:0];
+	Rs2 = fnRs2(instr, has_immb);
+	Rs2z = ~has_Rs2;
 end
 
 endmodule

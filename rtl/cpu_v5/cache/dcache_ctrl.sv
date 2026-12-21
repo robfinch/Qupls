@@ -711,6 +711,7 @@ end
 
 task tBusClear;
 begin
+	ftam_req.cmd <= wishbone_pkg::CMD_NONE;
 	ftam_req.cyc <= 1'b0;
 	ftam_req.stb <= 1'b0;
 	ftam_req.sel <= 32'h00000000;
