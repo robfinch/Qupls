@@ -21,6 +21,7 @@ It is desired to support 128-bit float arithmetic better.
 The author is working out the best way to achieve this.
 
 ### Recent Additions / Changes
+Minimumm instruction alignment of 16-bits.
 The change to a VLE (variable length encoding) instruction set.
 The addition of an explicit link register.
 The addition of the SMIJ (small memory indirect jump) instruction.
@@ -87,10 +88,9 @@ The physical register file is split into four logical files: integers, floats, v
 #### Integer Registers
 There are 32 integer registers.
 None of the registers have dedicated purposes or meanings.
-But r0 reads as zero when used as a base register in memory operations.
 There are some suggestions on which registers should be used for linkage and stack pointer.
 
-#### FLoating-Point Registers
+#### Floating-Point Registers
 There are 32 floating-point registers.
 None of the registers have dedicated purposes or meanings.
 
@@ -125,14 +125,16 @@ But an issue is predicting the next IP value.
 Hence the move back to a fixed instruction length. However, the instruction set may be viewed as variable length once postfixes are considered.
 
 ### Instruction alignment
-Instructions are aligned on tetra (32-bit) boundaries. Conditional branch displacements are in terms of tetras.
-Conditional branches have effectively a 42 bit range.
+Instructions may now be aligned on wyde (16-bit boundaries), but all instructions in a routine must be contiguous.
+16-bit alignment provides for 16-bit compressed instructions at some point.
+Conditional branch displacements are in terms of wydes.
+Conditional branches have effectively a maximum 33 bit range.
 For software compatibility a critical 18 bits range was needed.
-Subroutines may be aligned on any tetra boundary, allowing position independent code placement.
-Unconditional branch and jump displacements are in terms of tetras to accomodate the location of subroutines.
+Subroutines may be aligned on any wyde boundary, allowing position independent code placement.
+Unconditional branch and jump displacements are in terms of wydes to accomodate the location of subroutines.
 
 ### Position Independant Code
-Code is relocatable at any tetra boundary; however, within a subroutine or function the instructions should be contiguous, a multiple of four bytes.
+Code is relocatable at any wyde boundary; however, within a subroutine or function the instructions should be contiguous, a multiple of four bytes.
 
 ### Pipeline
 Yikes!
@@ -254,7 +256,9 @@ Constants are typically 13-bits encoded directly in the instruction, or 32 or 64
 ### Branches
 Conditional branches are a fused compare-and-branch instruction. Values of two registers are compared, then a branch is made depending on the relationship between the two.
 Branches may work with different precisions.
-The branch displacement is 42 bits. Branch-to-register is also supported.
+The branch displacement is 33 bits.
+Short branches with a 7-bit displacement are available.
+Branch-to-register is also supported.
 Having an at least 18-bit displacement was deemed critical for software compatibility.
 Some branches may increment or decrement the first source register. (iblt ibltu ible ibleu dbne dbnez).
 
@@ -278,9 +282,9 @@ The CPU has logic to trap on unimplemented instructions.
 ```
 start:
 # set global pointers
-	loadi %sp,$0xFFFFFFFFFFFEFFF0
-	loada %gp,_start_bss
-	loadi %t0,exit_adr
+	loadi %sp,$0xFFFFFFFFFFFEFFF0@64
+	loada %gp,_start_bss@32
+	loadi %t0,exit_adr@32
 	move %lr1,%t0
 	loadi %t0,$20
 	add %t1,%t1,$1
@@ -301,7 +305,7 @@ start:
 	loadi %t0,$13
 	loadi %t1,$2
 .testloop:
-	store %t1,$0xFFFFFFFFFEDFFF00
+	store %t1,$0xFEDFFF00@32
 	add %t3,%t3,$1
 	add %t3,%t3,$1
 	add %t3,%t3,$1
@@ -360,7 +364,7 @@ The Arpl compiler may be used for high-level work and compiles to vasm compatibl
 
 # Core Size
 The unoptimized minimum core size (done by selecting run-time-optimized with no heirarchy flatten) is around 400k LUTS (640k LC's).
-It looks like an area optimized core will be under 200k LUTs (minimal core is about 230k LUTs).
+It looks like an area optimized core will be under 200k LUTs (currently minimal core is about 180k LUTs).
 The minimum core size includes only basic integer instructions, and only three pipelines.
 The minimum size does not allow for much parallelism.
 Better performance may be had using a pipelined in-order processor which is much smaller.
