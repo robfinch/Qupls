@@ -294,6 +294,7 @@ typedef struct {
 #define RS3(x)	(((x) & 0x1fLL) << 22LL)
 #define RS4(x)	(((x) & 0x1fLL) << 26LL)
 #define RS4a(x)	(((x) & 0x7fLL) << 41LL)
+#define MS2(x)	(((x) & 3LL) << 23LL)
 #define MS3(x)	(((x) & 0x7LL) << 23LL)
 #define BRMS(x)	(((x) & 7LL) << 29LL)
 #define NRC(x)	(((x) & 1LL) << 42LL)

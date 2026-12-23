@@ -29,7 +29,7 @@
 extern char* qual[MAX_QUALIFIERS];
 extern int qual_len[MAX_QUALIFIERS];
 
-const char *cpu_copyright="vasm Qupls5 cpu backend v0.20 (c) in 2026 Robert Finch";
+const char *cpu_copyright="vasm Qupls5 cpu backend v0.24 (c) in 2026 Robert Finch";
 
 const char *cpuname="Qupls5";
 int bitsperbyte=8;
@@ -132,16 +132,16 @@ mnemonic mnemonics[]={
 	"and_xor", 	{OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(0LL)|OP3(2LL)|OPC(104LL),8,SZ_INT,3,FLG_COMPOUND},	
 	"andi", {OP_REG,OP_REG,OP_IMM,0,0}, {RI,CPU_ALL,0,0,OPC(8LL),4,SZ_INTI,3},	
 
-	"asl", {OP_REG,OP_REG,OP_REG,0,0}, {R3,CPU_ALL,0,0,R3FUNC(83LL)|OP3(1LL)|OPC(104LL),4,SZ_INT,3},	
-	"asl", {OP_REG,OP_REG,OP_IMM,0,0}, {R3,CPU_ALL,0,0,R3FUNC(83LL)|OP3(1LL)|OPC(104LL),4,SZ_INT,3},	
+	"asl", {OP_REG,OP_REG,OP_REG,0,0}, {R3,CPU_ALL,0,0,R2FUNC(83LL)|MS2(0LL)|OPC(107LL),4,SZ_INT},	
+	"asl", {OP_REG,OP_REG,OP_IMM,0,0}, {SI,CPU_ALL,0,0,R2FUNC(83LL)|MS2(2LL)|OPC(107LL),4,SZ_INT},	
 	"asl_add", {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(83LL)|OP3(3LL)|OPC(104LL),8,SZ_INT,3,FLG_COMPOUND},	
 	"asl_and", {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(83LL)|OP3(0LL)|OPC(104LL),8,SZ_INT,3,FLG_COMPOUND},	
 	"asl_eor", {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(83LL)|OP3(1LL)|OPC(104LL),8,SZ_INT,3,FLG_COMPOUND},	
 	"asl_or", {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(83LL)|OP3(2LL)|OPC(104LL),8,SZ_INT,3,FLG_COMPOUND},	
 	"asl_xor", {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(83LL)|OP3(1LL)|OPC(104LL),8,SZ_INT,3,FLG_COMPOUND},	
 
-	"asr", {OP_REG,OP_REG,OP_REG,0,0}, {R3,CPU_ALL,0,0,R3FUNC(82LL)|OP3(1LL)|OPC(104LL),4,SZ_INT,3},	
-	"asr", {OP_REG,OP_REG,OP_IMM,0,0}, {R3,CPU_ALL,0,0,R3FUNC(82LL)|OP3(1LL)|OPC(104LL),4,SZ_INT,3},	
+	"asr", {OP_REG,OP_REG,OP_REG,0,0}, {R3,CPU_ALL,0,0,R2FUNC(85LL)|MS2(0LL)|OPC(107LL),4,SZ_INT},	
+	"asr", {OP_REG,OP_REG,OP_IMM,0,0}, {SI,CPU_ALL,0,0,R2FUNC(85LL)|MS2(2LL)|OPC(107LL),4,SZ_INT},	
 	"asr_add", {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(82LL)|OP3(3LL)|OPC(104LL),8,SZ_INT,3,FLG_COMPOUND},	
 	"asr_and", {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(82LL)|OP3(0LL)|OPC(104LL),8,SZ_INT,3,FLG_COMPOUND},	
 	"asr_eor", {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(82LL)|OP3(1LL)|OPC(104LL),8,SZ_INT,3,FLG_COMPOUND},	
@@ -209,7 +209,7 @@ mnemonic mnemonics[]={
 
 	"bor",	{OP_REG|OP_IMM,OP_REG|OP_IMM,OP_IMM,0,0}, {B,CPU_ALL,0,0,BRMS(4LL)|COND(11LL)|OPC(41LL),8,SZ_UNSIZED,0},
 
-	"bra",	{OP_IMM,0,0,0,0}, {B2,CPU_ALL,0,0,RD(0LL)|OPC(32LL),4,SZ_UNSIZED,0},
+	"bra",	{OP_IMM,0,0,0,0}, {B2,CPU_ALL,0,0,OPC(32LL),4,SZ_UNSIZED,0},
 	"branch",	{OP_IMM,0,0,0,0}, {B2,CPU_ALL,0,0,RD(0LL)|OPC(32LL),4,SZ_UNSIZED,0},
 
 	"brk",	{0,0,0,0,0}, {R1,CPU_ALL,0,0,0x00,4,SZ_UNSIZED,0},
@@ -325,7 +325,7 @@ mnemonic mnemonics[]={
 
 	"jmp",	{OP_REGIND,0,0,0,0}, {J2,CPU_ALL,0,0,RD(0LL)|OPC(38LL),4, SZ_UNSIZED,0},
 	"jmp",	{OP_REG,0,0,0,0}, {J2,CPU_ALL,0,0,RD(0LL)|OPC(38LL),4, SZ_UNSIZED,0},
-	"jmp",	{OP_IMM,0,0,0,0}, {J4,CPU_ALL,0,0,RD(0LL)|OPC(33LL),4, SZ_UNSIZED,0},
+	"jmp",	{OP_IMM,0,0,0,0}, {J4,CPU_ALL,0,0,OPC(33LL),4, SZ_UNSIZED,0},
 	"jsr",	{OP_REGIND,0,0,0}, {J2,CPU_ALL,0,0,OPC(38LL),4, SZ_UNSIZED,0},
 	"jsr",	{OP_LK,OP_IND_SCNDX,0,0,0}, {JSCNDX,CPU_ALL,0,0,R2FUNC(24LL)|0x80000000L|OPC(2LL),4, SZ_UNSIZED,0},
 	"jsr",	{OP_LK,OP_REGIND,0,0,0}, {JL2,CPU_ALL,0,0,OPC(38LL),4, SZ_UNSIZED,0},
@@ -394,8 +394,8 @@ mnemonic mnemonics[]={
 
 	"loadi", {OP_REG,OP_IMM,0,0,0}, {LOADI,CPU_ALL,0,0,OPC(3LL),4,SZ_UNSIZED},	
 
-	"lsr", {OP_REG,OP_REG,OP_REG,0,0}, {R3,CPU_ALL,0,0,R3FUNC(84LL)|OP3(1LL)|OPC(104LL),4,SZ_INT,3},	
-	"lsr", {OP_REG,OP_REG,OP_IMM,0,0}, {R3,CPU_ALL,0,0,R3FUNC(84LL)|OP3(1LL)|OPC(104LL),4,SZ_INT,3},	
+	"lsr", {OP_REG,OP_REG,OP_REG,0,0}, {R3,CPU_ALL,0,0,R2FUNC(84LL)|MS2(0LL)|OPC(107LL),4,SZ_INT},	
+	"lsr", {OP_REG,OP_REG,OP_IMM,0,0}, {SI,CPU_ALL,0,0,R2FUNC(84LL)|MS2(2LL)|OPC(107LL),4,SZ_INT},	
 	"lsr_add", {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(84LL)|OP3(3LL)|OPC(104LL),4,SZ_INT,3,FLG_COMPOUND},	
 	"lsr_and", {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(84LL)|OP3(0LL)|OPC(104LL),4,SZ_INT,3,FLG_COMPOUND},	
 	"lsr_eor", {OP_REG,OP_REG,OP_REG|OP_IMM,OP_REG|OP_IMM,0}, {R3,CPU_ALL,0,0,R3FUNC(84LL)|OP3(1LL)|OPC(104LL),4,SZ_INT,3,FLG_COMPOUND},	
@@ -548,10 +548,10 @@ mnemonic mnemonics[]={
 
 	"rex",	{OP_IMM,OP_REG,0,0,0},{REX,CPU_ALL,0,0,0x200000000007LL,8},	
 
-	"rol", {OP_REG,OP_REG,OP_REG,0}, {SH,CPU_ALL,0,0,SHFUNC(0LL)|OPC(88LL),8,SZ_UNSIZED,0},	
-	"rol", {OP_REG,OP_REG,OP_IMM,0}, {SI,CPU_ALL,0,0,SHI(1LL)|SHFUNC(0LL)|OPC(88LL),8,SZ_UNSIZED,0},	
-	"ror", {OP_REG,OP_REG,OP_REG,0}, {SH,CPU_ALL,0,0,SHFUNC(1LL)|OPC(88LL),8,SZ_UNSIZED,0},	
-	"ror", {OP_REG,OP_REG,OP_IMM,0}, {SI,CPU_ALL,0,0,SHI(1LL)|SHFUNC(1LL)|OPC(88LL),8,SZ_UNSIZED,0},	
+	"rol", {OP_REG,OP_REG,OP_REG,0,0}, {R3,CPU_ALL,0,0,R2FUNC(80LL)|MS2(0LL)|OPC(107LL),4,SZ_INT},	
+	"rol", {OP_REG,OP_REG,OP_IMM,0,0}, {SI,CPU_ALL,0,0,R2FUNC(80LL)|MS2(2LL)|OPC(107LL),4,SZ_INT},	
+	"ror", {OP_REG,OP_REG,OP_REG,0,0}, {R3,CPU_ALL,0,0,R2FUNC(81LL)|MS2(0LL)|OPC(107LL),4,SZ_INT},	
+	"ror", {OP_REG,OP_REG,OP_IMM,0,0}, {SI,CPU_ALL,0,0,R2FUNC(81LL)|MS2(2LL)|OPC(107LL),4,SZ_INT},	
 
 	"rtd", {OP_REG,OP_REG,OP_REG,OP_REG,0}, {RTDR,CPU_ALL,0,0,R2FUNC(0LL)|LKS(1)|OPC(1LL),4},	
 	"rtd", {OP_REG,OP_REG,OP_REG,OP_IMM,0}, {RTDR,CPU_ALL,0,0,R2FUNC(0LL)|LKS(1)|OPC(1LL),4},	
@@ -1624,7 +1624,6 @@ static int get_reloc_type(operand *op)
 		/* BEQZ r2,.target */
 		/* BRA	LR1,target */
   	case BZ:
-  	case BL2:
 	    if (op->number==0)
 	    	rtype = REL_NONE;
 	    else
@@ -1633,6 +1632,7 @@ static int get_reloc_type(operand *op)
 
 		/* BRA target */		
   	case B2:
+  	case BL2:
     	rtype = REL_PC;
       break;
   		
@@ -1735,7 +1735,7 @@ static thuge calc_branch_disp(thuge val, taddr pc, int opt)
 {
 	val = hsub(val,huge_from_int(pc));
 	if (opt)
-		val = hshra(val,2);
+		val = hshra(val,1);
 	return (val);
 }
 
@@ -1781,7 +1781,7 @@ static thuge make_reloc(int reloctype,operand *op,section *sec,
 				switch(op->format) {
 				case BI:
 					if (op->number > 1) {
-			 			val = calc_branch_disp(val, pc, 4);
+			 			val = calc_branch_disp(val, pc, 2);
 						return (val);
 					}
 					break;
@@ -1840,7 +1840,7 @@ static thuge make_reloc(int reloctype,operand *op,section *sec,
                          22,6,0,0x3fLL);
       		if (op->dispsz==DISP32)
 			      add_extnreloc_masked(reloclist,base,addend.lo,reloctype,
-                         0,32,4,0x3fffffffcLL);
+                         0,32,4,0x1fffffffeLL);
       		break;
 
       	case B2:
@@ -1860,7 +1860,7 @@ static thuge make_reloc(int reloctype,operand *op,section *sec,
       		}
       		*/
 		      	add_extnreloc_masked(reloclist,base,addend.lo,reloctype,
-                         12,20,0,0x3ffffcLL);
+                         7,25,0,0x3fffffeLL);
           break;
       	/* Unconditional jump */
         case J2:
@@ -1879,13 +1879,13 @@ static thuge make_reloc(int reloctype,operand *op,section *sec,
           }
           */
 		      	add_extnreloc_masked(reloclist,base,val.lo,reloctype,
-                           12,20,0,0x3fffffcLL);
+                           12,20,0,0x1fffffeLL);
           break;
           
         case J4:
         case JL4:
 		      add_extnreloc_masked(reloclist,base,val.lo,reloctype,
-                           12,20,0,0x3fffffcLL);
+                           7,25,0,0x3fffffeLL);
           break;
 				/* Short conditional jump */
       	case J3:
@@ -2002,7 +2002,7 @@ static thuge make_reloc(int reloctype,operand *op,section *sec,
 		switch(op->format) {
 		case BI:
 			if (op->number > 1) {
-	 			val = calc_branch_disp(val, pc, 4);
+	 			val = calc_branch_disp(val, pc, 2);
 				return (val);
 			}
 			break;
@@ -2177,13 +2177,13 @@ static void encode_reg(instruction_buf* insn, operand *op, mnemonic* mnemo, int 
 
 		case SI:
 			if (i==0) {
-				insn->opcode |= ((op->basereg) << 9LL);
+				insn->opcode |= RD(op->basereg);
 			}
 			else if (i==1) {
-				insn->opcode |= ((op->basereg) << 15LL);
+				insn->opcode |= RS1(op->basereg);
 			}
 			else if (i==2) {
-				insn->opcode |= ((op->basereg) << 21LL);
+				insn->opcode |= RS2(op->basereg);
 			}
 			break;
 
@@ -2569,8 +2569,45 @@ static size_t encode_immed_LOADI(instruction_buf* insn, operand* op, thuge hval,
 	return (isize);
 }
 
+// Extend an RI format instruction to a 32-bit constant. This needs to switch
+// the format to an R2 format.
+
+static size_t extend_imm32(instruction_buf* insn, int64_t func, int64_t opcode, int64_t val)
+{
+	size_t isize;
+
+	isize = 8;
+	insn->opcode &= -128LL;	// clear opcode field
+	insn->opcode |= opcode & 0x7fLL;	// ToDo: fix this for precision
+	insn->opcode |= ((func & 0x7fLL) << 25LL);	// Convert to R2 format
+	insn->opcode |= (1LL << 22LL);	// set 'x' bit
+	insn->opcode |= (val << 32LL);	// add in constant
+	return (isize);
+}
+
+// Extend an RI format instruction to a 64-bit constant. This needs to switch
+// the format to an R2 format.
+
+static size_t extend_imm64(instruction_buf* insn, int64_t func, int64_t opcode, int64_t val)
+{
+	size_t isize;
+
+	isize = 12;
+	insn->opcode &= -128LL;	// clear opcode field
+	insn->opcode |= opcode & 0x7fLL;	// ToDo: fix this for precision
+	insn->opcode |= ((func & 0x7fLL) << 25LL);	// Convert to R2 format
+	insn->opcode |= (1LL << 22LL);	// set 'x' bit
+	insn->opcode |= (1LL << 17LL);	// set 'o' bit
+	insn->opcode |= (val << 32LL);	// add in constant low
+	insn->opcodeH = ((val >> 32LL) & 0xffffffffLL);	// add in constant high
+	return (isize);
+}
+
 // Encode a typical root opcode immediate mode
 // ADDI Rt,Ra,$12345678
+// 32 and 64-bit constants are supported by converting the RI format to an R2
+// format which has bits indicating 32 and 64-bit constants. Fortunately there
+// are only a handful of instructions that need to be converted.
 
 static size_t encode_immed_RI(instruction_buf* insn, thuge hval, int i, taddr pc, section* sec, instruction *ip)
 {
@@ -2578,6 +2615,8 @@ static size_t encode_immed_RI(instruction_buf* insn, thuge hval, int i, taddr pc
 	size_t isize = insn->opcode_size;
 	int64_t sc;
 	int64_t reg = (insn->opcode >> 7LL) & 0x7fLL;
+	int64_t opcode = insn->opcode & 0x7fLL;
+	int64_t func = (insn->opcode >> 25LL) & 0x7fLL;
 	int is_s = 0;
 
 //	if ((insn->opcode & 0x3FLL)==0x4LL)
@@ -2594,7 +2633,50 @@ static size_t encode_immed_RI(instruction_buf* insn, thuge hval, int i, taddr pc
 				if (((insn->opcode >> 2LL) & 0x7f)==7LL)	// CSR
 					insn->opcode = insn->opcode | ((hval.lo & 0x3fffLL) << 23LL);
 				else {
-					insn->opcode = insn->opcode | ((hval.lo & 0x1fffLL) << 17LL);
+					if (!is_nbit(hval,32)) {
+						switch((int)opcode) {
+						case 4:	return(extend_imm64(insn, 4LL, 107LL, hval.lo));
+						case 5:	return (extend_imm64(insn, 5LL, 107LL, hval.lo));
+						case 6:	return (extend_imm64(insn, 16LL, 107LL, hval.lo));
+						case 8:	return (extend_imm64(insn, 0LL, 107LL, hval.lo));
+						case 9:	return (extend_imm64(insn, 1LL, 107LL, hval.lo));
+						case 10:	return (extend_imm64(insn, 2LL, 107LL, hval.lo));
+						case 11:	return (extend_imm64(insn, 3LL, 107LL, hval.lo));
+						case 13:	return (extend_imm64(insn, 17LL, 107LL, hval.lo));
+						case 14:	return (extend_imm64(insn, 19LL, 107LL, hval.lo));
+						case 19:	return (extend_imm64(insn, 6LL, 107LL, hval.lo));
+						case 21:	return (extend_imm64(insn, 20LL, 107LL, hval.lo));
+						// was is already an R2 format?
+						case 104:
+						case 105:
+						case 106:
+						case 107:
+								return (extend_imm64(insn, func, opcode, hval.lo));
+						}
+					}
+					else if (!is_nbit(hval,13)) {
+						switch((int)opcode) {
+						case 4:	return (extend_imm32(insn, 4LL, 107LL, hval.lo));
+						case 5:	return (extend_imm32(insn, 5LL, 107LL, hval.lo));
+						case 6:	return (extend_imm32(insn, 16LL, 107LL, hval.lo));
+						case 8:	return (extend_imm32(insn, 0LL, 107LL, hval.lo));
+						case 9:	return (extend_imm32(insn, 1LL, 107LL, hval.lo));
+						case 10:	return (extend_imm32(insn, 2LL, 107LL, hval.lo));
+						case 11:	return (extend_imm32(insn, 3LL, 107LL, hval.lo));
+						case 13:	return (extend_imm32(insn, 17LL, 107LL, hval.lo));
+						case 14:	return (extend_imm32(insn, 19LL, 107LL, hval.lo));
+						case 19:	return (extend_imm32(insn, 6LL, 107LL, hval.lo));
+						case 21:	return (extend_imm32(insn, 20LL, 107LL, hval.lo));
+						// was is already an R2 format?
+						case 104:
+						case 105:
+						case 106:
+						case 107:
+								return (extend_imm64(insn, func, opcode, hval.lo));
+						}
+					}
+					else
+						insn->opcode = insn->opcode | ((hval.lo & 0x1fffLL) << 17LL);
 				}
 			}
 		}
@@ -2776,7 +2858,7 @@ static size_t encode_immed (
 			return (isize);
 		case J4:
 			if (insn)
-				insn->opcode = insn->opcode | (((val.lo >> 2LL) & 0xfffffLL) << 12LL);
+				insn->opcode = insn->opcode | (((val.lo >> 1LL) & 0x1ffffffLL) << 7LL);
 			break;
 		case RI:
 			isize = encode_immed_RI(insn, val, i, pc, sec, ip);
@@ -2787,13 +2869,12 @@ static size_t encode_immed (
 		case DIRECT:
 			isize = encode_direct(ip, insn, op, hval, constexpr, i);
 			return (isize);
-		default:
-		if (mnemo->ext.format==SI) {
+		case SI:
 			if (insn)
-				insn->opcode = insn->opcode | ((val.lo & 0x7fLL) << 30LL);
+				insn->opcode = insn->opcode | ((val.lo & 0x3fLL) << 17LL);
 			return(isize);
-		}
-		else if (mnemo->ext.format==ATOM) {
+		default:
+		if (mnemo->ext.format==ATOM) {
 			if (insn)
 				insn->opcode = insn->opcode | ((val.lo & 0xffffffLL) << 7LL);
 		}
@@ -2869,7 +2950,7 @@ static size_t encode_immed (
 
 		else if (mnemo->ext.format==J2) {
 			if (insn)
-				insn->opcode = insn->opcode | ((((val.lo) >> 2LL) & 0xfffffLL) << 12LL);
+				insn->opcode = insn->opcode | ((((val.lo) >> 1LL) & 0xfffffLL) << 12LL);
 		}
 		else if (mnemo->ext.format==ENTER) {
 			isize = 4;
@@ -2944,13 +3025,16 @@ static size_t encode_immed (
 		case LOADI:
 			isize = encode_immed_LOADI(insn, op, val, i, pc, sec, ip);
 			return(isize);
-		default:
-		if (mnemo->ext.format==SI) {
+		case SI:
 			if (insn)
-				insn->opcode = insn->opcode | ((val.lo & 0x7fLL) << 30LL);
+				insn->opcode = insn->opcode | ((val.lo & 0x3fLL) << 17LL);
+			return(isize);
+		case J4:
+			if (insn)
+				insn->opcode = insn->opcode | (((val.lo >> 1LL) & 0x1ffffffLL) << 7LL);
 			return (isize);
-		}
-		else if (mnemo->ext.format==ATOM) {
+		default:
+		if (mnemo->ext.format==ATOM) {
 			if (insn)
 				insn->opcode = insn->opcode | ((val.lo & 0xffffffLL) << 7LL);
 		}
@@ -2993,11 +3077,7 @@ static size_t encode_immed (
 		}
 		else if (mnemo->ext.format==J2) {
 			if (insn)
-				insn->opcode = insn->opcode | ((((val.lo)>>2LL) & 0xfffffLL) << 12LL);
-		}
-		else if (mnemo->ext.format==J4) {
-			if (insn)
-				insn->opcode = insn->opcode | (((val.lo >> 2LL) & 0xfffffLL) << 12LL);
+				insn->opcode = insn->opcode | ((((val.lo)>>1LL) & 0xfffffLL) << 12LL);
 		}
 		else if (mnemo->ext.format==R2) {
 			if (mnemo->ext.opcode==0x5D) {	// SLLH
@@ -3114,19 +3194,19 @@ static size_t encode_branch_B(instruction_buf* insn, operand* op, int constexpr,
 
 		case 2:
 			hg = huge_from_int(val);
-			if (!is_nbit(hg,34))
+			if (!is_nbit(hg,33))
 				cpu_error(20,val);	/* branch out of range */
 	  	if (insn) {
 				if (op->dispsz == DISP8) {
 					isize = 4;
- 					insn->opcode |= (((val >> 2LL) & 0x3fLL) << 22LL) | 0x80000000LL;
+ 					insn->opcode |= (((val >> 1LL) & 0x3fLL) << 22LL) | 0x80000000LL;
  				}
  				// Switch to long format branches.
  				else {
  					isize = 8;
  					op->dispsz = DISP32;
  					insn->opcode |= (32LL << 22LL) | 0x80000000LL;
- 					insn->opcode |= (((val >> 2LL) & 0xffffffffLL) << 32LL);
+ 					insn->opcode |= (((val >> 1LL) & 0xffffffffLL) << 32LL);
  				}
   		}
 			break;
@@ -3152,9 +3232,9 @@ static size_t encode_branch_BL2(instruction_buf* insn, operand* op, int64_t val,
 	if (op->type == OP_IMM) {
 		if (insn) {
 			switch(i) {
-			case 1:
-				if (is_nbit(hval,27)) {
-  				tgt = (((val >> 2LL) & 0x7ffffffLL) << 12LL);
+			case 0:
+				if (is_nbit(hval,26)) {
+  				tgt = (((val >> 1LL) & 0x1ffffffLL) << 7LL);
   				insn->opcode |= tgt;
   			}
   			else 
@@ -3175,7 +3255,7 @@ static int encode_J2(instruction_buf* insn, operand* op, int64_t val, int i, int
   if (op->type==OP_IMM) {
   	if (insn) {
   		uint64_t tgt;
- 			tgt = (((val >> 2LL) & 0xfffffLL) << 12LL);
+ 			tgt = (((val >> 1LL) & 0xfffffLL) << 12LL);
 	  	if (!is_nbit(hg,22LL)) {
 	  		h2 = hshra(hg,22);
 	  		insn->opcode = ((insn->opcode | tgt) << 32LL) | 0x3f | (h2.lo & 0x1ffffff) << 7LL;
@@ -3209,12 +3289,12 @@ static int encode_J4(instruction_buf* insn, operand* op, int64_t val, int i, int
   		uint64_t tgt;
   		//*insn |= CA(mnemo->ext.format==B2 ? 0x7 : 0x0);
     	//tgt = ((val & 0xffffffLL) << 24LL) | (2LL << 22LL);
-	  	if (!is_nbit(hg,22LL)) {
-	  		h2 = hdiv(hg,huge_from_int(0x200000LL));
-	  		*isize = insn->pfxb.size + 4;
+	  	if (!is_nbit(hg,26LL))
+	  	{
+	  		cpu_error(20,val); // error
 	  	}
 	  	else {
- 				tgt = (((val >> 2LL) & 0xfffffLL) << 12LL);
+ 				tgt = (((val >> 1LL) & 0x1ffffffLL) << 7LL);
   			insn->opcode |= tgt;
   		}
   	}
@@ -3252,7 +3332,7 @@ static int encode_branch(instruction_buf* insn, mnemonic* mnemo, operand* op, in
   	return (1);
 
 	case B2:
-		*isize = encode_branch_BL2(insn, op, val, i+1);
+		*isize = encode_branch_BL2(insn, op, val, i);
   	return (1);
 
 	case BZ:
@@ -3699,9 +3779,8 @@ static int is_branch_target_oper(mnemonic *mnemo, int i, int* opt)
 		}
 		return (0);
 	case B2:
-		return (i==0);
 	case BL2:
-		return (i==1 || i==2);
+		return (i==0);
 	}
 	return (0);
 }
