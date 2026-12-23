@@ -250,7 +250,7 @@ always_ff @(posedge clk)
 if (en) begin
 	for (n1 = 0; n1 < MWIDTH; n1 = n1 + 1)
 		if (pg_ext.pr[n1].op.uop.ip==64'd0)
-			$finish;
+			;//$finish;
 	for (n1 = 0; n1 < MWIDTH; n1 = n1 + 1)
 	for (n2 = 0; n2 < MICROOPS_PER_INSTR; n2 = n2 + 1)
 		if (uop[n1][n2].ip==64'd0)

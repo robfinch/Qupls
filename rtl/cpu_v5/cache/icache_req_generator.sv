@@ -41,7 +41,7 @@ import wishbone_pkg::*;
 import cache_pkg::*;
 
 module icache_req_generator(rst, clk, hit, tlb_v, miss_v, miss_vadr, miss_padr,
-	wbm_req, ack_i, vtags, ptags, ack);
+	read2, wbm_req, ack_i, vtags, ptags, ack);
 parameter CORENO = 6'd1;
 parameter CHANNEL = 6'd0;
 parameter WAIT = 6'd6;
@@ -52,6 +52,7 @@ input tlb_v;
 input miss_v;
 input cpu_types_pkg::virtual_address_t miss_vadr;
 input cpu_types_pkg::physical_address_t miss_padr;
+input read2;
 output wb_cmd_request256_t wbm_req;
 input ack_i;
 output cpu_types_pkg::virtual_address_t [15:0] vtags;
@@ -70,7 +71,8 @@ cpu_types_pkg::address_t madr, vadr, padr;
 wire cd_miss_vadr;
 reg [7:0] lfsr_cnt;
 wire [16:0] lfsr_o;
-reg [1:0] tid;
+reg [1:0] tid,tidlo;
+reg read_two_lines;
 
 lfsr17 #(.WID(17)) ulfsr1
 (
@@ -97,9 +99,11 @@ if (rst) begin
 	foreach (vtags[n1])
 		ptags[n1] <= {$bits(physical_address_t){1'b0}};
 	tid <= 4'd0;
+	tidlo <= 2'd0;
 	madr <= {$bits(wb_address_t){1'b0}};
 	padr <= {$bits(wb_address_t){1'b0}};
 	vadr <= {$bits(wb_address_t){1'b0}};
+	read_two_lines <= FALSE;
 end
 else begin
 	case(req_state)
@@ -125,13 +129,15 @@ else begin
 				req_state <= WAIT4MISS;
 			lfsr_cnt <= lfsr_cnt + 2'd1;
 			tid <= 4'h0;
+			tidlo <= 2'd0;
+			read_two_lines <= FALSE;
 		end
 	WAIT4MISS:
 		if (!hit & tlb_v & !cd_miss_vadr & miss_v) begin
 			wbm_req.tid.core = CORENO;
 			wbm_req.tid.channel = CHANNEL;			
 			wbm_req.tid.tranid <= {tid,2'd0};
-			wbm_req.blen <= 6'd1;
+			wbm_req.blen <= read2 ? 6'd3 : 6'd1;
 			wbm_req.cti <= wishbone_pkg::FIXED;
 			wbm_req.cyc <= 1'b0;
 			wbm_req.stb <= 1'b0;
@@ -145,6 +151,8 @@ else begin
 			vadr <= {miss_vadr[$bits(wb_address_t)-1:cache_pkg::ICacheTagLoBit],{cache_pkg::ICacheTagLoBit{1'h0}}};
 			padr <= {miss_padr[$bits(wb_address_t)-1:cache_pkg::ICacheTagLoBit],{cache_pkg::ICacheTagLoBit{1'h0}}};
 			madr <= {miss_vadr[$bits(wb_address_t)-1:cache_pkg::ICacheTagLoBit],{cache_pkg::ICacheTagLoBit{1'h0}}};
+			tidlo <= 2'd0;
+			read_two_lines <= read2;
 			req_state <= STATE2;
 		end
 	STATE2:
@@ -160,12 +168,14 @@ else begin
 				req_state <= STATE3a;
 			end
 		end
+	// Wait for NACK and increment address.
 	STATE3a:
 		if (!ack_i) begin
-			wbm_req.tid.tranid <= {tid,2'd1};
-			wbm_req.adr <= padr + 6'd32;
-			vtags[{tid,2'd1}] <= madr + 6'd32;
-			ptags[{tid,2'd1}] <= padr + 6'd32;
+			wbm_req.tid.tranid <= {tid,tidlo+2'd1};
+			wbm_req.adr <= wbm_req.adr + 6'd32;
+			vtags[{tid,tidlo+2'd1}] <= vtags[{tid,tidlo}] + 6'd32;
+			ptags[{tid,tidlo+2'd1}] <= ptags[{tid,tidlo}] + 6'd32;
+			tidlo <= tidlo + 2'd1;
 			req_state <= STATE4;
 		end
 	STATE4:
@@ -233,23 +243,35 @@ else begin
 	WAIT_ACK:
 		begin
 			if (ack_i) begin
-				wbm_req.cyc <= 1'b0;
+				wbm_req.cyc <= read_two_lines;
 				wbm_req.stb <= 1'b0;
 				req_state <= WAIT_UPD1;
 			end
 		end
 	WAIT_UPD1:
 		begin
-			tBusClear();
+			if (!read_two_lines)
+				tBusClear();
 			if (!ack_i)
 				req_state <= WAIT_UPD2;
 		end
 	WAIT_UPD2:
 		begin
-			tid <= tid + 2'd1;
-			if (&tid)
-				tid <= 2'd0;
-			req_state <= WAIT4MISS;
+			if (read_two_lines) begin
+				read_two_lines <= FALSE;
+				wbm_req.tid.tranid <= {tid,tidlo+2'd1};
+				wbm_req.adr <= wbm_req.adr + 6'd32;
+				vtags[{tid,tidlo+2'd1}] <= vtags[{tid,tidlo}] + 6'd32;
+				ptags[{tid,tidlo+2'd1}] <= ptags[{tid,tidlo}] + 6'd32;
+				tidlo <= tidlo + 2'd1;
+				req_state <= STATE2;
+			end
+			else begin
+				tid <= tid + 2'd1;
+				if (&tid)
+					tid <= 2'd0;
+				req_state <= WAIT4MISS;
+			end
 		end
 	default:
 		req_state <= RESET;

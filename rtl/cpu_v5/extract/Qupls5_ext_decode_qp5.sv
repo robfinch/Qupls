@@ -44,10 +44,12 @@
 import const_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_ext_decode_qp5(ip, instr, bsr, jsr, bra, jmp, bcc, rtd, nop,
-	bsr_tgt, jsr_tgt, bcc_tgt, sys, sys_tgt, smij_tgt, bcc_reg, smij);
+module Qupls5_ext_decode_qp5(ip, instr, overhang, bsr, jsr, bra, jmp, bcc, rtd,
+  nop, bsr_tgt, jsr_tgt, bcc_tgt, sys, sys_tgt, smij_tgt, bcc_reg, smij);
+parameter MWIDTH = Qupls5_pkg::MWIDTH;
 input Qupls5_pkg::pc_address_ex_t ip;
-input [31:0] instr;
+input Qupls5_pkg::micro_op_t instr;
+input [63:0] overhang;
 output reg bsr;
 output reg jsr;
 output reg bra;
@@ -79,26 +81,32 @@ always_comb bcc_reg = FALSE;
 // value. If so, the address cannot be predicted at this stage. It will
 // need to wait until it resolves.
 always_comb
-	case(instr[6:0])
+	case(instr.opcode)
 	Qupls5_pkg::OP_BCC,
 	Qupls5_pkg::OP_BCCU,
 	Qupls5_pkg::OP_MBCC,
 	Qupls5_pkg::OP_FBCC:
-		bcc = instr[31];	// Constant or register value?
+		bcc = instr.ms[2];	// Constant or register value?
 	default:
 		bcc = FALSE;
 	endcase
-always_comb rtd = instr[6:0]==Qupls5_pkg::OP_CAP && instr[31:25]==Qupls5_pkg::CAP_RET;
+always_comb rtd = instr.opcode==Qupls5_pkg::OP_CAP && instr.func==Qupls5_pkg::CAP_RET;
 // To compute the virtual address the offset is added to the base, so it needs
 // to be subtracted off when set.
-always_comb begin bsr_tgt = ip; bsr_tgt.cap.offset = ip.cap.offset + {{42{instr[31]}},instr[31:12],2'b0} - ip.cap.base; end
-always_comb begin jsr_tgt = ip; jsr_tgt.cap.offset = {{42{instr[31]}},instr[31:12],2'b0} - ip.cap.base; end
-always_comb begin bcc_tgt = ip; bcc_tgt.cap.offset = ip.cap.offset + {{54{instr[28]}},instr[28:22],instr[11],2'b0} - ip.cap.base; end
+always_comb begin bsr_tgt = ip; bsr_tgt.cap.offset = ip.cap.offset + instr.imm - ip.cap.base; end
+always_comb begin jsr_tgt = ip; jsr_tgt.cap.offset = instr.imm - ip.cap.base; end
+always_comb begin
+	bcc_tgt = ip; 
+	if (instr.x)
+		bcc_tgt.cap.offset = ip.cap.offset + {{31{overhang[31]}},overhang[31:0],1'd0} - ip.cap.base;
+	else
+		bcc_tgt.cap.offset = ip.cap.offset + {{55{instr[28]}},instr[28:22],instr[11],1'b0} - ip.cap.base;
+end
 always_comb begin sys_tgt = ip; sys_tgt.cap.offset = Qupls5_pkg::SYSCALL_VECT - ip.cap.base; end
 // Compute smij index and round up to next tetra.
 always_comb begin
-	smij_index = instr[22:17] * {4'd1 + instr[25:23]} + 10'd3;
-	smij_index[1:0] = 2'b00;
+	smij_index = instr.imm[5:0] * {4'd1 + instr.imm[7:6]} + 10'd3;
+	smij_index[0] = 1'b0;
 end
 always_comb begin smij_tgt = ip; smij_tgt.cap.offset = ip.cap.offset + smij_index - ip.cap.base; end
 	

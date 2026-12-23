@@ -86,7 +86,7 @@ localparam SUPPORT_TLBLVL2	= 1'b0;
 // =============================================================================
 // Set the following localparam to one to serialize operation of the CPU.
 // Meant for debugging purposes.
-localparam SERIALIZE = 0;
+localparam SERIALIZE = 1;
 
 // Set the following localparam to disable invocation of the single step
 // routine. Meant for debugging purposes.

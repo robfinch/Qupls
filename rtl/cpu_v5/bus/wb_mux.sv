@@ -28,11 +28,11 @@ always_comb
 	end
 
 always_comb
-	holdn = req_cyc & req_grant1;
+	holdn = req_cyc & req_grant;
 always_comb
-	hold = |holdn;
+	hold = |holdn | resp_i.ack;
 always_comb
-	lock = lockn[req_grant_enc1];
+	lock = lockn[req_grant_enc];
 
 RoundRobinArbiter #(
   .NumRequests(NPORT)

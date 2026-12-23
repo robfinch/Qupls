@@ -41,7 +41,7 @@ import Qupls5_pkg::*;
 
 module Qupls5_set_reg_valid(rst, clk, en, restore, bo_wr, bo_nreg,
 	wrport_v, wrport_Rt, wr, prn,
-	regvalid_ram, reg_valid);
+	regvalid_ram, reg_valid, stall);
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 input rst;
 input clk;
@@ -55,6 +55,7 @@ input [MWIDTH-1:0] wr;
 input pregno_t [MWIDTH-1:0] prn;
 input [PREGS-1:0] regvalid_ram;
 output reg [PREGS-1:0] reg_valid;
+output reg stall;
 
 integer n14;
 wire [3:0] wrport_v2;
@@ -67,8 +68,10 @@ delay2 #(4) udly1 (.clk(clk), .ce(1'b1), .i(wrport_v), .o(wrport_v2));
 delay2 #($bits(pregno_t)*4) udly2 (.clk(clk), .ce(1'b1), .i(wrport_Rt), .o(wrport_Rt2));
 
 always_ff @(posedge clk)
-if (rst)
+if (rst) begin
 	reg_valid <= {Qupls5_pkg::PREGS{1'b1}};
+	stall <= FALSE;
+end
 else begin
 
 `ifndef SYNTHESIS
@@ -90,19 +93,17 @@ else begin
 		// If there is a ready result from the execute stage, the register file is
 		// updated, so mark the register valid.
 		foreach (wrport_v2[n14])
-			if (wrport_v2[n14])
+			if (wrport_v2[n14]) begin
 				reg_valid[wrport_Rt2[n14]] <= VAL;
+			end
 
 		// If the instruction targets a physical register, mark it invalid.
 		// Note that prn and wrport_Rt in theory cannot be the same register.
 		if (en) begin
 			foreach (wr[n14]) begin
-				if (wr[n14])
-					reg_valid[prn[n14]] <= INV;
-				if (prn[n14]==10'd8) begin
-					$display("8 inv");
-					$finish;
-				end
+				if (wr[n14]) begin
+                    reg_valid[prn[n14]] <= INV;
+                end
 			end
 		end
 		

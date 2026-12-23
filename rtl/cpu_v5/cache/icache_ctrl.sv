@@ -40,7 +40,7 @@ import wishbone_pkg::*;
 import cpu_types_pkg::*;
 import cache_pkg::*;
 
-module icache_ctrl(rst, clk, wbm_req, wbm_resp, ftam_full,
+module icache_ctrl(rst, clk, wbm_req, wbm_resp, ftam_full, read2,
 	hit, tlb_v, miss_v, miss_vadr, miss_padr, miss_asid, port, port_o,
 	wr_ic, way, line_o, snoop_adr, snoop_v, snoop_tid);
 parameter WAYS = 4;
@@ -52,6 +52,7 @@ input clk;
 output wb_cmd_request256_t wbm_req;
 input wb_cmd_response256_t wbm_resp;
 input ftam_full;
+input read2;
 input hit;
 input tlb_v;
 input miss_v;
@@ -89,6 +90,7 @@ icrq1
 	.miss_v(miss_v),
 	.miss_vadr(miss_vadr),
 	.miss_padr(miss_padr),
+	.read2(read2),
 	.wbm_req(wbm_req),
 	.ack_i(wbm_resp.ack && wbm_resp.err!=wishbone_pkg::IRQ),
 	.vtags(vtags),

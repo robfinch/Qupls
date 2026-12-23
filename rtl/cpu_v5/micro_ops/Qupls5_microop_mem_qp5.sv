@@ -765,7 +765,7 @@ begin
 	kk = 0;
 	// Prevent a latch during synthesis. The timing of the non-blocking assign
 	// seems to cause issues during SIM.
-`ifdef SYNTHESIS
+//`ifdef SYNTHESIS
 	for (n1 = 0; n1 < $size(next_uop); n1 = n1 + 1) begin
 		next_uop[n1] = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 		next_uop[n1].lead = n1==0;
@@ -774,7 +774,7 @@ begin
 		next_uop[n1].v = VAL;
 		next_uop[n1].ip = instr.ip;
 	end
-`endif
+//`endif
 	next_uop[0].v = VAL;
 	case(ir.opcode)
 	Qupls5_pkg::OP_BRK:

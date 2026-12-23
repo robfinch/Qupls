@@ -1,6 +1,6 @@
 // ============================================================================
 //        __
-//   \\__/ o\    (C) 2025  Robert Finch, Waterloo
+//   \\__/ o\    (C) 2025-2026  Robert Finch, Waterloo
 //    \  __ /    All rights reserved.
 //     \/_//     robfinch<remove>@finitron.ca
 //       ||
@@ -60,14 +60,14 @@ input cache_tag_t [WAYS-1:0] ptags;
 input snoop_v;
 input wishbone_pkg::wb_tranid_t snoop_tid;
 input cpu_types_pkg::address_t snoop_adr;
-output reg [LINES-1:0] valid [0:WAYS-1];
+output reg [LINES-1:0] valid [WAYS-1:0];
 
 integer g;
 
 always_ff @(posedge clk)
 if (rst) begin
 	foreach (valid[g])
-		valid[g] <= 'd0;
+		valid[g] <= {LINES{1'd0}};
 end
 else begin
 	if (wr)
@@ -77,7 +77,7 @@ else begin
 			if (invline)
 				valid[g][line.vtag[HIBIT:LOBIT]] <= 1'b0;
 			else if (invall)
-				valid[g] <= 'd0;
+				valid[g] <= {LINES{1'd0}};
 		end
 	end
 	// Two different virtual addresses pointing to the same physical address will

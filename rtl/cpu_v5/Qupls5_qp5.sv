@@ -900,7 +900,7 @@ Qupls5_pkg::rob_bitmask_t err_mask;
 reg ERC = 1'b0;
 wire [39:0] icache_cnt;
 wire [39:0] iact_cnt;
-wire ihito,ihit,ic_dhit;
+wire ihito,ihit,ic_dhit,ihit2;
 wire alt_ihit;
 wire pe_bsdone;
 reg [4:0] vl;
@@ -1553,6 +1553,7 @@ wire [XSTREAMS*THREADS-1:0] buffered_streams;
 wire next_is_buffered;
 Qupls5_pkg::dep_stream_t [XSTREAMS-1:0] dep_stream;
 cpu_types_pkg::pc_stream_t next_act_stream;
+wire read2;
 
 // Choose a stream of execution. Give precedence to streams that have
 // buffered cache lines.
@@ -1583,8 +1584,9 @@ uic1
 	.ip_asid(asid[pcs[fet_stream].stream.thread]),
 //	.ip(pc),
 	.ip_o(icpc),
-	.ihit_o(ihito),
-	.ihit(ihit),
+	.ihit0(ihit),
+	.ihit1(ihito),
+	.ihit2(ihit2),
 	.ic_line_lo_o(ic_line_lo),
 	.ic_line_hi_o(ic_line_hi),
 	.ic_valid(ic_valid),
@@ -1594,6 +1596,7 @@ uic1
 	.ic_line_i(ic_line_o),
 	.wway(ic_wway),
 	.wr_ic(wr_ic),
+	.read2(read2),
 	.dp(icdp),
 	.dhit_o(ic_dhit),
 	.dc_line_o(ic_dline),
@@ -1657,6 +1660,7 @@ icctrl1
 	.miss_padr(pc_tlb_res),
 	.miss_asid(tlb_pc_entry.asid),
 	.wr_ic(wr_ic),
+	.read2(read2),
 	.way(ic_wway),
 	.line_o(ic_line_o),
 	.snoop_adr(snoop_adr),
@@ -2145,7 +2149,7 @@ always_comb pc0 = pcs[fet_stream];
 // -----------------------------------------------------------------------------
 
 wire flush_fet;
-Qupls5_pkg::pc_address_ex_t misspc_fet, prev_ip;
+Qupls5_pkg::pc_address_ex_t misspc_fet, prev_ip, prev2_ip;
 wire [1023:0] ic_line_fet;
 pc_address_t ic_hwipc, hwipc_fet;
 wire micro_machine_active_fet;
@@ -2180,6 +2184,22 @@ else begin
 	if (advance_pipeline)
 		prev_ip <= pc;
 end
+always_ff @(posedge clk)
+if (rst) begin
+	prev2_ip <= Qupls5_pkg::fnRstIP();
+	/*
+	prev_ip.stream <= 7'd1;
+	prev_ip.cap.offset <= Qupls5_pkg::RSTPC;
+	prev_ip.cap.top <= 65'h10000000000000000;
+	prev_ip.cap.base <= 64'd0;
+	prev_ip.cap.perms <= 24'hFFFFFF;
+	prev_ip.cap.otype <= 24'hFFFFFF;
+	*/
+end
+else begin
+	if (advance_pipeline)
+		prev2_ip <= prev_ip;
+end
 
 pregno_t pred_reg;
 
@@ -2206,6 +2226,7 @@ Qupls5_instruction_buffer uib1
 	.buffered_streams(buffered_streams)
 );
 */
+wire [63:0] ic_ip_lo, ic_ip_hi;
 assign ic_line = {ic_line_hi.data,ic_line_lo.data};
 assign ic_ip_lo = ic_line_lo.vtag;
 assign ic_ip_hi = ic_line_hi.vtag;
@@ -2216,7 +2237,7 @@ Qupls5_pipeline_fet_qp5 ufet1
 (
 	.rst(~rstcnt[9]),
 	.clk(clk),
-	.ihit(ihit&ihito),//is_buffered),
+	.ihit(ihit2),//is_buffered),
 	.irq_in_ic(irq_in_ic),
 	.irq_ic(irq_ic),
 	.irq_in_fet(irq_in_fet),
@@ -2226,7 +2247,7 @@ Qupls5_pipeline_fet_qp5 ufet1
 	.en(advance_pipeline),
 	.uop_num_ic(uop_num_ic),
 	.uop_num_fet(uop_num_fet),
-	.pc_i(prev_ip),//pc_fet),
+	.pc_i(icpc),//pc_fet),
 	.misspc(misspc),
 	.misspc_fet(misspc_fet),
 	.ic_carry_mod(ic_carry_mod),
@@ -2239,7 +2260,7 @@ Qupls5_pipeline_fet_qp5 ufet1
 	.ip_hi_i(ic_ip_hi),
 	.ip_lo_o(fet_ip_lo),
 	.ip_hi_o(fet_ip_hi),
-	.stomp_fet(stomp_fet),
+	.stomp_fet(1'b0),//stomp_fet),
 	.kept_stream(kept_stream),
 	.inject_cl(1'b0),
 	.ic_line_i(ic_line),
@@ -2308,7 +2329,7 @@ Qupls5_pipeline_ext_qp5 #(.MWIDTH(MWIDTH)) uiext1
 	.uop_num_ext(uop_num_ext),
 	.carry_mod_fet(carry_mod_fet),
 	.kept_stream(kept_stream),
-	.stomp_ext(stomp_ext),/*icnop||brtgtv||fetch_new_block_x*/
+	.stomp_ext(1'b0),//stomp_ext),/*icnop||brtgtv||fetch_new_block_x*/
 	.nop_o(exti_nop),
 //	.nmi_i(pe_nmi),
 	.irq_sn_fet(irq_sn_fet),
@@ -2392,10 +2413,10 @@ umot1
 	.branch_resolved(branch_resolved),
 	.live_stream(live_stream),
 	.pc_mot(pc_mot),
-	.stomp_trn(stomp_trn),
-	.stomp_moq1(stomp_moq1),
-	.stomp_moq2(stomp_moq2),
-	.stomp_mot(stomp_mot),
+	.stomp_trn(1'b0),//stomp_trn),
+	.stomp_moq1(1'b0),//stomp_moq1),
+	.stomp_moq2(1'b0),//stomp_moq2),
+	.stomp_mot(1'b0),//stomp_mot),
 	.cline_ext(cline_ext),
 	.cline_mot(cline_mot),
 	.pc_fet(pc0_fet),
@@ -2440,8 +2461,8 @@ udecstg1
 	.freevals(freevals),
 	.bo_wr(bo_wr),
 	.bo_preg(bo_preg),
-	.stomp_dec(stomp_dec),
-	.stomp_ext(stomp_ext),
+	.stomp_dec(1'b0),//stomp_dec),
+	.stomp_ext(1'b0),//stomp_ext),
 	.live_stream(live_stream),
 	.kept_stream(kept_stream),
 	.pg_mot(pg_mot),
@@ -2961,8 +2982,8 @@ Qupls5_pipeline_ren #(.MWIDTH(MWIDTH)) uren1
 	.restore(restore),
 	.tail0(tails[0]),
 	.rob(rob),
-	.stomp_dec(stomp_dec),
-	.stomp_ren(stomp_ren),
+	.stomp_dec(1'b0),//stomp_dec),
+	.stomp_ren(1'b0),//stomp_ren),
 	.live_stream(live_stream),
 	.avail_reg(ns_avail),
 	.branch_resolved(fcu_branch_resolved),
@@ -8177,8 +8198,11 @@ always_ff @(posedge clk) begin: clock_n_debug
 	$display("TIME %0d", $time);
 	$display("Instruction sequence");
 	$display("--------------------");
-	$write("FET: %c%h.%h.%h", stomp_fet?"S":"-",pc.stream.thread,pc.stream.stream, pc.cap.offset);
+	$display("CAC:  %h.%h.%h", pc.stream.thread,pc.stream.stream, pc.cap.offset);
+	$write("FETI: %c%h.%h.%h", stomp_fet?"S":"-",icpc.stream.thread,icpc.stream.stream, icpc.cap.offset);
 	$display("   cache line: %x", ic_line[1023:0]);
+	$write("FETO: %c%h.%h.%h", stomp_fet?"S":"-",pc0_fet.stream.thread,pc0_fet.stream.stream, pc0_fet.cap.offset);
+	$display("   cache line: %x", ic_line_fet[1023:0]);
 	$write("EXT  %c", stomp_ext?"S":"-"); tWriteIP(pg_ext.pr[0].op.uop);
 	$display("  0:%h  1:%h  2:%h  3:%h", pg_ext.pr[0].op.uop, pg_ext.pr[1].op.uop, pg_ext.pr[2].op.uop, pg_ext.pr[3].op.uop);
 	$write("TRN  %c", stomp_trn?"S":"-"); tWriteIP(pg_trn.pr[0].op.uop); $display(" ");
@@ -8192,7 +8216,7 @@ always_ff @(posedge clk) begin: clock_n_debug
 	$display("  0:%h  1:%h  2:%h  3:%h", pg_ren.pr[0].op.uop, pg_ren.pr[1].op.uop, pg_ren.pr[2].op.uop, pg_ren.pr[3].op.uop);
 	$display("----- Fetch ----- %s", stomp_fet ? stompstr : no_stompstr);
 	$display("i$ pc input:  %h.%h.%h", pcs[fet_stream].stream.thread,pcs[fet_stream].stream.stream,fnUcGetAddress(pcs[fet_stream].cap));
-	$display("i$ pc output: %h %s #", fnUcGetAddress(pc.cap), ihito ? "ihit" : "    ");
+	$display("i$ pc output: %h %s #", fnUcGetAddress(pc.cap), ihit ? "ihit" : "    ");
 	$display("cache: %x", ic_line[1023:0]);
 	$display("----- Instruction Extract ----- %s", stomp_ext ? stompstr : no_stompstr);
 	$display("ip 0: %h.%h.%h  1: %h.%h.%h  2: %h.%h.%h  3: %h.%h.%h",

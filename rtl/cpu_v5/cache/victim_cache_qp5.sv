@@ -1,6 +1,6 @@
 // ============================================================================
 //        __
-//   \\__/ o\    (C) 22025  Robert Finch, Waterloo
+//   \\__/ o\    (C) 2025-2026  Robert Finch, Waterloo
 //    \  __ /    All rights reserved.
 //     \/_//     robfinch<remove>@finitron.ca
 //       ||
@@ -86,13 +86,13 @@ begin
 end
 
 always_comb
-	vce <= vcne < NVICTIM;
+	vce = vcne < NVICTIM;
 always_comb
-	vco <= vcno < NVICTIM;
+	vco = vcno < NVICTIM;
 always_comb
-	eline_o <= victim_cache[vcne];
+	eline_o = victim_cache[vcne];
 always_comb
-	oline_o <= victim_cache[vcno];
+	oline_o = victim_cache[vcno];
 
 // Used as a write index into the victim cache
 always_ff @(posedge clk)

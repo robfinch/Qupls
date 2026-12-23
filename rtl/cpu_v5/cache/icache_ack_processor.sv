@@ -53,10 +53,10 @@ output reg [LOG_WAYS-1:0] way;
 integer n;
 
 wb_tranid_t last_tid;
-reg [1:0] v [0:1];
+reg [1:0] v [0:3];
 wire [16:0] lfsr_o;
 
-ICacheLine [1:0] tran_line;
+ICacheLine [3:0] tran_line;
 
 lfsr17 #(.WID(17)) ulfsr1
 (
@@ -69,7 +69,7 @@ lfsr17 #(.WID(17)) ulfsr1
 
 always_ff @(posedge clk)
 if (rst) begin
-	for (n = 0; n < 2; n = n + 1) begin
+	for (n = 0; n < 4; n = n + 1) begin
 		v[n] <= 2'b00;
 		tran_line[n] <= {$bits(ICacheLine){1'b0}};
 	end
@@ -84,19 +84,35 @@ else begin
 			case(wbm_resp.tid.tranid[1:0])	// could be tranid[1:0]
 			2'd0:
 				begin
-					v[wbm_resp.tid.tranid[2]][0] <= 1'b1;
-					tran_line[wbm_resp.tid.tranid[2]].v[0] <= 1'b1;
-					tran_line[wbm_resp.tid.tranid[2]].vtag <= vtags[wbm_resp.tid.tranid & 13'hD] & ~64'h3f;
-					tran_line[wbm_resp.tid.tranid[2]].ptag <= ptags[wbm_resp.tid.tranid & 13'hD] & ~64'h3f;
-					tran_line[wbm_resp.tid.tranid[2]].data[ICacheBundleWidth*1-1:ICacheBundleWidth*0] <= wbm_resp.dat[ICacheBundleWidth-1:0];
+					v[wbm_resp.tid.tranid[2:1]][0] <= 1'b1;
+					tran_line[wbm_resp.tid.tranid[2:1]].v[0] <= 1'b1;
+					tran_line[wbm_resp.tid.tranid[2:1]].vtag <= vtags[wbm_resp.tid.tranid & 13'hF] & ~64'h3f;
+					tran_line[wbm_resp.tid.tranid[2:1]].ptag <= ptags[wbm_resp.tid.tranid & 13'hF] & ~64'h3f;
+					tran_line[wbm_resp.tid.tranid[2:1]].data[ICacheBundleWidth*1-1:ICacheBundleWidth*0] <= wbm_resp.dat[ICacheBundleWidth-1:0];
 				end
 			2'd1:
 				begin
-					v[wbm_resp.tid.tranid[2]][1] <= 1'b1;
-					tran_line[wbm_resp.tid.tranid[2]].v[1] <= 1'b1;
-					tran_line[wbm_resp.tid.tranid[2]].vtag <= vtags[wbm_resp.tid.tranid & 13'hD] & ~64'h3f;
-					tran_line[wbm_resp.tid.tranid[2]].ptag <= ptags[wbm_resp.tid.tranid & 13'hD] & ~64'h3f;
-					tran_line[wbm_resp.tid.tranid[2]].data[ICacheBundleWidth*2-1:ICacheBundleWidth*1] <= wbm_resp.dat[ICacheBundleWidth-1:0];
+					v[wbm_resp.tid.tranid[2:1]][1] <= 1'b1;
+					tran_line[wbm_resp.tid.tranid[2:1]].v[1] <= 1'b1;
+					tran_line[wbm_resp.tid.tranid[2:1]].vtag <= vtags[wbm_resp.tid.tranid & 13'hF] & ~64'h3f;
+					tran_line[wbm_resp.tid.tranid[2:1]].ptag <= ptags[wbm_resp.tid.tranid & 13'hF] & ~64'h3f;
+					tran_line[wbm_resp.tid.tranid[2:1]].data[ICacheBundleWidth*2-1:ICacheBundleWidth*1] <= wbm_resp.dat[ICacheBundleWidth-1:0];
+				end
+			2'd2:
+				begin
+					v[wbm_resp.tid.tranid[2:1]][0] <= 1'b1;
+					tran_line[wbm_resp.tid.tranid[2:1]].v[0] <= 1'b1;
+					tran_line[wbm_resp.tid.tranid[2:1]].vtag <= vtags[wbm_resp.tid.tranid & 13'hF] & ~64'h3f;
+					tran_line[wbm_resp.tid.tranid[2:1]].ptag <= ptags[wbm_resp.tid.tranid & 13'hF] & ~64'h3f;
+					tran_line[wbm_resp.tid.tranid[2:1]].data[ICacheBundleWidth*1-1:ICacheBundleWidth*0] <= wbm_resp.dat[ICacheBundleWidth-1:0];
+				end
+			2'd3:
+				begin
+					v[wbm_resp.tid.tranid[2:1]][1] <= 1'b1;
+					tran_line[wbm_resp.tid.tranid[2:1]].v[1] <= 1'b1;
+					tran_line[wbm_resp.tid.tranid[2:1]].vtag <= vtags[wbm_resp.tid.tranid & 13'hF] & ~64'h3f;
+					tran_line[wbm_resp.tid.tranid[2:1]].ptag <= ptags[wbm_resp.tid.tranid & 13'hF] & ~64'h3f;
+					tran_line[wbm_resp.tid.tranid[2:1]].data[ICacheBundleWidth*2-1:ICacheBundleWidth*1] <= wbm_resp.dat[ICacheBundleWidth-1:0];
 				end
 			/*
 			2'b10:
@@ -121,7 +137,7 @@ else begin
 		end
 	end
 	// Search for completely loaded cache lines. Send off to cache.
-	for (n = 0; n < 2; n = n + 1) begin
+	for (n = 0; n < 4; n = n + 1) begin
 		if (v[n]==2'b11) begin
 			v[n] <= 2'b00;
 //			tran_line[n].data <= {512{1'b1}};
@@ -134,7 +150,7 @@ if (rst)
 	wr_ic <= 1'd0;
 else begin
 	wr_ic <= 1'b0;
-	for (n = 0; n < 2; n = n + 1) begin
+	for (n = 0; n < 4; n = n + 1) begin
 		if (v[n]==2'b11)
 			wr_ic <= 1'b1;
 	end
@@ -145,7 +161,7 @@ if (rst)
 	line_o <= {$bits(ICacheLine){1'b0}};
 else begin
 	line_o <= {$bits(ICacheLine){1'b0}};
-	for (n = 0; n < 2; n = n + 1) begin
+	for (n = 0; n < 4; n = n + 1) begin
 		if (v[n]==2'b11)
 			line_o <= tran_line[n];
 	end
@@ -156,7 +172,7 @@ if (rst)
 	way <= 2'd0;
 else begin
 	way <= 2'b0;
-	for (n = 0; n < 2; n = n + 1) begin
+	for (n = 0; n < 4; n = n + 1) begin
 		if (v[n]==2'b11)
 			way <= lfsr_o[LOG_WAYS-1:0];
 	end

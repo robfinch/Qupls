@@ -217,12 +217,24 @@ default:
 		wire [4:0] ffo1 [0:NFFO-1];
 		wire [4:0] ffo2 [0:NFFO-1];
 		wire [4:0] ffo3 [0:NFFO-1];
+		integer which1,which2,which3;
 
+		always_comb
+		begin
+			which1 = ns_alloc_req[0] ? 2 : 1;
+			which2 = ns_alloc_req[0] & ns_alloc_req[1] ? 3 : ns_alloc_req[0] | ns_alloc_req[1] ? 2 : 1;
+			case({2'b0,ns_alloc_req[0]}+{2'b0,ns_alloc_req[1]}+{2'b0,ns_alloc_req[2]})
+			3'd0:	which3 = 1;
+			3'd1:	which3 = 2;
+			3'd2:	which3 = 3;
+			default:	which3 = 4;
+			endcase
+		end
 		for (g = 0; g < NFFO; g = g + 1) begin
 			find_one16 uffo0 (.which(1), .i(avail[g]), .o(ffo0[g]));
-			find_one16 uffo1 (.which(2), .i(avail[g]), .o(ffo1[g]));
-			find_one16 uffo2 (.which(3), .i(avail[g]), .o(ffo2[g]));
-			find_one16 uffo3 (.which(4), .i(avail[g]), .o(ffo3[g]));
+			find_one16 uffo1 (.which(which1), .i(avail[g]), .o(ffo1[g]));
+			find_one16 uffo2 (.which(which2), .i(avail[g]), .o(ffo2[g]));
+			find_one16 uffo3 (.which(which3), .i(avail[g]), .o(ffo3[g]));
 		end
 
 		always_comb o[0] = {aregno[0][MSB:2],ffo0[aregno[0][MSB:2]][GBIT:0]};
@@ -288,11 +300,12 @@ begin
 	if (fpush[3]) next_avail[rtags2free[3][MSB+2:GBIT+1]][rtags2free[3][GBIT:0]] = 1'b1;
 
 	// If there was a stall mark the register that were allocated as available.
+	/*
 	if (stall)
 		for (n5 = 0; n5 < 4; n5 = n5 + 1)
 			if (dstregv[n5])
 				next_avail[dstreg[n5][MSB+2:GBIT+1]][dstreg[n5][GBIT:0]] = 1'b1;
-
+	*/
 end
 
 // Freed tags cannot be reused for 3 clock cycles to allow time for logic to
@@ -309,6 +322,13 @@ begin
 	if (freevals[1]) $display("Q+ freeing reg tag: %d", tags2free[1]);
 	if (freevals[2]) $display("Q+ freeing reg tag: %d", tags2free[2]);
 	if (freevals[3]) $display("Q+ freeing reg tag: %d", tags2free[3]);
+	if (((ns_alloc_req & ~nofree)==ns_alloc_req) && |ns_alloc_req) begin
+		$write("Avail=");
+		for (n2 = 0; n2 < PREGS/16; n2 = n2 + 1) begin
+			$write("%h_",avail[n2]);
+		end
+		$display(" ");
+	end
 end
 `endif
 

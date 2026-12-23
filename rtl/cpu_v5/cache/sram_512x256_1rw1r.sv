@@ -38,14 +38,19 @@
 
 import cache_pkg::*;
 
-module sram_512x256_1rw1r(rst, clk, ce, wr, wadr, radr, i, o, wo);
+module sram_512x256_1rw1r(rst, clk, wce, wr, wadr, rce, radr, i, o, wo);
 parameter WID = 512;
+parameter LINES = 64;
+parameter WAYS = 4;
+localparam ABIT = $clog2(LINES)-1+$clog2(WAYS);
+localparam DEP = LINES * WAYS;
 input rst;
 input clk;
-input ce;
+input wce;
 input wr;
-input [7:0] wadr;
-input [7:0] radr;
+input [ABIT:0] wadr;
+input rce;
+input [ABIT:0] radr;
 input [WID-1:0] i;
 output reg [WID-1:0] o;
 output [WID-1:0] wo;
@@ -59,8 +64,8 @@ reg [WID-1:0] o1;
    // Xilinx Parameterized Macro, version 2022.2
 
    xpm_memory_tdpram #(
-      .ADDR_WIDTH_A(8),               // DECIMAL
-      .ADDR_WIDTH_B(8),               // DECIMAL
+      .ADDR_WIDTH_A(ABIT+1),          // DECIMAL
+      .ADDR_WIDTH_B(ABIT+1),          // DECIMAL
       .AUTO_SLEEP_TIME(0),            // DECIMAL
       .BYTE_WRITE_WIDTH_A(WID),        // DECIMAL
       .BYTE_WRITE_WIDTH_B(WID),        // DECIMAL
@@ -71,7 +76,7 @@ reg [WID-1:0] o1;
       .MEMORY_INIT_PARAM("0"),        // String
       .MEMORY_OPTIMIZATION("true"),   // String
       .MEMORY_PRIMITIVE("auto"),      // String
-      .MEMORY_SIZE(WID*256),             // DECIMAL
+      .MEMORY_SIZE(WID*DEP),             // DECIMAL
       .MESSAGE_CONTROL(0),            // DECIMAL
       .READ_DATA_WIDTH_A(WID),         // DECIMAL
       .READ_DATA_WIDTH_B(WID),         // DECIMAL
@@ -117,12 +122,12 @@ reg [WID-1:0] o1;
                                        // "common_clock".
 
       .dina(i),                     // WRITE_DATA_WIDTH_A-bit input: Data input for port A write operations.
-      .dinb('d0),                     // WRITE_DATA_WIDTH_B-bit input: Data input for port B write operations.
-      .ena(1'b1),                       // 1-bit input: Memory enable signal for port A. Must be high on clock
+      .dinb(512'd0),                     // WRITE_DATA_WIDTH_B-bit input: Data input for port B write operations.
+      .ena(wce),                       // 1-bit input: Memory enable signal for port A. Must be high on clock
                                        // cycles when read or write operations are initiated. Pipelined
                                        // internally.
 
-      .enb(1'b1),                       // 1-bit input: Memory enable signal for port B. Must be high on clock
+      .enb(rce),                       // 1-bit input: Memory enable signal for port B. Must be high on clock
                                        // cycles when read or write operations are initiated. Pipelined
                                        // internally.
 
@@ -142,10 +147,10 @@ reg [WID-1:0] o1;
                                        // ECC enabled (Error injection capability is not available in
                                        // "decode_only" mode).
 
-      .regcea(1'b1),                 // 1-bit input: Clock Enable for the last register stage on the output
+      .regcea(wce),                 // 1-bit input: Clock Enable for the last register stage on the output
                                        // data path.
 
-      .regceb(1'b1),                 // 1-bit input: Clock Enable for the last register stage on the output
+      .regceb(rce),                 // 1-bit input: Clock Enable for the last register stage on the output
                                        // data path.
 
       .rsta(rst),                     // 1-bit input: Reset signal for the final port A output register stage.
@@ -335,18 +340,18 @@ reg [WID-1:0] o1;
 // If reading and writing the same address at the same time, return the new data.
 
 always_ff @(posedge clk)
-if (ce)
+if (wce)
 	wr1 <= wr;
 always_ff @(posedge clk)
-if (ce)
+if (wce)
 	wadr1 <= wadr;
 always_ff @(posedge clk)
-if (ce)
+if (wce)
 	i1 <= i;
 always_comb
-	if (wr1 && wadr1==radr)
-		o = i1;
-	else
+//	if (wr1 && wadr1==radr)
+//		o = i1;
+//	else
 		o = o1;
 
 endmodule

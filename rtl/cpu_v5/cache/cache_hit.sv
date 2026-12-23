@@ -47,8 +47,8 @@ parameter TAGBIT=14;
 input clk;
 input cpu_types_pkg::address_t adr;
 input [$clog2(LINES)-1:0] ndx;
-input cache_tag_t [3:0] tag;
-input [LINES-1:0] valid [0:WAYS-1];
+input cache_tag_t [WAYS-1:0] tag;
+input [LINES-1:0] valid [WAYS-1:0];
 output reg hit;
 output [1:0] rway;
 output reg cv;
@@ -62,16 +62,8 @@ integer k;
 always_comb//ff @(posedge clk)
 begin
 	for (k = 0; k < WAYS; k = k + 1)
-	  hit1[k] = tag[k[1:0]]==adr[$bits(cpu_types_pkg::address_t)-1:TAGBIT] && 
-	  					valid[k][ndx]==1'b1;
-end
-
-integer k1;
-always_comb
-begin
-	cv2 = 1'b0;
-	for (k1 = 0; k1 < WAYS; k1 = k1 + 1)
-	  cv2 = cv2 | valid[k1][ndx]==1'b1;
+	  hit1[k] = tag[k]==adr[$bits(cpu_types_pkg::address_t)-1:TAGBIT] && 
+	  					valid[k][ndx];
 end
 
 integer n;
@@ -79,7 +71,10 @@ always_comb
 begin
 	rway1 = prev_rway;
 	for (n = 0; n < WAYS; n = n + 1)	
-		if (hit1[n]) rway1 = n;
+		if (hit1[n]) begin
+			rway1 = n;
+			break;
+		end
 end
 
 always_ff @(posedge clk)
@@ -89,9 +84,7 @@ assign rway = rway1;
 always_comb//ff @(posedge clk)
 	hit = |hit1;
 
-always_ff @(posedge clk)
-	cv1 <= cv2;
-always_ff @(posedge clk)
-	cv <= cv1;	
+always_comb
+  cv = valid[rway1][ndx];
 
 endmodule

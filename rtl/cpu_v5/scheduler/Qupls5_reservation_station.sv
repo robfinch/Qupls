@@ -136,6 +136,7 @@ Qupls5_pkg::operand_t [NREG_RPORTS-1:0] rf_fpcsr_i;
 Qupls5_pkg::cap_operand_t [NRSE-1:0] rse_cap_arg;
 Qupls5_pkg::operand_t empty_oper;
 reg [3:0] last_issued;	// last issued RSE
+reg [3:0] last_issued_dbg;	// last issued RSE
 
 always_comb
 begin
@@ -394,6 +395,7 @@ always_comb
 always_ff @(posedge clk)
 if (rst) begin
 	last_issued <= 4'd15;
+	last_issued_dbg <= 4'd15;
 	// Clear the operand registers. Mark operands valid so they are not fetched
 	// by the register value fetcher.
 	foreach (rse[pp]) begin
@@ -491,6 +493,7 @@ else begin
 			// The number of rses supported is limited to 2^n-1
 			if (~&rdy && rdy!=last_issued) begin
 				last_issued <= rdy;
+				last_issued_dbg <= rdy;
 				rse[rdy].issued <= TRUE;
 				if (!(fp_sync && rse[rdy].fclass==3'd2)) begin
 					// For a vector load / store only issue for when mask indicates so.

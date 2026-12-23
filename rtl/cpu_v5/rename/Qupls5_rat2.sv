@@ -233,6 +233,7 @@ localparam RAMWIDTH = Qupls5_pkg::AREGS*RBIT+Qupls5_pkg::PREGS;
 Qupls5_pkg::reg_map2_t currentMap;
 Qupls5_pkg::reg_map2_t nextCurrentMap;
 Qupls5_pkg::reg_map2_t historyMap;
+Qupls5_pkg::reg_map2_t [0:15] history_map_array;
 Qupls5_pkg::reg_map2_t nextHistoryMap;
 Qupls5_pkg::reg_map2_t reg_map_out;
 Qupls5_pkg::reg_map2_t reg_hist_out;
@@ -324,7 +325,7 @@ Qupls5_set_history_map ushm1
 	.prn(cmtap),
 	.restore_map(reg_hist_out),
 	.next_history_map(nextHistoryMap),
-	.history_map(historyMap)
+	.history_map_array(history_map_array)
 );
 
 Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr2
@@ -334,7 +335,7 @@ Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr2
 	.ena(1'b1),
 	.wea(rmr_alloc_chkpt),
 	.addra(rmr_cndx),
-	.dina(nextHistoryMap),
+	.dina(history_map_array[0]),
 	.douta(), 
 	.clkb(clk),
 	.enb(1'b1),
@@ -383,7 +384,7 @@ begin
 end
 
 reg stall_same_reg = 1'b0;	// same register marked valid and invalid at same time.
-
+wire stall_rv;
 
 Qupls5_set_reg_valid usrv1
 (
@@ -398,7 +399,8 @@ Qupls5_set_reg_valid usrv1
 	.wr(wr),
 	.prn(wrra),
 	.regvalid_ram(regvalid_ram_o),
-	.reg_valid(currentRegvalid)
+	.reg_valid(currentRegvalid),
+	.stall(stall_rv)
 );
 
 Qupls5_regvalid_ram urvram1
@@ -425,7 +427,26 @@ generate begin : gRRN
 	for (g = 0; g < $size(rn); g = g + 1) begin
 change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g]), .cd(cdrn[g]));
 		always_comb
-			next_prn[g] = {2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:2],currentMap.regmap[rn[g]]};
+		begin
+			case(rng[g])
+			2'd0:	next_prn[g] = {2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:2],currentMap.regmap[rn[g]]};
+			2'd1:	next_prn[g] = 
+							// Intra group bypass
+							(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
+							{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:2],currentMap.regmap[rn[g]]};
+			2'd2:	next_prn[g] = 
+							// Intra group bypass
+							(rn[g]==wra[1] && wr[1] && rn_cp[g]==wra_cp[1]) ? wrra[1] :
+							(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
+							{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:2],currentMap.regmap[rn[g]]};
+			2'd3:	next_prn[g] = 
+							// Intra group bypass
+							(rn[g]==wra[2] && wr[2] && rn_cp[g]==wra_cp[2]) ? wrra[2] :
+							(rn[g]==wra[1] && wr[1] && rn_cp[g]==wra_cp[1]) ? wrra[1] :
+							(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
+							{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:2],currentMap.regmap[rn[g]]};
+			endcase
+		end
 		always_ff @(posedge clk)
 			if (rst)
 				prn[g] <= 10'd0;
@@ -461,6 +482,7 @@ generate begin : gRRV
 				else if (prn_i[g]==wrport_Rt[0] && wrport_v[0])
 					prv[g] <= VAL;
 				*/
+				/*
 				else if (prn_i[g]==pwrra0[3] && pwr00[3])
 					prv[g] <= INV;
 				else if (prn_i[g]==pwrra0[2] && pwr00[2])
@@ -469,6 +491,7 @@ generate begin : gRRV
 					prv[g] <= INV;
 				else if (prn_i[g]==pwrra0[0] && pwr00[0])
 					prv[g] <= INV;
+				*/
 				else
 					prv[g] <= currentRegvalid[prn_i[g]];
 			end
@@ -524,7 +547,7 @@ Qupls5_backout_machine ubomac1
 // Also stall for a new checkpoint or a lack of available checkpoints.
 // Stall the CPU pipeline for amt+1 cycles to allow checkpoint copying.
 always_comb
-	stall = chkpt_stall||backout_stall||stall_same_reg;
+	stall = chkpt_stall||backout_stall||stall_same_reg||stall_rv;
 
 
 // Committing and queuing target physical register cannot be the same.
@@ -687,12 +710,18 @@ reg [3:0] can_free_same;
 always_comb
 begin
 	can_free_same = 4'h0;
-	if (cmtaa[0]==cmtaa[1]||cmtaa[0]==cmtaa[2]||cmtaa[0]==cmtaa[3])
+	// Commit now only allows committing the same physical register once per
+	// clock cycle.
+	/*
+	if ((cmtaa[0]==cmtaa[1]||cmtaa[0]==cmtaa[2]||cmtaa[0]==cmtaa[3]) &&
+		(cmtap[0]!=cmtap[1] && cmtap[0]!=cmtap[2] && cmtap[0]!=cmtap[3]))
 		can_free_same[0] = TRUE;
-	if (cmtaa[1]==cmtaa[2]||cmtaa[1]==cmtaa[3])
+	if ((cmtaa[1]==cmtaa[2]||cmtaa[1]==cmtaa[3]) &&
+		(cmtap[1]!=cmtap[2]&&cmtap[1]!=cmtap[3]))
 		can_free_same[1] = TRUE;
-	if (cmtaa[2]==cmtaa[3])
+	if ((cmtaa[2]==cmtaa[3]) && (cmtap[2]!=cmtap[3]))
 		can_free_same[2] = TRUE;
+	*/
 end
 
 // Free tags come from the end of a two-entry shift register containing the
@@ -718,7 +747,7 @@ else begin
 			if (can_free_same[n16])
 				tags2free[n16] <= cmtap[n16];
 			else
-				tags2free[n16] <= {cmtap[n16][$bits(cpu_types_pkg::pregno_t)-1:$bits(cpu_types_pkg::pregndx_t)],historyMap.regmap[cmtaa[n16]]};
+				tags2free[n16] <= {cmtap[n16][$bits(cpu_types_pkg::pregno_t)-1:$bits(cpu_types_pkg::pregndx_t)],history_map_array[3].regmap[cmtaa[n16]]};
 		end
 	if (bo_wr)
 		tags2free[0] <= bo_nreg;

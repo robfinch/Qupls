@@ -45,7 +45,7 @@ import const_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_set_history_map(rst, clk, en, restore, cmt, arn, prn,
-	restore_map, next_history_map, history_map);
+	restore_map, next_history_map, history_map_array);
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 parameter NRENAME = MWIDTH*6;
 parameter GBIT = 3;
@@ -58,13 +58,16 @@ input aregno_t [MWIDTH-1:0] arn;				// architectural register number
 input pregno_t [MWIDTH-1:0] prn;				// physical register number
 input Qupls5_pkg::reg_map2_t restore_map;	// map to restore
 output Qupls5_pkg::reg_map2_t next_history_map;	// next version of map
-output Qupls5_pkg::reg_map2_t history_map;	// current working map
+output Qupls5_pkg::reg_map2_t [0:15] history_map_array;	// current working map
 
-integer n10;
+integer n1,n10;
+Qupls5_pkg::reg_map2_t next_history_map2;	// next version of map
 
+/*
 always_comb
 begin
 	next_history_map = history_map;
+	next_history_map2 = history_map2;
 
 	// Shift the physical register into a second spot.
 	// Note that .regmap[] ahould be the same as the physical register at commit.
@@ -73,19 +76,32 @@ begin
 	// If freeing the same architectural register multiple times, only the last
 	// is recorded.
 	for (n10 = 0; n10 < $size(cmt); n10 = n10 + 1)
-		if (cmt[n10])
+		if (cmt[n10]) begin
+			next_history_map2.regmap[arn[n10]] = history_map.regmap[arn[n10]];
 			next_history_map.regmap[arn[n10]] = prn[n10][GBIT:0];
+		end
 
 end
-
+*/
 always_ff @(posedge clk)
-if (rst)
-	history_map <= {$bits(Qupls5_pkg::reg_map2_t){1'b0}};
+if (rst) begin
+	for (n1 = 0; n1 < 16; n1 = n1 + 1)
+		history_map_array[n1] <= {$bits(Qupls5_pkg::reg_map2_t){1'b0}};
+end
 else begin
 	if (restore)
-		history_map <= restore_map;
-	else
-		history_map <= next_history_map;
+		history_map_array[0] <= restore_map;
+	else begin
+		for (n10 = 0; n10 < $size(cmt); n10 = n10 + 1)
+			if (cmt[n10]) begin
+				for (n1 = 1; n1 < 16; n1 = n1 + 1) begin
+					history_map_array[n1].regmap[arn[n10]] <= history_map_array[n1-1].regmap[arn[n10]];
+					history_map_array[0].regmap[arn[n10]] <= prn[n10][GBIT:0];
+				end
+			end
+//		history_map <= next_history_map;
+//		history_map2 <= next_history_map2;
+	end
 end
 
 endmodule

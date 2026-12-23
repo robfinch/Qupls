@@ -50,7 +50,7 @@ input clk;
 input wr;
 input cpu_types_pkg::address_t vadr_i;
 input cpu_types_pkg::address_t padr_i;
-input [1:0] way;
+input [$clog2(WAYS)-1:0] way;
 input rclk;
 input [$clog2(LINES)-1:0] ndx;
 output cache_tag_t [WAYS-1:0] tag;
@@ -62,12 +62,15 @@ cpu_types_pkg::address_t vadr;
 cpu_types_pkg::address_t padr;
 reg rst2;
 reg [HIBIT+1:LOBIT] count = 9'd0;
+reg [1:0] wway;
 cache_tag_t pdin,vdin;
 
 always_ff @(posedge clk)
 	rst2 <= rst;
 always_ff @(posedge clk)
 	wr1 <= wr;
+always_ff @(posedge clk)
+	wway <= way;
 always_ff @(posedge clk)
 	vadr <= vadr_i;
 always_ff @(posedge clk)
@@ -83,10 +86,10 @@ else begin
 		count <= count + 9'd1;
 end
 
-always_ff @(posedge clk)
-	pdin = rst ? {$bits(cache_tag_t){1'd0}} : {padr_i[$bits(cpu_types_pkg::address_t)-1:TAGBIT]};
-always_ff @(posedge clk)
-	vdin = rst ? {$bits(cache_tag_t){1'd0}} : {vadr_i[$bits(cpu_types_pkg::address_t)-1:TAGBIT]};
+always_comb//ff @(posedge clk)
+	pdin = rst ? {$bits(cache_tag_t){1'd1}} : {padr_i[$bits(cpu_types_pkg::address_t)-1:TAGBIT]};
+always_comb//ff @(posedge clk)
+	vdin = rst ? {$bits(cache_tag_t){1'd1}} : {vadr_i[$bits(cpu_types_pkg::address_t)-1:TAGBIT]};
 	
 genvar g;
 
@@ -117,7 +120,7 @@ generate begin : gCacheTag
       .READ_DATA_WIDTH_A($bits(cache_tag_t)),         // DECIMAL
       .READ_DATA_WIDTH_B($bits(cache_tag_t)),         // DECIMAL
       .READ_LATENCY_A(2),             // DECIMAL
-      .READ_LATENCY_B(1),             // DECIMAL
+      .READ_LATENCY_B(0),             // DECIMAL
       .READ_RESET_VALUE_A("0"),       // String
       .READ_RESET_VALUE_B("0"),       // String
       .RST_MODE_A("SYNC"),            // String
@@ -131,7 +134,7 @@ generate begin : gCacheTag
    ptagram (
       .douta(),   // READ_DATA_WIDTH_A-bit output: Data output for port A read operations.
       .doutb(ptags[g]),   // READ_DATA_WIDTH_B-bit output: Data output for port B read operations.
-      .addra(count[HIBIT+1] ? padr[HIBIT:LOBIT] : count[HIBIT:LOBIT]),   // ADDR_WIDTH_A-bit input: Address for port A write and read operations.
+      .addra(count[HIBIT+1] ? padr_i[HIBIT:LOBIT] : count[HIBIT:LOBIT]),   // ADDR_WIDTH_A-bit input: Address for port A write and read operations.
       .addrb(sndx),   // ADDR_WIDTH_B-bit input: Address for port B write and read operations.
       .clka(clk),     // 1-bit input: Clock signal for port A. Also clocks port B when parameter CLOCKING_MODE
                        // is "common_clock".
@@ -154,7 +157,7 @@ generate begin : gCacheTag
       .rstb(1'b0),     // 1-bit input: Reset signal for the final port B output register stage. Synchronously
                        // resets output port doutb to the value specified by parameter READ_RESET_VALUE_B.
 
-      .wea((wr1 && way==g) || rst) 	// WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector for port A input
+      .wea((wr && way==g) || rst) 	// WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector for port A input
                        // data port dina. 1 bit wide when word-wide writes are used. In byte-wide write
                        // configurations, each bit controls the writing one byte of dina to address addra. For
                        // example, to synchronously write only bits [15-8] of dina when WRITE_DATA_WIDTH_A is
@@ -175,7 +178,7 @@ generate begin : gCacheTag
       .READ_DATA_WIDTH_A($bits(cache_tag_t)),         // DECIMAL
       .READ_DATA_WIDTH_B($bits(cache_tag_t)),         // DECIMAL
       .READ_LATENCY_A(2),             // DECIMAL
-      .READ_LATENCY_B(1),             // DECIMAL
+      .READ_LATENCY_B(0),             // DECIMAL
       .READ_RESET_VALUE_A("0"),       // String
       .READ_RESET_VALUE_B("0"),       // String
       .RST_MODE_A("SYNC"),            // String
@@ -189,7 +192,7 @@ generate begin : gCacheTag
    vtagram (
       .douta(),   // READ_DATA_WIDTH_A-bit output: Data output for port A read operations.
       .doutb(vtags[g]),   // READ_DATA_WIDTH_B-bit output: Data output for port B read operations.
-      .addra(count[HIBIT+1] ? vadr[HIBIT:LOBIT] : count[HIBIT:LOBIT]),   // ADDR_WIDTH_A-bit input: Address for port A write and read operations.
+      .addra(count[HIBIT+1] ? vadr_i[HIBIT:LOBIT] : count[HIBIT:LOBIT]),   // ADDR_WIDTH_A-bit input: Address for port A write and read operations.
       .addrb(ndx),   // ADDR_WIDTH_B-bit input: Address for port B write and read operations.
       .clka(clk),     // 1-bit input: Clock signal for port A. Also clocks port B when parameter CLOCKING_MODE
                        // is "common_clock".
@@ -212,7 +215,7 @@ generate begin : gCacheTag
       .rstb(1'b0),     // 1-bit input: Reset signal for the final port B output register stage. Synchronously
                        // resets output port doutb to the value specified by parameter READ_RESET_VALUE_B.
 
-      .wea((wr1 && way==g)||rst)        // WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector for port A input
+      .wea((wr && way==g)||rst)        // WRITE_DATA_WIDTH_A/BYTE_WRITE_WIDTH_A-bit input: Write enable vector for port A input
                        // data port dina. 1 bit wide when word-wide writes are used. In byte-wide write
                        // configurations, each bit controls the writing one byte of dina to address addra. For
                        // example, to synchronously write only bits [15-8] of dina when WRITE_DATA_WIDTH_A is
