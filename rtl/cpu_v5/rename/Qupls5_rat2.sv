@@ -47,7 +47,7 @@ import Qupls5_pkg::*;
 
 module Qupls5_rat2(rst, clk,
 	// Pipeline control
-	en, en2, stall,
+	en, en2, stall, do_commit,
 
 	alloc_chkpt,	// allocate a new checkpoint - flow control encountered
 	cndx,					// current checkpoint index
@@ -110,6 +110,7 @@ input clk;
 input en;
 input en2;
 input nq;			// enqueue instruction
+input do_commit;
 input [MWIDTH-1:0] alloc_chkpt;
 input checkpt_ndx_t [MWIDTH-1:0] cndx;
 input checkpt_ndx_t miss_cp;
@@ -148,7 +149,7 @@ input checkpt_ndx_t [3:0] rd_cp;
 output cpu_types_pkg::pregno_t [NRENAME-1:0] prn;	// physical register name
 input cpu_types_pkg::pregno_t [NREG_RPORT+2:0] prn_i;	// physical register name
 output /*reglookup_t*/ reg [NREG_RPORT+2:0] prv;											// physical register valid
-output pregno_t [3:0] tags2free;
+output history_reg_map_t tags2free;
 output reg [3:0] freevals;
 input backout;
 input rob_ndx_t fcu_id;
@@ -222,7 +223,7 @@ pregno_t [MWIDTH-1:0] p2wrra;
 pregno_t [MWIDTH-1:0] pwrra1,p2wrra1;
 checkpt_ndx_t [MWIDTH-1:0] pwra_cp,p2wra_cp;
 
-integer n,m,n1,n2,n3,n4,n5,n6,n7,n8,n9,n10,n11,n12,n13,kk,n14,n15,n16,n17;
+integer n,m,n1,n2,n3,n4,n5,n6,n7,n8,n9,n10,n11,n12,n13,kk,n14,n15,n16,n17,n18;
 reg cpram_en;
 reg cpram_en1;
 reg new_chkpt1;
@@ -233,7 +234,7 @@ localparam RAMWIDTH = Qupls5_pkg::AREGS*RBIT+Qupls5_pkg::PREGS;
 Qupls5_pkg::reg_map2_t currentMap;
 Qupls5_pkg::reg_map2_t nextCurrentMap;
 Qupls5_pkg::reg_map2_t historyMap;
-Qupls5_pkg::reg_map2_t [0:15] history_map_array;
+Qupls5_pkg::history_reg_map_t history_map;
 Qupls5_pkg::reg_map2_t nextHistoryMap;
 Qupls5_pkg::reg_map2_t reg_map_out;
 Qupls5_pkg::reg_map2_t reg_hist_out;
@@ -314,18 +315,21 @@ Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr1
 	.doutb(reg_map_out)
 );
 
-Qupls5_set_history_map ushm1
+Qupls5_set_history_map #(.TAP(2)) ushm1
 (
 	.rst(rst),
 	.clk(clk),
 	.en(en2),
+	.do_commit(do_commit),
 	.restore(restore2),
-	.cmt(cdcmtav),
+	.cmt(cmtav & {MWIDTH{do_commit}}),
 	.arn(cmtaa),
 	.prn(cmtap),
+	.freevals(freevals),
+	.tags2free(tags2free),
 	.restore_map(reg_hist_out),
 	.next_history_map(nextHistoryMap),
-	.history_map_array(history_map_array)
+	.history_map(history_map)
 );
 
 Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr2
@@ -335,7 +339,7 @@ Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr2
 	.ena(1'b1),
 	.wea(rmr_alloc_chkpt),
 	.addra(rmr_cndx),
-	.dina(history_map_array[0]),
+	.dina(history_map),
 	.douta(), 
 	.clkb(clk),
 	.enb(1'b1),
@@ -653,7 +657,7 @@ wire [MWIDTH-1:0] cd_cmtav;
 // only do one update. Prevents a register from being released for use too soon.
 generate begin : gChangeDet1
 	for (g = 0; g < MWIDTH; g = g + 1)
-		change_det #($bits(aregno_t)+$bits(pregno_t)+$bits(value_t)+1) ucmta1 (.rst(rst), .clk(clk), .ce(1'b1), .i({cmtav[g],cmtaa[g],cmtap[g],cmtaval[g]}), .cd(cd_cmtav[g]));
+		change_det #($bits(pregno_t)+$bits(value_t)+1) ucmta1 (.rst(rst), .clk(clk), .ce(1'b1), .i({cmtav[g],cmtap[g],cmtaval[g]}), .cd(cd_cmtav[g]));
 end
 endgenerate
 
@@ -734,23 +738,14 @@ end
 
 always_ff @(posedge clk)
 if (rst) begin
-	for (n16 = 0; n16 < MWIDTH; n16 = n16 + 1)
-		tags2free[n16] <= {$bits(pregno_t){1'b0}};
+	tags2free <= {$bits(history_reg_map_t){1'b0}};
 end
 else begin
-	for (n16 = 0; n16 < MWIDTH; n16 = n16 + 1)
-		tags2free[n16] <= {$bits(pregno_t){1'b0}};
-	
 	// For invalid frees we do not want to push the free pipeline.
-	for (n16 = 0; n16 < MWIDTH; n16 = n16 + 1)
-		if (cdcmtav[n16]) begin
-			if (can_free_same[n16])
-				tags2free[n16] <= cmtap[n16];
-			else
-				tags2free[n16] <= {cmtap[n16][$bits(cpu_types_pkg::pregno_t)-1:$bits(cpu_types_pkg::pregndx_t)],history_map_array[3].regmap[cmtaa[n16]]};
-		end
+//		tags2free[n16] <= {cmtap[n16][$bits(cpu_types_pkg::pregno_t)-1:$bits(cpu_types_pkg::pregndx_t)],history_map_array[3].regmap[cmtaa[n16]]};
+	tags2free <= history_map.ma;
 	if (bo_wr)
-		tags2free[0] <= bo_nreg;
+		tags2free[bo_nreg] <= 1'b1;
 end
 
 always_ff @(posedge clk)

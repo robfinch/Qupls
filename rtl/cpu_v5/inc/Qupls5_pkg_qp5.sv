@@ -423,6 +423,11 @@ typedef struct packed
 	cpu_types_pkg::pregndx_t [Qupls5_pkg::AREGS-1:0] regmap;
 } reg_map2_t;
 
+typedef struct packed
+{
+	logic [Qupls5_pkg::PREGS-1:0] ma;	// make available
+} history_reg_map_t;
+
 typedef struct packed {
 	cpu_types_pkg::pc_stream_t stream;	// instruction fetch stream number
 	capability_pkg::uc64_capability_t cap;

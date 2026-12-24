@@ -47,7 +47,7 @@ import Qupls5_pkg::*;
 //`define SUPPORT_RAT	1
 
 module Qupls5_pipeline_ren(
-	rst, clk, en, nq, restore,
+	rst, clk, en, nq, do_commit, restore,
 	unavail_list,
 	chkpt_amt, tail0, rob, avail_reg, branch_resolved,
 	stomp_dec, stomp_ren, 
@@ -86,6 +86,7 @@ input en;
 input flush_dec;
 output reg flush_ren;
 input nq;
+input do_commit;
 input restore;
 input [Qupls5_pkg::PREGS-1:0] unavail_list;
 input [2:0] chkpt_amt;
@@ -114,7 +115,7 @@ input pregno_t [MWIDTH-1:0] cmtap;
 input checkpt_ndx_t [MWIDTH-1:0] cmta_cp;
 input value_t [MWIDTH-1:0] cmtaval;
 input cmtbr;
-output pregno_t [3:0] tags2free;
+output history_reg_map_t tags2free;
 output [3:0] freevals;
 input backout;
 input rob_ndx_t fcu_id;
@@ -262,6 +263,7 @@ urat1
 	.en(en),
 	.en2(en),
 	.nq(nq),
+	.do_commit(do_commit),
 	.alloc_chkpt(alloc_chkpt),
 	.cndx(cndx),
 	.miss_cp(miss_cp),

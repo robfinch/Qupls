@@ -42,7 +42,7 @@ import Qupls5_pkg::*;
 module Qupls5_pipeline_dec_qp5(rst, clk, en, regFPCSR,
 	branch_resolved, live_stream,
 	cr0, uop_num,
-	tags2free, freevals, bo_wr, bo_preg,
+	bo_wr, bo_preg,
 	stomp_dec, stomp_ext, kept_stream, pg_mot,
 	pg_dec,
 	dec_stall, ren_rst_busy,
@@ -67,8 +67,6 @@ input stomp_ext;
 input pc_stream_t kept_stream;
 input pc_stream_t live_stream;
 input Qupls5_pkg::pipeline_group_reg_t pg_mot;
-input pregno_t [3:0] tags2free;
-input [3:0] freevals;
 input bo_wr;
 input pregno_t bo_preg;
 input branch_resolved;
@@ -898,6 +896,7 @@ else begin
 				pg_dec.pr[n10].stomped <= TRUE;
 				pg_dec.pr[n10].done <= 2'b11;
 				pg_dec.pr[n10].op.v <= INV;
+				pg_dec.pr[n10].op.decbus.Rdv <= INV;
 			end
 			/*
 			if (pr_dec[n10].uop.opcode==Qupls5_pkg::fnNop() && !pr_dec[n10].decbus.nop) begin
@@ -920,8 +919,8 @@ begin
 	pg_dec.pr[n10].op.excv <= INV;
 	pg_dec.pr[n10].op.v <= INV;
 	pg_dec.pr[n10].done <= 2'b11;
+	pg_dec.pr[n10].op.decbus.Rdv <= INV;
 end
 endtask
 
 endmodule
-

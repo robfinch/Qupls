@@ -72,7 +72,7 @@ input checkpt_ndx_t cndx;
 input restore;
 input checkpt_ndx_t miss_cp;
 input aregno_t [3:0] aregno;
-input cpu_types_pkg::pregno_t [NFTAGS-1:0] tags2free;		// register tags to free
+input history_reg_map_t tags2free;		// register tags to free
 input [NFTAGS-1:0] freevals;					// bitmnask indicating which tags to free
 input [3:0] ns_alloc_req;
 output cpu_types_pkg::pregno_t [3:0] ns_dstreg;
@@ -87,7 +87,7 @@ reg [15:0] avail2 [0:NCHECK-1][0:PREGS/16-1];
 pregno_t [3:0] o;
 reg [3:0] ov;
 reg next_stall;
-cpu_types_pkg::pregno_t [NFTAGS-1:0] rtags2free;
+history_reg_map_t rtags2free;
 cpu_types_pkg::pregno_t [3:0] dstreg;
 reg [3:0] dstregv;
 reg [3:0] fpop = 4'd0;
@@ -294,11 +294,22 @@ begin
 		if (ov[3] & en) next_avail[o[3][MSB+2:GBIT+1]][o[3][GBIT:0]] = 1'b0;
 	end
 
+	for (n5 = 0; n5 < NFFO; n5 = n5 + 1)
+		next_avail[n5] = next_avail[n5] | 16'(rtags2free.ma >> {n5,4'd0});
+	if ((rtags2free.ma >> {n5,4'd0}) & 16'h4000) begin
+		$display("Freed r30.");
+		$finish;
+	end
+	if (~avail[1][14] & next_avail[1][14]) begin
+		$display("r30 freed somehow.");
+		$finish;
+	end
+	/*
 	if (fpush[0]) next_avail[rtags2free[0][MSB+2:GBIT+1]][rtags2free[0][GBIT:0]] = 1'b1;
 	if (fpush[1]) next_avail[rtags2free[1][MSB+2:GBIT+1]][rtags2free[1][GBIT:0]] = 1'b1;
 	if (fpush[2]) next_avail[rtags2free[2][MSB+2:GBIT+1]][rtags2free[2][GBIT:0]] = 1'b1;
 	if (fpush[3]) next_avail[rtags2free[3][MSB+2:GBIT+1]][rtags2free[3][GBIT:0]] = 1'b1;
-
+	*/
 	// If there was a stall mark the register that were allocated as available.
 	/*
 	if (stall)
@@ -310,10 +321,7 @@ end
 
 // Freed tags cannot be reused for 3 clock cycles to allow time for logic to
 // catch up. Tags are scheduled for reuse at commit time.
-vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(8)) uaramp1 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free[0]), .q(rtags2free[0]));
-vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(8)) uaramp2 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free[1]), .q(rtags2free[1]));
-vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(8)) uaramp3 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free[2]), .q(rtags2free[2]));
-vtdl #(.WID($bits(cpu_types_pkg::pregno_t)), .DEP(8)) uaramp4 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free[3]), .q(rtags2free[3]));
+vtdl #(.WID($bits(history_reg_map_t)), .DEP(8)) uaramp1 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free), .q(rtags2free));
 vtdl #(.WID(4), .DEP(8)) uaramp5 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(freevals), .q(fpush));
 `ifndef SYNTHESIS
 always_ff @(posedge clk)

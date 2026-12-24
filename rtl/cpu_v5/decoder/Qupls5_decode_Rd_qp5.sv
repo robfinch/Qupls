@@ -39,10 +39,9 @@ import const_pkg::*;
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_decode_Rd_qp5(om, instr, instr_raw, Rd, Rdv, Rdz, we);
+module Qupls5_decode_Rd_qp5(om, instr, Rd, Rdv, Rdz, we);
 input Qupls5_pkg::operating_mode_t om;
 input Qupls5_pkg::micro_op_t instr;
-input [335:0] instr_raw;
 output aregno_t Rd;
 output reg Rdv;
 output reg Rdz;
@@ -50,7 +49,6 @@ output reg we;
 
 function aregno_t fnRd;
 input Qupls5_pkg::micro_op_t instr;
-input [335:0] instr_raw;
 Qupls5_pkg::micro_op_t ir;
 begin
 	ir = instr;
@@ -63,13 +61,13 @@ begin
 			begin
 				casez(ir.Rd)
 				5'b00???:	fnRd = (Qupls5_pkg::SUPPORT_VECTOR ? 9'd320 : 
-					Qupls5_pkg::SUPPORT_FLOAT ? 9'd64 : 9'd32) + ir.Rd[2:0];
+					Qupls5_pkg::SUPPORT_FLOAT ? 9'd72 : 9'd40) + ir.Rd[2:0];
 				default:	fnRd = {3'b000,ir.Rd};
 				endcase
 			end
 		default:
 			if (ir.vn[0])
-				fnRd = {1'b0,ir.Rd,3'd0} + 9'd64;
+				fnRd = {1'b0,ir.Rd,3'd0} + 9'd72;
 			else
 				fnRd = {4'b000,ir.Rd};
 		endcase
@@ -96,14 +94,14 @@ begin
 		Qupls5_pkg::FLT_ISNAN,
 		Qupls5_pkg::FLT_CMP:
 			if (ir.vn[0])
-				fnRd = {1'b0,ir.Rd,3'd0} + 9'd64;
+				fnRd = {1'b0,ir.Rd,3'd0} + 9'd72;
 			else
 				fnRd = {4'd0,ir.Rd};
 		default:
 			if (ir.vn[0])
-				fnRd = {1'b0,ir.Rd,3'd0} + 9'd64;
+				fnRd = {1'b0,ir.Rd,3'd0} + 9'd72;
 			else
-				fnRd = {4'b000,ir.Rd} + 9'd32;
+				fnRd = {4'b000,ir.Rd} + 9'd40;
 		endcase
 	// Branch instructions
 	Qupls5_pkg::OP_BSR,Qupls5_pkg::OP_JSR:
@@ -118,8 +116,16 @@ begin
 	Qupls5_pkg::OP_LOADA,
 	Qupls5_pkg::OP_AMO,Qupls5_pkg::OP_CMPSWAP:
 		fnRd = ir.Rd;
+	Qupls5_pkg::OP_STOREN,
+	Qupls5_pkg::OP_STORE0,
+	Qupls5_pkg::OP_STORE1,
+	Qupls5_pkg::OP_STORE2,
+	Qupls5_pkg::OP_STORE3,
+	Qupls5_pkg::OP_CSTORE,
+	Qupls5_pkg::OP_STPTR:
+		fnRd = ir.Rd;
 	Qupls5_pkg::OP_LDV:
-		fnRd = {ir.Rd[4:0],3'd0} + 9'd64;
+		fnRd = {ir.Rd[4:0],3'd0} + 9'd72;
 	default:
 		fnRd = 8'd0;
 	endcase
@@ -129,7 +135,6 @@ endfunction
 // ToDo: Fix these
 function aregno_t fnRdv;
 input Qupls5_pkg::micro_op_t instr;
-input [335:0] instr_raw;
 Qupls5_pkg::micro_op_t ir;
 begin
 	fnRdv = INV;
@@ -167,6 +172,14 @@ begin
 	Qupls5_pkg::OP_LDV,
 	Qupls5_pkg::OP_AMO,Qupls5_pkg::OP_CMPSWAP:
 		fnRdv = VAL;
+	Qupls5_pkg::OP_STOREN,
+	Qupls5_pkg::OP_STORE0,
+	Qupls5_pkg::OP_STORE1,
+	Qupls5_pkg::OP_STORE2,
+	Qupls5_pkg::OP_STORE3,
+	Qupls5_pkg::OP_CSTORE,
+	Qupls5_pkg::OP_STPTR:
+		fnRdv = INV;
 	default:
 		fnRdv = INV;
 	endcase
@@ -175,8 +188,8 @@ endfunction
 
 always_comb
 begin
-	Rd = fnRd(instr, instr_raw);
-	Rdv = fnRdv(instr, instr_raw);
+	Rd = fnRd(instr);
+	Rdv = fnRdv(instr);
 	Rdz = ~|Rd[4:0];
 	we = Rdv;
 end

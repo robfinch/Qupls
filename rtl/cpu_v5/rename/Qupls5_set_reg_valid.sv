@@ -102,8 +102,8 @@ else begin
 		if (en) begin
 			foreach (wr[n14]) begin
 				if (wr[n14]) begin
-                    reg_valid[prn[n14]] <= INV;
-                end
+          reg_valid[prn[n14]] <= INV;
+        end
 			end
 		end
 		

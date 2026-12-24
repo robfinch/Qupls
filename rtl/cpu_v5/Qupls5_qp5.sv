@@ -2439,7 +2439,7 @@ umot1
 // ----------------------------------------------------------------------------
 
 Qupls5_pkg::ex_instruction_t [3:0] instr;
-pregno_t [3:0] tags2free;
+history_reg_map_t tags2free;
 wire [3:0] freevals;
 checkpt_ndx_t cndx0,cndx1,cndx2,cndx3,pcndx;		// checkpoint index for each queue slot
 
@@ -2457,8 +2457,6 @@ udecstg1
 	.regFPCSR(regFPCSR),
 	.cr0(cr0),
 	.uop_num(uop_num_ext),
-	.tags2free(tags2free),
-	.freevals(freevals),
 	.bo_wr(bo_wr),
 	.bo_preg(bo_preg),
 	.stomp_dec(1'b0),//stomp_dec),
@@ -2979,6 +2977,7 @@ Qupls5_pipeline_ren #(.MWIDTH(MWIDTH)) uren1
 	.clk(clk),
 	.en(advance_pipeline_seg2),
 	.nq(nq),
+	.do_commit(do_commit),
 	.restore(restore),
 	.tail0(tails[0]),
 	.rob(rob),
@@ -6737,6 +6736,12 @@ else begin
 
 	load_lsq_argc <= FALSE;
 
+	cmtav <= 4'd0;
+	cmtaiv <= 4'd0;
+	for (n12 = 0; n12 < 4; n12 = n12 + 1) begin
+		cmtaa[n12] <= 8'd255;
+		cmtap[n12] <= 10'd1023;
+	end
 
 // ----------------------------------------------------------------------------
 // ENQUEUE
@@ -7457,11 +7462,23 @@ else begin
 		for (n46 = 0; n46 < ROB_ENTRIES; n46 = n46 + 1) begin
 			if (rob[n46].cmt==2'b01) begin
 				tCmt(0,n46);
-				if (rob[(n46+1)%ROB_ENTRIES].cmt==2'b01) begin
+				if ((!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv) &&
+					(rob[(n46+1)%ROB_ENTRIES].cmt==2'b01)) begin
 					tCmt(1,(n46+1)%ROB_ENTRIES);
-					if (rob[(n46+2)%ROB_ENTRIES].cmt==2'b01) begin
+					if (
+						(!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv) && 
+						(!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.decbus.Rdv) && 
+						(!rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv || rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.decbus.Rdv) && 
+						rob[(n46+2)%ROB_ENTRIES].cmt==2'b01) begin
 						tCmt(2,(n46+2)%ROB_ENTRIES);
-						if (rob[(n46+3)%ROB_ENTRIES].cmt==2'b01)
+						if (
+							(!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv) && 
+							(!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.decbus.Rdv) && 
+							(!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+3)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+3)%ROB_ENTRIES].op.decbus.Rdv) && 
+							(!rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv || rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.decbus.Rdv) && 
+							(!rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv || rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+3)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+3)%ROB_ENTRIES].op.decbus.Rdv) && 
+							(!rob[(n46+2)%ROB_ENTRIES].op.decbus.Rdv || rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+3)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+3)%ROB_ENTRIES].op.decbus.Rdv) && 
+							rob[(n46+3)%ROB_ENTRIES].cmt==2'b01)
 							tCmt(3,(n46+3)%ROB_ENTRIES);
 					end
 				end

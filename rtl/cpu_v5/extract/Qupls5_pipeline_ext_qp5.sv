@@ -945,6 +945,8 @@ begin
 	pg_ext.pr[nn].op.uop.op3 <= uop.op3;
 	pg_ext.pr[nn].op.uop.func <= uop.func;
 	pg_ext.pr[nn].op.uop.opcode <= nop ? fnNop() : uop.opcode;
+	if (nop)
+		pg_ext.pr[nn].stomped <= TRUE;
 	if (!nop && uop.x) begin
 		if (uop.o)	// branches
 			pg_ext.pr[nn].op.uop.imm <= cnst[63:0];
