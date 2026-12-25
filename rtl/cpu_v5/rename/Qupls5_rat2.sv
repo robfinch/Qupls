@@ -315,14 +315,14 @@ Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr1
 	.doutb(reg_map_out)
 );
 
-Qupls5_set_history_map #(.TAP(2)) ushm1
+Qupls5_set_history_map #(.TAP(1)) ushm1
 (
 	.rst(rst),
 	.clk(clk),
 	.en(en2),
 	.do_commit(do_commit),
 	.restore(restore2),
-	.cmt(cmtav & {MWIDTH{do_commit}}),
+	.cmt(cmtav),
 	.arn(cmtaa),
 	.prn(cmtap),
 	.freevals(freevals),
@@ -398,6 +398,8 @@ Qupls5_set_reg_valid usrv1
 	.restore(restore2),
 	.bo_wr(bo_wr),
 	.bo_nreg(bo_nreg),
+	.cmtav(cmtav),
+	.cmtap(cmtap),
 	.wrport_v(wrport_v),
 	.wrport_Rt(wrport_Rt),
 	.wr(wr),
@@ -779,7 +781,7 @@ if (TRUE||en2) begin
 
 	for (n11 = 0; n11 < MWIDTH; n11 = n11 + 1)
 		if (cd_wr[n11] & wr[n11])
-			$display("Qupls5 CPU RAT: tgta %d reg %d replaced with %d.", wra[n11], currentMap.regmap[wra[n11]], wrra[n11]);
+			$display("Qupls5 CPU RAT: tgta %d reg %d replaced with %d.", wra[n11], {wra[n11][7:2],currentMap.regmap[wra[n11]]}, wrra[n11]);
 end
 `endif
 

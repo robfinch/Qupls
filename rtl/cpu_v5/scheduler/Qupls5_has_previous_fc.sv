@@ -53,7 +53,7 @@ always_comb
 begin
 	has_previous_fc = FALSE;
 	foreach(rob[n])
-		if (rob[n].v==VAL && rob[n].sn < rob[id].sn && rob[n].op.decbus.fc && rob[n].done!=2'b11)
+		if (rob[n].v==VAL && rob[n].op.uop.seqnum < rob[id].op.uop.seqnum && rob[n].op.decbus.fc && rob[n].done!=2'b11)
 			has_previous_fc = TRUE;
 end			
 

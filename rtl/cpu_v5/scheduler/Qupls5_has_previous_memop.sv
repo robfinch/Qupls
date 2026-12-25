@@ -1,6 +1,6 @@
 // ============================================================================
 //        __
-//   \\__/ o\    (C) 2025  Robert Finch, Waterloo
+//   \\__/ o\    (C) 2025-2026  Robert Finch, Waterloo
 //    \  __ /    All rights reserved.
 //     \/_//     robfinch<remove>@finitron.ca
 //       ||
@@ -42,20 +42,28 @@ import const_pkg::*;
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_has_previous_memop(id, rob, seq, has_previous_memop);
-input rob_ndx_t id;
-input Qupls5_pkg::rob_entry_t [Qupls5_pkg::ROB_ENTRIES-1:0] rob;
+module Qupls5_has_previous_memop(rob, seq, has_previous_memop);
+parameter ROB_ENTRIES = Qupls5_pkg::ROB_ENTRIES;
+input Qupls5_pkg::rob_entry_t [ROB_ENTRIES-1:0] rob;
 input seq;
-output reg has_previous_memop;
+output rob_bitmask_t has_previous_memop;
 
-integer n;
+integer n,m;
 
 always_comb
 begin
-	has_previous_memop = FALSE;
-	foreach(rob[n])
-		if (rob[n].v==VAL && rob[n].sn < rob[id].sn && rob[n].op.decbus.mem && !rob[n].done[0] && (seq ? !rob[n].done[1]:1'b1))
-			has_previous_memop = TRUE;
+	has_previous_memop = {$bits(rob_bitmask_t){1'b0}};
+	for (m = 0; m < ROB_ENTRIES; m = m + 1) begin
+	for (n = 0; n < ROB_ENTRIES; n = n + 1) begin
+		if (rob[n].v && !rob[n].stomped && m != n) begin
+			if (rob[n].op.uop.seqnum < rob[m].op.uop.seqnum)
+				if (rob[n].op.decbus.mem)
+					if (!rob[n].done[0])
+						if (seq ? !rob[n].done[1] : TRUE)
+							has_previous_memop[m] = TRUE;
+		end
+	end
+  end								
 end			
 
 endmodule

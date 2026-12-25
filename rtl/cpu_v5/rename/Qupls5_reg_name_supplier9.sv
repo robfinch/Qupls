@@ -294,15 +294,8 @@ begin
 		if (ov[3] & en) next_avail[o[3][MSB+2:GBIT+1]][o[3][GBIT:0]] = 1'b0;
 	end
 
-	for (n5 = 0; n5 < NFFO; n5 = n5 + 1)
+	for (n5 = 0; n5 < NFFO; n5 = n5 + 1) begin
 		next_avail[n5] = next_avail[n5] | 16'(rtags2free.ma >> {n5,4'd0});
-	if ((rtags2free.ma >> {n5,4'd0}) & 16'h4000) begin
-		$display("Freed r30.");
-		$finish;
-	end
-	if (~avail[1][14] & next_avail[1][14]) begin
-		$display("r30 freed somehow.");
-		$finish;
 	end
 	/*
 	if (fpush[0]) next_avail[rtags2free[0][MSB+2:GBIT+1]][rtags2free[0][GBIT:0]] = 1'b1;
@@ -326,10 +319,7 @@ vtdl #(.WID(4), .DEP(8)) uaramp5 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(fr
 `ifndef SYNTHESIS
 always_ff @(posedge clk)
 begin
-	if (freevals[0]) $display("Q+ freeing reg tag: %d", tags2free[0]);
-	if (freevals[1]) $display("Q+ freeing reg tag: %d", tags2free[1]);
-	if (freevals[2]) $display("Q+ freeing reg tag: %d", tags2free[2]);
-	if (freevals[3]) $display("Q+ freeing reg tag: %d", tags2free[3]);
+    if (|tags2free) $display("Q+ freeing %h", tags2free);
 	if (((ns_alloc_req & ~nofree)==ns_alloc_req) && |ns_alloc_req) begin
 		$write("Avail=");
 		for (n2 = 0; n2 < PREGS/16; n2 = n2 + 1) begin

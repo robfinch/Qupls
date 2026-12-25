@@ -225,8 +225,8 @@ else begin
 	misspc <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
 	misspc.cap.offset <= Qupls5_pkg::RSTPC;
 	misspc.stream <= 7'd1;
-	if (clr_live_stream)
-		live_stream <= 7'd0;
+//	if (clr_live_stream)
+//		live_stream <= 7'd0;
 	case(1'b1)
 	/*+
 	BTS_REG:

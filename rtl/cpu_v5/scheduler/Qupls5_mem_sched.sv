@@ -40,7 +40,7 @@ import Qupls5_pkg::*;
 
 module Qupls5_mem_sched(rst, clk, lsq_head, cancel, seq_consistency,
 	robentry_stomp, rob, lsq, dram0_avail, dram1_avail,
-	memissue, ndx0, ndx1, ndx0v, ndx1v);
+	memissue, ndx0, ndx1, ndx0v, ndx1v, mem_dispatchable);
 parameter WINDOW_SIZE = Qupls5_pkg::LSQ_ENTRIES;
 parameter LSQ_WINDOW_SIZE = Qupls5_pkg::LSQ_ENTRIES;
 input rst;
@@ -58,6 +58,7 @@ output Qupls5_pkg::lsq_ndx_t ndx0;
 output Qupls5_pkg::lsq_ndx_t ndx1;
 output reg ndx0v;
 output reg ndx1v;
+output Qupls5_pkg::rob_bitmask_t mem_dispatchable;
 
 integer col,row,rw,co;
 reg [3:0] q;
@@ -66,9 +67,9 @@ Qupls5_pkg::rob_bitmask_t memready;		// mask of ready to go instructions.
 Qupls5_pkg::lsq_ndx_t [Qupls5_pkg::LSQ_ENTRIES-1:0] lsq_heads;
 reg [7:0] issued;											// which data port instruction issued on.
 reg [7:0] stores;											// counts the number of stores issued.
-rob_ndx_t rn = 8'd0;
+rob_ndx_t rn;
 wire is_fenced_out;
-wire has_previous_memop;
+rob_bitmask_t has_previous_memop;
 wire has_previous_fc;
 wire has_overlap;
 
@@ -95,11 +96,11 @@ end
 
 Qupls5_has_previous_memop uhpm1
 (
-	.id(rn),
 	.rob(rob),
 	.seq(seq_consistency),
 	.has_previous_memop(has_previous_memop)
 );
+
 
 // Detect if a LSQ entry has an overlap with a previous LSQ entry. This need
 // only check the LSQ where the addresses are located.
@@ -152,6 +153,7 @@ begin
 	for (rw = 0; rw < Qupls5_pkg::LSQ_ENTRIES; rw = rw + 1)
 		for (co = 0; co < 2; co = co + 1)
 			can_issue[rw][co] <= FALSE;
+	mem_dispatchable <= {$bits(rob_bitmask_t){1'b0}};
 	foreach (rob[rn]) begin
 		if (rob[rn].lsq) begin
 			if (
@@ -163,7 +165,7 @@ begin
 				// and not stomped on
 				!robentry_stomp[rn] &&
 				// ... and previous mem op without an address yet, or not done
-				!has_previous_memop &&
+				!has_previous_memop[rn] &&
 				// ... and is not fenced out
 				!is_fenced_out &&
 				// ... and, if it is a store, there is no chance of it being undone
@@ -174,6 +176,25 @@ begin
 					can_issue[rob[rn].lsqndx.row][rob[rn].lsqndx.col] <= TRUE;
 				if (rob[rn].lsqndx.col==1'b1 && dram1_avail)
 					can_issue[rob[rn].lsqndx.row][rob[rn].lsqndx.col] <= TRUE;
+			end
+		end
+		begin
+			if (
+				rob[rn].op.decbus.mem &&
+				// and not already issued in previous cycle (takes a cycle for ROB to update)
+				!memissue[rn] &&
+//				!memissue2[rn] &&
+				// and not stomped on
+				!robentry_stomp[rn] &&
+				// ... and previous mem op without an address yet, or not done
+				!has_previous_memop[rn] &&
+				// ... and is not fenced out
+				!is_fenced_out &&
+				// ... and, if it is a store, there is no chance of it being undone
+				(rob[rn].op.decbus.store ? !rob[rn].fc_dep : TRUE)
+				)
+			begin
+				mem_dispatchable[rn] <= TRUE;
 			end
 		end
 	end

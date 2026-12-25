@@ -40,7 +40,7 @@ import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_func_result_queue(rst_i, clk_i, stomp_i, rd_i, we_i, rse_i,
-	tag_i, res_i, cp_i, we_o, pRt_o, aRt_o, tag_o, res_o, cp_o, empty, full);
+	tag_i, res_i, cp_i, we_o, pRt_o, aRt_o, tag_o, res_o, cp_o, rndx_o, empty, full);
 parameter DEP = 5'd8;
 input rst_i;
 input clk_i;
@@ -57,6 +57,7 @@ output cpu_types_pkg::aregno_t aRt_o;
 output reg [7:0] tag_o;
 output cpu_types_pkg::value_t res_o;
 output cpu_types_pkg::checkpt_ndx_t cp_o;
+output rob_ndx_t rndx_o;
 output reg empty;
 output reg full;
 
@@ -77,7 +78,6 @@ reg [4:0] cnt;
 reg [4:0] wr_ptr;
 reg [4:0] rd_ptr;
 frq_entry_t [DEP-1:0] mem;
-rob_ndx_t rndx;
 reg wr_en;
 reg rd_en;
 wire wr_clk = clk_i;
@@ -123,7 +123,7 @@ always_comb
 	full = DEP==5'd0 ? FALSE : cnt > (DEP - 5);
 
 always_comb
-	{we_o,pRt_o,aRt_o,tag_o,argT_o,res_o,rndx,cp_o} = dout;
+	{we_o,pRt_o,aRt_o,tag_o,argT_o,res_o,rndx_o,cp_o} = dout;
 always_comb
 	rd_en = rd_i & ~rst & ~empty;
 always_ff @(posedge clk_i)
@@ -153,7 +153,7 @@ end
 always_ff @(posedge clk_i)
 	if (rst_i)
 		rd_ptr <= 5'd0;
-	else if (rd_en) begin
+	else if (rd_en & ~empty) begin
 		rd_ptr <= rd_ptr + 5'd1;
 		if (rd_ptr==DEP-1)
 			rd_ptr <= 5'd0;

@@ -2478,6 +2478,7 @@ reg [0:0] cap_wrport0_v;
 reg wrport4_v;
 reg wrport5_v;
 reg [8:0] wrport0_we [0:NREG_WPORTS-1];
+wire [8:0] wrport0_wed [0:NREG_WPORTS-1];
 reg [8:0] wrport4_we;
 reg [8:0] wrport5_we;
 value_t [NREG_WPORTS-1:0] wrport0_res;
@@ -2485,6 +2486,8 @@ uc64_capability_t [0:0] cap_wrport0_res;
 value_t wrport4_res;
 value_t wrport5_res;
 pregno_t [NREG_WPORTS-1:0] wrport0_Rt;
+rob_ndx_t [NREG_WPORTS-1:0] wrport0_rndx;
+rob_ndx_t [NREG_WPORTS-1:0] wrport0_rndxd;
 pregno_t [0:0] cap_wrport0_Rt;
 pregno_t wrport4_Rt;
 pregno_t wrport5_Rt;
@@ -3280,6 +3283,7 @@ pregno_t [6:0] fuq_pRt;
 aregno_t [6:0] fuq_aRt;
 wire [7:0] fuq_tag [0:6];
 value_t [6:0] fuq_res;
+rob_ndx_t [6:0] fuq_rndx;
 cpu_types_pkg::checkpt_ndx_t fuq_cp [0:6];
 
 reg cap_fuq_rd;
@@ -3337,6 +3341,7 @@ Qupls5_func_result_queue ufrq0
 	.tag_o(fuq_tag[0]),
 	.res_o(fuq_res[0]),
 	.cp_o(fuq_cp[0]),
+	.rndx_o(fuq_rndx[0]),
 	.empty(fuq_empty[0]),
 	.full(xpipe0_full)
 );
@@ -3357,6 +3362,7 @@ Qupls5_func_result_queue ufrq1
 	.tag_o(fuq_tag[1]),
 	.res_o(fuq_res[1]),
 	.cp_o(fuq_cp[1]),
+	.rndx_o(fuq_rndx[1]),
 	.empty(fuq_empty[1]),
 	.full(xpipe1_full)
 );
@@ -3379,6 +3385,7 @@ Qupls5_func_result_queue ufrq2
 	.tag_o(fuq_tag[2]),
 	.res_o(fuq_res[2]),
 	.cp_o(fuq_cp[2]),
+	.rndx_o(fuq_rndx[2]),
 	.empty(fuq_empty[2]),
 	.full(xpipe2_full)
 );
@@ -3405,6 +3412,7 @@ Qupls5_func_result_queue ufrq3
 	.tag_o(fuq_tag[3]),
 	.res_o(fuq_res[3]),
 	.cp_o(fuq_cp[3]),
+	.rndx_o(fuq_rndx[3]),
 	.empty(fuq_empty[3]),
 	.full(xpipe3_full)
 );
@@ -3431,6 +3439,7 @@ Qupls5_func_result_queue ufrq4
 	.tag_o(fuq_tag[4]),
 	.res_o(fuq_res[4]),
 	.cp_o(fuq_cp[4]),
+	.rndx_o(fuq_rndx[4]),
 	.empty(fuq_empty[4]),
 	.full(xpipe4_full)
 );
@@ -3457,6 +3466,7 @@ Qupls5_func_result_queue ufrq5
 	.tag_o(fuq_tag[5]),
 	.res_o(fuq_res[5]),
 	.cp_o(fuq_cp[5]),
+	.rndx_o(fuq_rndx[5]),
 	.empty(fuq_empty[5]),
 	.full(xpipe5_full)
 );
@@ -3499,6 +3509,15 @@ Qupls5_cap_func_result_queue ucapfrq1
 	end
 end
 endgenerate
+
+// There is a two cycle delay before the register is marked valid. The
+// instruction is not done until the register is marked valid.
+generate begin : gWrd
+	for (g = 0; g < NREG_WPORTS; g = g + 1)
+		delay2 #(9) udly_we (.clk(clk), .ce(1'b1), .i(wrport0_we[g]), .o(wrport0_wed[g]));
+end
+endgenerate
+delay2 #($bits(rob_ndx_t)*NREG_WPORTS) udly_rndx (.clk(clk), .ce(1'b1), .i(wrport0_rndx), .o(wrport0_rndxd));
 
 // IMUL
 // When doing a multiply we know the result will not be a capability, so the
@@ -3854,6 +3873,7 @@ generate begin : gWrPort
 			always_ff @(posedge clk) wrport0_res[g] <= fuq_res[g]; 
 			always_ff @(posedge clk) wrport0_cp[g] <= fuq_cp[g]; 
 			always_ff @(posedge clk) wrport0_tag[g] <= fuq_tag[g]; 
+			always_ff @(posedge clk) wrport0_rndx[g] <= fuq_rndx[g]; 
 			/*
 			always_ff @(posedge clk) wrport0_v[0] <= ~fuq_empty[0];
 			always_ff @(posedge clk) wrport0_we[0] <= fuq_we[0]; 
@@ -3896,6 +3916,7 @@ generate begin : gWrPort
 			always_ff @(posedge clk) wrport0_res[g] <= frq_upd[g]==5'd31 ? value_zero : fuq_res[frq_upd[g]]; 
 			always_ff @(posedge clk) wrport0_cp[g] <= frq_upd[g]==5'd31 ? 4'd0 : fuq_cp[frq_upd[g]]; 
 			always_ff @(posedge clk) wrport0_tag[g] <= frq_upd[g]==5'd31 ? 8'd0 : fuq_tag[frq_upd[g]]; 
+			always_ff @(posedge clk) wrport0_rndx[g] <= frq_upd[g]==5'd31 ? 8'd0 : fuq_rndx[frq_upd[g]]; 
 		end
 	end
 end 
@@ -4371,6 +4392,7 @@ always_comb
 	fpu1_id = fpu1_rse.rndx;
 	
 Qupls5_pkg::rob_bitmask_t cpu_request_cancel;
+Qupls5_pkg::rob_bitmask_t mem_dispatchable;
 
 Qupls5_mem_sched umems1
 (
@@ -4385,6 +4407,7 @@ Qupls5_mem_sched umems1
 	.rob(rob),
 	.lsq(lsq),
 	.memissue(rob_memissue),
+	.mem_dispatchable(mem_dispatchable),	
 	.ndx0(mem0_lsndx),
 	.ndx1(mem1_lsndx),
 	.ndx0v(mem0_lsndxv),
@@ -6898,8 +6921,10 @@ else begin
 //			rob[nn].pred_bitv &&
 			// and no sync dependency
 			!rob[nn].sync_depv &&
+			// and mem op is dispatchable
+			(rob[nn].op.decbus.mem ? mem_dispatchable[nn] : TRUE) &&
 			// if a store, then no previous flow control dependency
-			(rob[nn].op.decbus.store ? !rob[nn].fc_dep : TRUE) &&
+//			(rob[nn].op.decbus.store ? !rob[nn].fc_dep : TRUE) &&
 			// if serializing the previous instruction must be done...
 			(Qupls5_pkg::SERIALIZE ? &rob[(nn + Qupls5_pkg::ROB_ENTRIES-1)%Qupls5_pkg::ROB_ENTRIES].done || ~|rob[(nn + Qupls5_pkg::ROB_ENTRIES-1)%Qupls5_pkg::ROB_ENTRIES].v : TRUE) &&
 			// A prefix prefix must be done
@@ -6923,8 +6948,10 @@ else begin
 //			rob[nn].pred_bitv &&
 			// and no sync dependency
 			!rob[nn].sync_depv &&
+			// and mem op is dispatchable
+			(rob[nn].op.decbus.mem ? mem_dispatchable[nn] : TRUE) &&
 			// if a store, then no previous flow control dependency
-			(rob[nn].op.decbus.cstore ? !rob[nn].fc_dep : TRUE) &&
+//			(rob[nn].op.decbus.cstore ? !rob[nn].fc_dep : TRUE) &&
 			// if serializing the previous instruction must be done...
 			(Qupls5_pkg::SERIALIZE ? &rob[(nn + ROB_ENTRIES-1)%ROB_ENTRIES].done || ~|rob[(nn + ROB_ENTRIES-1)%ROB_ENTRIES].v : TRUE) &&
 			// A REXT prefix must be done
@@ -7202,6 +7229,13 @@ else begin
 		tSetROBDone(xpipe_rseo[5],FALSE, xpipe_res[5]);
 	if (Qupls5_pkg::SUPPORT_CAPABILITIES)
 		tSetROBDone(cap_xpipe_rseo,FALSE, 64'd0);
+
+	// Set done status for delayed write.
+	for (nn = 0; nn < NREG_WPORTS; nn = nn + 1)
+		if (rob[wrport0_rndxd[nn]].done!=2'b11 && |wrport0_wed[nn] && rob[wrport0_rndxd[nn]].out==2'b11) begin
+			rob[wrport0_rndxd[nn]].done <= 2'b11;
+			rob[wrport0_rndxd[nn]].out <= 2'b00;
+		end
 
 	if (fcu_rse.v)
 		fcu_state1 <= VAL;
@@ -9011,7 +9045,7 @@ integer n18r, n18c;
 begin
 	n18r = rob[id].lsqndx.row;
 	n18c = rob[id].lsqndx.col;
-	rob[id].lsq <= FALSE;
+//	rob[id].lsq <= FALSE;
 //	if (lsq[n18r][n18c].v==VAL) begin
 		lsq_cmd[n].cmd <= Qupls5_pkg::LSQ_CMD_INV;
 		lsq_cmd[n].lndx <= rob[id].lsqndx;
@@ -10530,8 +10564,12 @@ begin
 		end
 		if (rse.vcount==0 || VECTOR_STRATEGY==0) begin
 	    rob[ rse.rndx ].nan <= rse.nan;
-			rob[ rse.rndx ].done <= {TRUE,TRUE};
-			rob[ rse.rndx ].out <= {FALSE,FALSE};
+	    // Not done until the write is also done, set above.
+	    if (~|rse.we) begin
+				rob[ rse.rndx ].done[1] <= TRUE;
+				rob[ rse.rndx ].done[0] <= TRUE;
+				rob[ rse.rndx ].out <= {FALSE,FALSE};
+			end
 	    rob[ rse.rndx ].takb <= takb;
   	end
 //    if (rob[rse.rndx].op.decbus.pred)

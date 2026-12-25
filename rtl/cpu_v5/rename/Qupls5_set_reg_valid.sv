@@ -40,7 +40,7 @@ import Qupls5_pkg::*;
 
 
 module Qupls5_set_reg_valid(rst, clk, en, restore, bo_wr, bo_nreg,
-	wrport_v, wrport_Rt, wr, prn,
+	cmtav, cmtap, wrport_v, wrport_Rt, wr, prn,
 	regvalid_ram, reg_valid, stall);
 parameter MWIDTH = Qupls5_pkg::MWIDTH;
 input rst;
@@ -49,6 +49,8 @@ input en;
 input restore;
 input bo_wr;
 input pregno_t bo_nreg;
+input [MWIDTH-1:0] cmtav;
+input pregno_t [MWIDTH-1:0] cmtap;
 input [3:0] wrport_v;
 input pregno_t [3:0] wrport_Rt;
 input [MWIDTH-1:0] wr;
@@ -92,10 +94,17 @@ else begin
 
 		// If there is a ready result from the execute stage, the register file is
 		// updated, so mark the register valid.
-		foreach (wrport_v2[n14])
+		foreach (wrport_v2[n14]) begin
 			if (wrport_v2[n14]) begin
 				reg_valid[wrport_Rt2[n14]] <= VAL;
 			end
+    end
+
+		/* Debugging aid: at commit time we know the register must be valid.
+		foreach (cmtav[n14])
+			if (cmtav[n14])
+				reg_valid[cmtap[n14]] <= VAL;
+		*/
 
 		// If the instruction targets a physical register, mark it invalid.
 		// Note that prn and wrport_Rt in theory cannot be the same register.

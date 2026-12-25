@@ -45,7 +45,7 @@
 
 package cpu_types_pkg;
 
-typedef logic [7:0] seqnum_t;
+typedef logic unsigned [7:0] seqnum_t;
 typedef logic [5:0] rob_ndx_t;
 typedef logic [4:0] checkpt_ndx_t;
 typedef logic [15:0] asid_t;
