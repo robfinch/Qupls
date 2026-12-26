@@ -241,7 +241,6 @@ Qupls5_reg_name_supplier9 uns4
 	.miss_cp(miss_cp),
 	.aregno(aRd_dec),
 	.tags2free(tags2free),
-	.freevals(freevals),
 	.ns_alloc_req(aRd_decv & ~is_move),// & ~{4{stomp_dec}}),
 	.ns_dstreg(pRd_dec),
 	.ns_dstregv(pRd_decv),
@@ -249,6 +248,26 @@ Qupls5_reg_name_supplier9 uns4
 	.stall(ns_stall)
 );
 assign ren_stallq = ns_stall;
+
+always_ff @(posedge clk)
+if (FALSE) begin
+	if (pRd_dec[0]==10'd5 && pRd_decv[0]) begin
+		$display("alloced r5");
+		$finish;
+	end
+	if (pRd_dec[1]==10'd5 && pRd_decv[1]) begin
+		$display("alloced r5");
+		$finish;
+	end
+	if (pRd_dec[2]==10'd5 && pRd_decv[2]) begin
+		$display("alloced r5");
+		$finish;
+	end
+	if (pRd_dec[3]==10'd5 && pRd_decv[3]) begin
+		$display("alloced r5");
+		$finish;
+	end
+end
 
 Qupls5_rat2
 #(

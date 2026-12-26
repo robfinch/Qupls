@@ -32,7 +32,7 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
-// 1500 LUTs / 60 FFs / 145 MHz
+// 2100 LUTs / 85 FFs / 200 MHz
 // ============================================================================
 
 import const_pkg::*;

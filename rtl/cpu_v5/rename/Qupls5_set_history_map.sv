@@ -68,7 +68,8 @@ output Qupls5_pkg::history_reg_map_t history_map;	// current working map
 
 genvar g;
 integer n1,n10;
-Qupls5_pkg::reg_map2_t next_history_map2;	// next version of map
+Qupls5_pkg::history_reg_map_t history_map1;
+Qupls5_pkg::history_reg_map_t history_map2;
 reg [PREGS-1:0] hh;
 cpu_types_pkg::pregno_t [AREGS-1:0] hprn;
 
@@ -111,12 +112,22 @@ generate begin : gHt
 			),
 			.q(hprn[g])
 		);
-	end
-	always_comb
-	begin
-		history_map.ma = {PREGS{1'b0}};
-		for (n1 = 0; n1 < AREGS; n1 = n1 + 1)
-			history_map.ma[hprn[n1]] = 1'b1;	
+		always_comb
+		begin
+			history_map2.ma = {PREGS{1'b0}};
+			if (hprn[g]!=10'h3ff)
+				history_map2.ma[hprn[g]] = 1'b1;
+		end
+		always_ff @(posedge clk)
+		if (rst)
+			history_map1 <= {PREGS{1'b0}};
+		else
+			history_map1 <= history_map2;
+		always_ff @(posedge clk)
+		if (rst)
+			history_map.ma <= {PREGS{1'b0}};
+		else
+			history_map.ma <= history_map2.ma & ~history_map1.ma;
 	end
 /*
 	for (g = 0; g < PREGS; g = g + 1)

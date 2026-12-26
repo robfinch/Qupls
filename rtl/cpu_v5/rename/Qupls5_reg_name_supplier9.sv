@@ -36,18 +36,8 @@
 // event of a pipeline flush. Normally up to four register values will be
 // committed to the register file.
 //
-// A bitmap of available registers is used, which is divided into four equal 
-// parts. 
-// One available register is selected "popped" from each part of the bitmap
-// when needed using a find-first-one module.
-// Freeing the register, a "push", is simple, the register is just marked
-// available in the bitmap.
 // 
-// 4610 LUTs / 660 FFs / 0 BRAMs / 210 MHz (512 regs)
-// 1953 LUTs / 229 FFs / 0 BRAMS / (128 regs)
-// 1953 LUTs / 229 FFs / 0 BRAMS / (256 regs)
-// 1700 LUTs / 250 FFs / 0 BRAMS / (256 arch regs, 1024 phys)
-// 3200 LUTs / 400 FFs / 0 BRAMS / (328 arch regs, 1312 phys)
+// 4600 LUTs / 1950 FFs / 0 BRAMS / 90 MHz (160 regs) PACK_WHICH=1
 // ============================================================================
 //
 import const_pkg::*;
@@ -55,14 +45,23 @@ import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
 module Qupls5_reg_name_supplier9(rst,clk,en,alloc_chkpt,cndx,restore,miss_cp,
-	aregno,tags2free,freevals,ns_alloc_req, ns_dstreg, ns_dstregv,avail,stall
+	aregno,tags2free,ns_alloc_req, ns_dstreg, ns_dstregv,avail,stall
 );
-parameter NFTAGS = 4;			// Number of register freed per clock.
-parameter PREGS = Qupls5_pkg::PREGS;
-parameter NCHECK = Qupls5_pkg::NCHECK;
-parameter FREERAMP_SIZE = 3;
+parameter PREGS = Qupls5_pkg::PREGS;		// number of physical registers
+parameter NCHECK = Qupls5_pkg::NCHECK;	// number of checkpoints
 parameter GBIT = 3;
+// The free ramp is a delay before the register is marked available to 
+// account for pipeline delays in logic. It shuold not need to be more than
+// a cycle or two.
+parameter FREERAMP_SIZE = 2;
+// Packing the register allocation bits may make it possible for allocation 
+// requests to be filled more easily leading to fewer CPU stalls. However,
+// it cost more LUTs and some timing.
+// Unpacked allocation bits assume that four rename registers are required
+// and make it more difficult to fill the request.
+parameter PACK_WHICH = 1;
 localparam MSB = $bits(aregno_t)-1;
+// Number of find-first-one units
 localparam NFFO = (PREGS+15)/16;
 input rst;
 input clk;
@@ -73,7 +72,6 @@ input restore;
 input checkpt_ndx_t miss_cp;
 input aregno_t [3:0] aregno;
 input history_reg_map_t tags2free;		// register tags to free
-input [NFTAGS-1:0] freevals;					// bitmnask indicating which tags to free
 input [3:0] ns_alloc_req;
 output cpu_types_pkg::pregno_t [3:0] ns_dstreg;
 output reg [3:0] ns_dstregv;
@@ -90,6 +88,8 @@ reg next_stall;
 history_reg_map_t rtags2free;
 cpu_types_pkg::pregno_t [3:0] dstreg;
 reg [3:0] dstregv;
+cpu_types_pkg::pregno_t [3:0] prev_dstreg;
+reg [3:0] prev_dstregv;
 reg [3:0] fpop = 4'd0;
 reg stalla0 = 1'b0;
 reg stalla1 = 1'b0;
@@ -132,10 +132,10 @@ always_comb
 	restore2 = restore & ~restore1;
 
 always_comb next_stall = stalla0|stalla1|stalla2|stalla3;
-always_ff @(posedge clk) begin
-	stall <= next_stall;
-	dstregv <= ns_dstregv;
-	dstreg <= ns_dstreg;
+always_comb begin
+	stall = next_stall;
+	dstregv = ns_dstregv;
+	dstreg = ns_dstreg;
 end
 /*
 always_comb
@@ -144,7 +144,7 @@ if (Qupls5_pkg::PREGS != 1312 && Qupls5_pkg::PREGS != 1024 && Qupls5_pkg::PREGS 
 	$finish;
 end
 */
-
+// fix combo loop
 always_comb
 begin
 	// Not a stall if not allocating.
@@ -177,92 +177,91 @@ else begin
 		ovr <= ov;
 end
 
-generate begin : gAvail
-case(Qupls5_pkg::PREGS)
-/*
-1024:
- begin
-		wire [7:0] ffo [0:7];
-		ffo144 uffo0 (.i({16'd0,avail[127:  0]}), .o(ffo[0]));
-		ffo144 uffo1 (.i({16'd0,avail[255:128]}), .o(ffo[1]));
-		ffo144 uffo2 (.i({16'd0,avail[383:256]}), .o(ffo[2]));
-		ffo144 uffo3 (.i({16'd0,avail[511:384]}), .o(ffo[3]));
-		ffo144 uffo4 (.i({16'd0,avail[639:512]}), .o(ffo[4]));
-		ffo144 uffo5 (.i({16'd0,avail[767:640]}), .o(ffo[5]));
-		ffo144 uffo6 (.i({16'd0,avail[895:768]}), .o(ffo[6]));
-		ffo144 uffo7 (.i({16'd0,avail[1023:896]}), .o(ffo[7]));
+wire [4:0] ffo0 [0:NFFO-1];
+wire [4:0] ffo1 [0:NFFO-1];
+wire [4:0] ffo2 [0:NFFO-1];
+wire [4:0] ffo3 [0:NFFO-1];
+integer which1,which2,which3;
 
-		always_comb o[0] = ffo[0]==8'd255 ? {3'd4,ffo[4][6:0]}:{3'd0,ffo[0][6:0]};
-		always_comb o[1] = ffo[1]==8'd255 ? {3'd5,ffo[5][6:0]}:{3'd1,ffo[1][6:0]};
-		always_comb o[2] = ffo[2]==8'd255 ? {3'd6,ffo[6][6:0]}:{3'd2,ffo[2][6:0]};
-		always_comb o[3] = ffo[3]==8'd255 ? {3'd7,ffo[7][6:0]}:{3'd3,ffo[3][6:0]};
+// Detect which register requests are in the same group.
+reg a0eqa1,a0eqa2,a0eqa3;
+reg a1eqa2,a1eqa3;
+ref a2eqa3;
 
-		always_ff @(posedge clk)
-		foreach (ns_dstreg[n1])
-		begin
-			ns_dstregv[n1] <= INV;
-			ns_dstreg[n1] <= 10'd0;
-			if (ns_alloc_req[n1]) begin
-				ns_dstreg[n1] <= o[n1];
-				ns_dstregv[n1] <= ov[n1];
-			end
-		end
-	end
-*/
-// Each pair of registers has a pool of eight physical registers assigned to it
-// for renaming.
-default:
- begin
-		wire [4:0] ffo0 [0:NFFO-1];
-		wire [4:0] ffo1 [0:NFFO-1];
-		wire [4:0] ffo2 [0:NFFO-1];
-		wire [4:0] ffo3 [0:NFFO-1];
-		integer which1,which2,which3;
+always_comb a0eqa1 = (((aregno[0]^aregno[1]) & 8'hf0)==8'h00) & ns_alloc_req[0] & ns_alloc_req[1];
+always_comb a0eqa2 = (((aregno[0]^aregno[2]) & 8'hf0)==8'h00) & ns_alloc_req[0] & ns_alloc_req[2];
+always_comb a0eqa3 = (((aregno[0]^aregno[3]) & 8'hf0)==8'h00) & ns_alloc_req[0] & ns_alloc_req[3];
+always_comb a1eqa2 = (((aregno[1]^aregno[2]) & 8'hf0)==8'h00) & ns_alloc_req[1] & ns_alloc_req[2];
+always_comb a1eqa3 = (((aregno[1]^aregno[3]) & 8'hf0)==8'h00) & ns_alloc_req[1] & ns_alloc_req[3];
+always_comb a2eqa3 = (((aregno[2]^aregno[3]) & 8'hf0)==8'h00) & ns_alloc_req[2] & ns_alloc_req[3];
 
+generate begin : gWhich
+	if (PACK_WHICH)
 		always_comb
 		begin
-			which1 = ns_alloc_req[0] ? 2 : 1;
-			which2 = ns_alloc_req[0] & ns_alloc_req[1] ? 3 : ns_alloc_req[0] | ns_alloc_req[1] ? 2 : 1;
-			case({2'b0,ns_alloc_req[0]}+{2'b0,ns_alloc_req[1]}+{2'b0,ns_alloc_req[2]})
+			if (!a0eqa1)
+				which1 = 1;
+			else
+				which1 = 2;
+			if (!a0eqa1 && !a0eqa2)
+				which2 = 1;
+			else if (!a0eqa1 || !a0eqa2)
+				which2 = 2;
+			else
+				which2 = 3;
+			case ({2'b0,a0eqa1}+{2'b0,a0eqa2}+{2'b0,a0eqa3}+{2'b0,a1eqa2}+{2'b0,a1eqa3}+{2'b0,a2eqa3})
 			3'd0:	which3 = 1;
 			3'd1:	which3 = 2;
 			3'd2:	which3 = 3;
-			default:	which3 = 4;
+			3'd3:	which3 = 3;
+			3'd4:	which3 = 4;
+			3'd5:	which3 = 4;
+			3'd6:	which3 = 4;
+			3'd7:	which3 = 4;
 			endcase
 		end
-		for (g = 0; g < NFFO; g = g + 1) begin
-			find_one16 uffo0 (.which(1), .i(avail[g]), .o(ffo0[g]));
-			find_one16 uffo1 (.which(which1), .i(avail[g]), .o(ffo1[g]));
-			find_one16 uffo2 (.which(which2), .i(avail[g]), .o(ffo2[g]));
-			find_one16 uffo3 (.which(which3), .i(avail[g]), .o(ffo3[g]));
+	else
+		always_comb begin
+			which1 = 2;
+			which2 = 3;
+			which3 = 4;
 		end
-
-		always_comb o[0] = {aregno[0][MSB:2],ffo0[aregno[0][MSB:2]][GBIT:0]};
-		always_comb o[1] = {aregno[1][MSB:2],ffo1[aregno[1][MSB:2]][GBIT:0]};
-		always_comb o[2] = {aregno[2][MSB:2],ffo2[aregno[2][MSB:2]][GBIT:0]};
-		always_comb o[3] = {aregno[3][MSB:2],ffo3[aregno[3][MSB:2]][GBIT:0]};
-		always_comb nofree[0] = ffo0[aregno[0][MSB:2]]==5'd31;
-		always_comb nofree[1] = ffo1[aregno[1][MSB:2]]==5'd31;
-		always_comb nofree[2] = ffo2[aregno[2][MSB:2]]==5'd31;
-		always_comb nofree[3] = ffo3[aregno[3][MSB:2]]==5'd31;
-
-		always_comb//ff @(posedge clk)
-		foreach (ns_dstreg[n1])
-		begin
-			ns_dstregv[n1] = INV;
-			ns_dstreg[n1] = 9'd0;
-			if (ns_alloc_req[n1]) begin
-				ns_dstreg[n1] = o[n1];
-				ns_dstregv[n1] = ov[n1];
-			end
-		end
-	end
-endcase
 end
 endgenerate
 
+generate begin : gFFO
+for (g = 0; g < NFFO; g = g + 1) begin
+	find_one16 uffo0 (.which(1), .i(avail[g]), .o(ffo0[g]));
+	find_one16 uffo1 (.which(which1), .i(avail[g]), .o(ffo1[g]));
+	find_one16 uffo2 (.which(which2), .i(avail[g]), .o(ffo2[g]));
+	find_one16 uffo3 (.which(which3), .i(avail[g]), .o(ffo3[g]));
+end
+end
+endgenerate
+
+always_comb o[0] = {aregno[0][MSB:2],ffo0[aregno[0][MSB:2]][GBIT:0]};
+always_comb o[1] = {aregno[1][MSB:2],ffo1[aregno[1][MSB:2]][GBIT:0]};
+always_comb o[2] = {aregno[2][MSB:2],ffo2[aregno[2][MSB:2]][GBIT:0]};
+always_comb o[3] = {aregno[3][MSB:2],ffo3[aregno[3][MSB:2]][GBIT:0]};
+always_comb nofree[0] = ffo0[aregno[0][MSB:2]]==5'd31;
+always_comb nofree[1] = ffo1[aregno[1][MSB:2]]==5'd31;
+always_comb nofree[2] = ffo2[aregno[2][MSB:2]]==5'd31;
+always_comb nofree[3] = ffo3[aregno[3][MSB:2]]==5'd31;
+
+always_comb//ff @(posedge clk)
+foreach (ns_dstreg[n1])
+begin
+	ns_dstregv[n1] = INV;
+	ns_dstreg[n1] = 9'd0;
+	if (ns_alloc_req[n1]) begin
+		ns_dstreg[n1] = o[n1];
+		ns_dstregv[n1] = ov[n1];
+	end
+end
+
 // The following checks should always fail as it is not possible in properly
 // running hardware to get the same register on a different port.
+`ifndef SYNTHESIS
 always_comb
 if (0) begin
 	if (o[0]==o[1] || o[0]==o[2] || o[0]==o[3]) begin
@@ -278,6 +277,7 @@ if (0) begin
 		$finish;
 	end
 end
+`endif
 
 always_comb
 begin
@@ -294,9 +294,8 @@ begin
 		if (ov[3] & en) next_avail[o[3][MSB+2:GBIT+1]][o[3][GBIT:0]] = 1'b0;
 	end
 
-	for (n5 = 0; n5 < NFFO; n5 = n5 + 1) begin
+	for (n5 = 0; n5 < NFFO; n5 = n5 + 1)
 		next_avail[n5] = next_avail[n5] | 16'(rtags2free.ma >> {n5,4'd0});
-	end
 	/*
 	if (fpush[0]) next_avail[rtags2free[0][MSB+2:GBIT+1]][rtags2free[0][GBIT:0]] = 1'b1;
 	if (fpush[1]) next_avail[rtags2free[1][MSB+2:GBIT+1]][rtags2free[1][GBIT:0]] = 1'b1;
@@ -312,14 +311,14 @@ begin
 	*/
 end
 
-// Freed tags cannot be reused for 3 clock cycles to allow time for logic to
+// Freed tags cannot be reused for 2 clock cycles to allow time for logic to
 // catch up. Tags are scheduled for reuse at commit time.
 vtdl #(.WID($bits(history_reg_map_t)), .DEP(8)) uaramp1 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free), .q(rtags2free));
-vtdl #(.WID(4), .DEP(8)) uaramp5 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(freevals), .q(fpush));
+
 `ifndef SYNTHESIS
 always_ff @(posedge clk)
 begin
-    if (|tags2free) $display("Q+ freeing %h", tags2free);
+  if (|tags2free) $display("Q+ freeing %h", tags2free);
 	if (((ns_alloc_req & ~nofree)==ns_alloc_req) && |ns_alloc_req) begin
 		$write("Avail=");
 		for (n2 = 0; n2 < PREGS/16; n2 = n2 + 1) begin

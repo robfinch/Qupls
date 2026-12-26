@@ -186,7 +186,7 @@ end
 
 always_comb
 begin
-	busy = 16'hFFFF;
+	busy = 16'hFFFC;
 	foreach (rse[n2])
 		busy[n2] = rse[n2].busy || qq==n2;	// busy or will be busy
 end

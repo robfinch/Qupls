@@ -43,6 +43,7 @@
 //
 // 2200 LUTs / 2400 FFs / 205 MHz (old)
 // 24700 LUTs / 3120 FFs / 75 MHz
+// 28100 LUTs / 3100 FFs / 72 MHz (newest)
 // ============================================================================
 
 import const_pkg::*;
@@ -81,6 +82,7 @@ typedef struct packed
 
 genvar g;
 integer nn,mm,pipe;
+rob_bitmask_t has_previous_memop;
 Qupls5_pkg::reservation_station_entry_t [Qupls5_pkg::ROB_ENTRIES:0] rse;
 Qupls5_pkg::rob_bitmask_t rob_dispatched, rob_dispatched2, rob_unimplemented;
 cpy_t [DISPATCH_COUNT-1:0] cpy;
@@ -128,15 +130,31 @@ begin
 					 	!rse_busy3[pipe][mm] &&
 					 	!rse_busy4[pipe][mm] &&
 						pipe_select[pipe]=={$bits(Qupls5_pkg::rob_bitmask_t){1'b0}}) begin
-						pipe_select[pipe][nn] = TRUE;
-						rse_busy2[pipe][mm] = TRUE;
-						if (!cpy[pipe].occupied) begin
-							cpy[pipe].occupied = TRUE;
-							cpy[pipe].rob = nn;
-							cpy[pipe].rse = pipe;
-							cpy[pipe].fu = pipe;
-							rob_dispatched[nn] = TRUE;
-							break;
+						if (rob[nn].op.decbus.mem || pipe==3'd4 || pipe==3'd5) begin
+							if (!has_previous_memop[nn]) begin
+								pipe_select[pipe][nn] = TRUE;
+								rse_busy2[pipe][mm] = TRUE;
+								if (!cpy[pipe].occupied) begin
+									cpy[pipe].occupied = TRUE;
+									cpy[pipe].rob = nn;
+									cpy[pipe].rse = pipe;
+									cpy[pipe].fu = pipe;
+									rob_dispatched[nn] = TRUE;
+									break;
+								end
+							end
+						end
+						else begin
+							pipe_select[pipe][nn] = TRUE;
+							rse_busy2[pipe][mm] = TRUE;
+							if (!cpy[pipe].occupied) begin
+								cpy[pipe].occupied = TRUE;
+								cpy[pipe].rob = nn;
+								cpy[pipe].rse = pipe;
+								cpy[pipe].fu = pipe;
+								rob_dispatched[nn] = TRUE;
+								break;
+							end
 						end
 					end
 			// Ensure instruction is supported in a pipe somewhere.
@@ -201,6 +219,13 @@ always_ff @(posedge clk)
 	rob_dispatched2 <= rob_dispatched_o;
 always_ff @(posedge clk)
 	rob_unimplemented_o <= rob_unimplemented;
+
+Qupls5_has_previous_memop uhpmo1
+(
+	.rob(rob),
+	.seq(1'b1),
+	.has_previous_memop(has_previous_memop)
+);
 
 task tLoadRse;
 input integer kk;
