@@ -270,7 +270,7 @@ rob_ndx_t mc_orid;
 Qupls5_pkg::rob_entry_t [Qupls5_pkg::ROB_ENTRIES-1:0] rob;
 (* keep *)
 Qupls5_pkg::pipeline_group_hdr_t [Qupls5_pkg::ROB_ENTRIES/MWIDTH-1:0] pgh;
-Qupls5_pkg::rob_bitmask_t robentry_stomp, robentry_done;
+Qupls5_pkg::rob_bitmask_t robentry_stomp, robentry_done, pending_done;
 Qupls5_pkg::rob_bitmask_t robentry_cpydst;
 
 // BEB
@@ -2439,7 +2439,7 @@ umot1
 // ----------------------------------------------------------------------------
 
 Qupls5_pkg::ex_instruction_t [3:0] instr;
-history_reg_map_t tags2free;
+Qupls5_pkg::history_reg_map_t tags2free;
 wire [3:0] freevals;
 checkpt_ndx_t cndx0,cndx1,cndx2,cndx3,pcndx;		// checkpoint index for each queue slot
 
@@ -2479,6 +2479,7 @@ reg wrport4_v;
 reg wrport5_v;
 reg [8:0] wrport0_we [0:NREG_WPORTS-1];
 wire [8:0] wrport0_wed [0:NREG_WPORTS-1];
+wire [NREG_WPORTS-1:0] wrport0_vd;
 reg [8:0] wrport4_we;
 reg [8:0] wrport5_we;
 value_t [NREG_WPORTS-1:0] wrport0_res;
@@ -2979,6 +2980,7 @@ Qupls5_pipeline_ren #(.MWIDTH(MWIDTH)) uren1
 	.rst(rst),
 	.clk(clk),
 	.en(advance_pipeline_seg2),
+	.tick(tick),
 	.nq(nq),
 	.do_commit(do_commit),
 	.restore(restore),
@@ -3513,8 +3515,10 @@ endgenerate
 // There is a two cycle delay before the register is marked valid. The
 // instruction is not done until the register is marked valid.
 generate begin : gWrd
-	for (g = 0; g < NREG_WPORTS; g = g + 1)
+	for (g = 0; g < NREG_WPORTS; g = g + 1) begin
 		delay2 #(9) udly_we (.clk(clk), .ce(1'b1), .i(wrport0_we[g]), .o(wrport0_wed[g]));
+		delay2 #(1) udly_v (.clk(clk), .ce(1'b1), .i(wrport0_v[g]), .o(wrport0_vd[g]));
+	end
 end
 endgenerate
 delay2 #($bits(rob_ndx_t)*NREG_WPORTS) udly_rndx (.clk(clk), .ce(1'b1), .i(wrport0_rndx), .o(wrport0_rndxd));
@@ -7232,9 +7236,10 @@ else begin
 
 	// Set done status for delayed write.
 	for (nn = 0; nn < NREG_WPORTS; nn = nn + 1)
-		if (rob[wrport0_rndxd[nn]].done!=2'b11 && |wrport0_wed[nn] && rob[wrport0_rndxd[nn]].out==2'b11) begin
+		if (pending_done[wrport0_rndxd[nn]] && |wrport0_wed[nn] && rob[wrport0_rndxd[nn]].out==2'b11 && wrport0_vd[nn]) begin
 			rob[wrport0_rndxd[nn]].done <= 2'b11;
 			rob[wrport0_rndxd[nn]].out <= 2'b00;
+			pending_done[wrport0_rndxd[nn]] <= FALSE;
 		end
 
 	if (fcu_rse.v)
@@ -7496,25 +7501,28 @@ else begin
 		for (n46 = 0; n46 < ROB_ENTRIES; n46 = n46 + 1) begin
 			if (rob[n46].cmt==2'b01) begin
 				tCmt(0,n46);
-				if ((!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv) &&
+				
+				if ((!rob[n46].op.uop.dst || rob[n46].op.decbus.Rd != rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+1)%ROB_ENTRIES].op.uop.dst || rob[n46].op.decbus.move) &&
 					(rob[(n46+1)%ROB_ENTRIES].cmt==2'b01)) begin
 					tCmt(1,(n46+1)%ROB_ENTRIES);
+					/*
 					if (
-						(!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv) && 
-						(!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.decbus.Rdv) && 
-						(!rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv || rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.decbus.Rdv) && 
-						rob[(n46+2)%ROB_ENTRIES].cmt==2'b01) begin
+						(!rob[n46].op.uop.dst || rob[n46].op.decbus.Rd != rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+1)%ROB_ENTRIES].op.uop.dst || rob[n46].op.decbus.move) && 
+						(!rob[n46].op.uop.dst || rob[n46].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.uop.dst || rob[n46].op.decbus.move) && 
+						(!rob[(n46+1)%ROB_ENTRIES].op.uop.dst || rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.uop.dst || rob[(n46+1)%ROB_ENTRIES].op.decbus.move) && 
+						(rob[(n46+2)%ROB_ENTRIES].cmt==2'b01)) begin
 						tCmt(2,(n46+2)%ROB_ENTRIES);
 						if (
-							(!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv) && 
-							(!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.decbus.Rdv) && 
-							(!rob[n46].op.decbus.Rdv || rob[n46].op.decbus.Rd != rob[(n46+3)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+3)%ROB_ENTRIES].op.decbus.Rdv) && 
-							(!rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv || rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.decbus.Rdv) && 
-							(!rob[(n46+1)%ROB_ENTRIES].op.decbus.Rdv || rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+3)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+3)%ROB_ENTRIES].op.decbus.Rdv) && 
-							(!rob[(n46+2)%ROB_ENTRIES].op.decbus.Rdv || rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+3)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+3)%ROB_ENTRIES].op.decbus.Rdv) && 
-							rob[(n46+3)%ROB_ENTRIES].cmt==2'b01)
+							(!rob[n46].op.uop.dst || rob[n46].op.decbus.Rd != rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+1)%ROB_ENTRIES].op.uop.dst || rob[n46].op.decbus.move) && 
+							(!rob[n46].op.uop.dst || rob[n46].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.uop.dst || rob[n46].op.decbus.move) && 
+							(!rob[n46].op.uop.dst || rob[n46].op.decbus.Rd != rob[(n46+3)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+3)%ROB_ENTRIES].op.uop.dst || rob[n46].op.decbus.move) && 
+							(!rob[(n46+1)%ROB_ENTRIES].op.uop.dst || rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+2)%ROB_ENTRIES].op.uop.dst || rob[(n46+1)%ROB_ENTRIES].op.decbus.move) && 
+							(!rob[(n46+1)%ROB_ENTRIES].op.uop.dst || rob[(n46+1)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+3)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+3)%ROB_ENTRIES].op.uop.dst || rob[(n46+1)%ROB_ENTRIES].op.decbus.move) && 
+							(!rob[(n46+2)%ROB_ENTRIES].op.uop.dst || rob[(n46+2)%ROB_ENTRIES].op.decbus.Rd != rob[(n46+3)%ROB_ENTRIES].op.decbus.Rd || !rob[(n46+3)%ROB_ENTRIES].op.uop.dst || rob[(n46+2)%ROB_ENTRIES].op.decbus.move) && 
+							(rob[(n46+3)%ROB_ENTRIES].cmt==2'b01))
 							tCmt(3,(n46+3)%ROB_ENTRIES);
 					end
+					*/
 				end
 				break;
 			end
@@ -9327,6 +9335,7 @@ begin
 	stream_resolved <= 32'hFFFFFFFF;
 	vcfg_num <= 64'd0;
 	vcfg_cat <= 64'd0;
+	pending_done <= {$bits(rob_bitmask_t){1'b0}};
 end
 endtask
 
@@ -9585,6 +9594,7 @@ begin
 	ddc.top <= 65'h10000000000000000;
 	ddc.perms <= 24'hffffff;
 	ddc.otype <= 24'hffffff;
+	pending_done[tail] <= FALSE;
 end
 endtask
 
@@ -10520,7 +10530,8 @@ task tCmt;
 input integer cmtrel;
 input rob_ndx_t n46;
 begin
-	cmtav[cmtrel] <= rob[n46].op.decbus.Rdv;
+	// Same conditions as for rename stage
+	cmtav[cmtrel] <= rob[n46].op.uop.dst & ~rob[n46].op.decbus.move;// & rob[n46].v;
 	cmtaiv[cmtrel] <= rob[n46].v==INV;
 	cmtaa[cmtrel] <= rob[n46].op.decbus.Rd;
 	cmtap[cmtrel] <= rob[n46].op.nRd;
@@ -10562,13 +10573,16 @@ begin
 	  	rob[ rse.rndx ].exc <= rse.exc;
 	  	rob[ rse.rndx ].excv <= rse.exc != Qupls5_pkg::FLT_NONE;
 		end
-		if (rse.vcount==0 || VECTOR_STRATEGY==0) begin
+		if (((rse.vcount==0 || VECTOR_STRATEGY==0) && !rse.mem) || rse.exc) begin
 	    rob[ rse.rndx ].nan <= rse.nan;
 	    // Not done until the write is also done, set above.
 	    if (~|rse.we) begin
 				rob[ rse.rndx ].done[1] <= TRUE;
 				rob[ rse.rndx ].done[0] <= TRUE;
 				rob[ rse.rndx ].out <= {FALSE,FALSE};
+			end
+			else begin
+				pending_done[rse.rndx] <= TRUE;
 			end
 	    rob[ rse.rndx ].takb <= takb;
   	end

@@ -94,17 +94,16 @@ else begin
 
 		// If there is a ready result from the execute stage, the register file is
 		// updated, so mark the register valid.
-		foreach (wrport_v2[n14]) begin
-			if (wrport_v2[n14]) begin
-				reg_valid[wrport_Rt2[n14]] <= VAL;
+		foreach (wrport_v[n14]) begin
+			if (wrport_v[n14]) begin
+				reg_valid[wrport_Rt[n14]] <= VAL;
 			end
     end
 
-		/* Debugging aid: at commit time we know the register must be valid.
+		/* Debugging aid: at commit time we know the register must be valid. */
 		foreach (cmtav[n14])
 			if (cmtav[n14])
 				reg_valid[cmtap[n14]] <= VAL;
-		*/
 
 		// If the instruction targets a physical register, mark it invalid.
 		// Note that prn and wrport_Rt in theory cannot be the same register.

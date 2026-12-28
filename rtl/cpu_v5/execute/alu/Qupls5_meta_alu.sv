@@ -723,8 +723,8 @@ generate begin : gCptgt
     begin
     	if (stompo[rse_o.rndx])
     		o[mm*8+7:mm*8] = t1[mm*8+7:mm*8];
-//      else if (cptgt1[mm])
-//        o[mm*8+7:mm*8] = z1 ? 8'h00 : t1[mm*8+7:mm*8];
+      else if (cptgt1[mm])
+        o[mm*8+7:mm*8] = /*z1 ? 8'h00 :*/ t1[mm*8+7:mm*8];
       else
         o[mm*8+7:mm*8] = o1[mm*8+7:mm*8];
     end

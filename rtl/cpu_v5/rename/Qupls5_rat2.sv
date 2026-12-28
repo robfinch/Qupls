@@ -102,7 +102,9 @@ parameter MWIDTH = Qupls5_pkg::MWIDTH;
 localparam NRENAME = MWIDTH*6;
 parameter NREG_RPORT = MWIDTH*3;
 parameter NREG_WPORT = Qupls5_pkg::NREG_WPORTS;
-localparam RBIT=$clog2(Qupls5_pkg::PREGS);
+parameter ROB_ENTRIES = Qupls5_pkg::ROB_ENTRIES;
+parameter PREGS = Qupls5_pkg::PREGS;
+localparam RBIT=$clog2(PREGS);
 input rst;
 input clk;
 //input clk5x;
@@ -116,8 +118,8 @@ input checkpt_ndx_t [MWIDTH-1:0] cndx;
 input checkpt_ndx_t miss_cp;
 output reg stall;
 input rob_ndx_t tail;
-input Qupls5_pkg::rob_entry_t [Qupls5_pkg::ROB_ENTRIES-1:0] rob;
-input [Qupls5_pkg::PREGS-1:0] avail_i;				// list of available registers from renamer
+input Qupls5_pkg::rob_entry_t [ROB_ENTRIES-1:0] rob;
+input [PREGS-1:0] avail_i;				// list of available registers from renamer
 input restore;										// checkpoint restore
 
 input [MWIDTH-1:0] is_move;
@@ -223,7 +225,7 @@ pregno_t [MWIDTH-1:0] p2wrra;
 pregno_t [MWIDTH-1:0] pwrra1,p2wrra1;
 checkpt_ndx_t [MWIDTH-1:0] pwra_cp,p2wra_cp;
 
-integer n,m,n1,n2,n3,n4,n5,n6,n7,n8,n9,n10,n11,n12,n13,kk,n14,n15,n16,n17,n18;
+integer n,m,n1,n2,n3,n4,n5,n6,n7,n8,n9,n10,n11,n12,n13,kk,n14,n15,n16,n17,n18,n19,n20;
 reg cpram_en;
 reg cpram_en1;
 reg new_chkpt1;
@@ -234,7 +236,7 @@ localparam RAMWIDTH = Qupls5_pkg::AREGS*RBIT+Qupls5_pkg::PREGS;
 Qupls5_pkg::reg_map2_t currentMap;
 Qupls5_pkg::reg_map2_t nextCurrentMap;
 Qupls5_pkg::reg_map2_t historyMap;
-Qupls5_pkg::history_reg_map_t history_map;
+history_reg_map_t history_map;
 Qupls5_pkg::reg_map2_t nextHistoryMap;
 Qupls5_pkg::reg_map2_t reg_map_out;
 Qupls5_pkg::reg_map2_t reg_hist_out;
@@ -320,6 +322,10 @@ Qupls5_set_history_map #(.TAP(1)) ushm1
 	.rst(rst),
 	.clk(clk),
 	.en(en2),
+//	.restore(restore),
+//	.rcp(miss_cp),
+//	.backup(rmr_alloc_chkpt),
+//	.bcp(rmr_cndx),
 	.do_commit(do_commit),
 	.restore(restore2),
 	.cmt(cmtav),
@@ -330,8 +336,9 @@ Qupls5_set_history_map #(.TAP(1)) ushm1
 	.restore_map(reg_hist_out),
 	.next_history_map(nextHistoryMap),
 	.history_map(history_map)
+//	.stall(hist_stall)
 );
-
+/*
 Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr2
 (
 	.rst(rst),
@@ -346,6 +353,7 @@ Qupls5_reg_map_ram2 #(.NRDPORTS(1)) rmr2
 	.addrb(miss_cp),
 	.doutb(reg_hist_out)
 );
+*/
 
 reg [MWIDTH*2+2-1:0] cpv_wr;
 checkpt_ndx_t [MWIDTH*2+2-1:0] cpv_wc;
@@ -389,6 +397,9 @@ end
 
 reg stall_same_reg = 1'b0;	// same register marked valid and invalid at same time.
 wire stall_rv;
+reg [$clog2(PREGS)-1:0] pcount;
+reg valp;
+pregno_t valpreg;
 
 Qupls5_set_reg_valid usrv1
 (
@@ -398,8 +409,8 @@ Qupls5_set_reg_valid usrv1
 	.restore(restore2),
 	.bo_wr(bo_wr),
 	.bo_nreg(bo_nreg),
-	.cmtav(cmtav),
-	.cmtap(cmtap),
+	.cmtav({4{valp}}),
+	.cmtap({4{valpreg}}),
 	.wrport_v(wrport_v),
 	.wrport_Rt(wrport_Rt),
 	.wr(wr),
@@ -422,6 +433,38 @@ Qupls5_regvalid_ram urvram1
 	.doutb(regvalid_ram_o)
 );
 
+always_comb
+begin
+	valp <= FALSE;
+	valpreg <= 10'h3ff;
+end
+
+/*
+always_ff @(posedge clk)
+if (rst)
+	pcount <= 12'd0;
+else begin
+	pcount <= (pcount + 12'd1) % PREGS;
+end
+
+always_ff @(posedge clk)
+begin
+	valp <= FALSE;
+	valpreg <= 10'h3ff;	
+	for (n19 = 0; n19 < ROB_ENTRIES; n19 = n19 + 1) begin
+		if (currentRegvalid[pcount])
+			break;
+		if (rob[n19].op.nRd==pcount)
+			break;
+	end
+	if (n19 >= ROB_ENTRIES) begin
+		$display("Q+ RAT: no way to validate r%0d.", pcount);
+		valp <= TRUE;
+		valpreg <= pcount;
+	end
+end
+*/
+
 genvar g;
 integer mndx,nn;
 
@@ -435,22 +478,23 @@ change_det #($bits(aregno_t)) ucdrn1 (.rst(rst), .clk(clk), .ce(1'b1), .i(rn[g])
 		always_comb
 		begin
 			case(rng[g])
-			2'd0:	next_prn[g] = {2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:2],currentMap.regmap[rn[g]]};
-			2'd1:	next_prn[g] = 
+			3'd0:	next_prn[g] = {2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:2],currentMap.regmap[rn[g]]};
+			3'd1:	next_prn[g] = 
 							// Intra group bypass
 							(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
 							{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:2],currentMap.regmap[rn[g]]};
-			2'd2:	next_prn[g] = 
+			3'd2:	next_prn[g] = 
 							// Intra group bypass
 							(rn[g]==wra[1] && wr[1] && rn_cp[g]==wra_cp[1]) ? wrra[1] :
 							(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
 							{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:2],currentMap.regmap[rn[g]]};
-			2'd3:	next_prn[g] = 
+			3'd3:	next_prn[g] = 
 							// Intra group bypass
 							(rn[g]==wra[2] && wr[2] && rn_cp[g]==wra_cp[2]) ? wrra[2] :
 							(rn[g]==wra[1] && wr[1] && rn_cp[g]==wra_cp[1]) ? wrra[1] :
 							(rn[g]==wra[0] && wr[0] && rn_cp[g]==wra_cp[0]) ? wrra[0] :
 							{2'd0,rn[g][$bits(cpu_types_pkg::aregno_t)-1:2],currentMap.regmap[rn[g]]};
+			default:	next_prn[g] = {2'd0,6'h3f,4'hf};
 			endcase
 		end
 		always_ff @(posedge clk)
@@ -740,14 +784,14 @@ end
 
 always_ff @(posedge clk)
 if (rst) begin
-	tags2free <= {$bits(history_reg_map_t){1'b0}};
+	tags2free <= {PREGS{1'b0}};
 end
 else begin
 	// For invalid frees we do not want to push the free pipeline.
 //		tags2free[n16] <= {cmtap[n16][$bits(cpu_types_pkg::pregno_t)-1:$bits(cpu_types_pkg::pregndx_t)],history_map_array[3].regmap[cmtaa[n16]]};
-	tags2free <= history_map.ma;
+	tags2free <= history_map;
 	if (bo_wr)
-		tags2free[bo_nreg] <= 1'b1;
+		tags2free[0] <= bo_nreg;
 end
 
 always_ff @(posedge clk)

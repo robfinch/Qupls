@@ -50,6 +50,7 @@ module Qupls5_pipeline_dec_qp5(rst, clk, en, regFPCSR,
 	uop_buf, uop_mark, uop_head
 );
 parameter MWIDTH = Qupls5_pkg::MWIDTH;		// Machine width, under construction
+parameter THREADS = Qupls5_pkg::THREADS;
 parameter MAX_MICROOPS = 8;
 parameter MICROOPS_PER_INSTR = 16;
 parameter SUPPORT_ATOM = Qupls5_pkg::SUPPORT_ATOM;
@@ -80,7 +81,7 @@ input [2:0] uop_mark [0:MAX_MICROOPS-1];
 input [3:0] uop_head [0:MWIDTH-1];
 
 genvar g;
-integer n1,n2,n3,n4,n5,n6,n7,n8,n9,n10,n11,n12,n13,n14;
+integer n1,n2,n3,n4,n5,n6,n7,n8,n9,n10,n11,n12,n13,n14,n15;
 Qupls5_pkg::pipeline_group_reg_t pg_ext_r;
 reg [31:0] carry_mod_i;
 reg [31:0] carry_mod_o;
@@ -102,8 +103,10 @@ Qupls5_pkg::regs_t fregs_i;
 Qupls5_pkg::regs_t fregs_o;
 Qupls5_pkg::pipeline_group_reg_t pg_dec1,pg_dec2,pg_dec3,pg_dec4;
 reg p_override, p_overrided;
-reg [7:0] last_seqnum;
 reg [63:0] br_tgt [0:3];
+reg [2:0] override_pos;
+reg [THREADS-1:0] seek,seeking;
+Qupls5_pkg::pc_address_ex_t [THREADS-1:0] seek_address;
 
 always @(posedge clk)
 if (rst)
@@ -178,7 +181,6 @@ else begin
 		pfx3_payload_i <= pfx3_payload_o;
 end
 
-Qupls5_pkg::pipeline_reg_t ins4d;
 Qupls5_pkg::decode_bus_t [MWIDTH-1:0] dec;
 Qupls5_pkg::pipeline_reg_t [MWIDTH-1:0] pr_dec;
 
@@ -191,194 +193,7 @@ reg rd_ext;
 reg [2:0] uop_mark1 [0:MAX_MICROOPS-1];
 reg [2:0] uop_mark2 [0:MAX_MICROOPS-1];
 
-// Just wires, make linear buffer of micro-ops
-/*
-always_comb
-begin
-	for (n12 = 0; n12 < MICROOPS_PER_INSTR; n12 = n12 + 1) begin
-		uop_buf1[n12] = uop[0][n12];
-		uop_buf1[MICROOPS_PER_INSTR+n12] = uop[1][n12];
-		uop_buf1[MICROOPS_PER_INSTR*2+n12] = uop[2][n12];
-		uop_buf1[MICROOPS_PER_INSTR*3+n12] = uop[3][n12];
-	end
-end
-*/
-/*
-always_ff @(posedge clk)
-if (rst) begin
-  for (n5 = 0; n5 < MAX_MICROOPS; n5 = n5 + 1)
-    uop_mark[n5] = 2'b00;
-   // On reset fill buffer with NOPs (0xff).
-	uop_buf = {$bits(Qupls5_pkg::micro_op_t)*16{8'hFF}};
-	for (n5 = 0; n5 < MWIDTH; n5 = n5 + 1)
-		rc_uop_count[n5] = 8'd0;
-	rd_more = TRUE;
-	head[0] = 4'd0;
-	tail = 4'd0;
-	kk = 0;
-end
-else if (en) begin
 
-	rd_more = FALSE;
-	jj = tail;
-	if (rc_uop_count[kk] < uop_count[kk] && kk < MWIDTH) begin
-		uop_buf[jj] = uop[kk][rc_uop_count[kk]];
-		uop_mark[jj] = jj;
-		jj = jj + 1;
-		rc_uop_count[kk] = rc_uop_count[kk] + 4'd1;
-	end
-	else if (kk < MWIDTH)
-		kk = kk + 1;
-	if (rc_uop_count[kk] < uop_count[kk] && kk < MWIDTH) begin
-		uop_buf[jj] = uop[kk][rc_uop_count[kk]];
-		uop_mark[jj] = jj;
-		jj = jj + 1;
-		rc_uop_count[kk] = rc_uop_count[kk] + 4'd1;
-	end
-	else if (kk < MWIDTH)
-		kk = kk + 1;
-	if (rc_uop_count[kk] < uop_count[kk] && kk < MWIDTH) begin
-		uop_buf[jj] = uop[kk][rc_uop_count[kk]];
-		uop_mark[jj] = jj;
-		jj = jj + 1;
-		rc_uop_count[kk] = rc_uop_count[kk] + 4'd1;
-	end
-	else if (kk < MWIDTH)
-		kk = kk + 1;
-	if (rc_uop_count[kk] < uop_count[kk] && kk < MWIDTH) begin
-		uop_buf[jj] = uop[kk][rc_uop_count[kk]];
-		uop_mark[jj] = jj;
-		jj = jj + 1;
-		rc_uop_count[kk] = rc_uop_count[kk] + 4'd1;
-	end
-	else if (kk < MWIDTH)
-		kk = kk + 1;
-	if (rc_uop_count[kk] < uop_count[kk] && kk < MWIDTH) begin
-		uop_buf[jj] = uop[kk][rc_uop_count[kk]];
-		uop_mark[jj] = jj;
-		jj = jj + 1;
-		rc_uop_count[kk] = rc_uop_count[kk] + 4'd1;
-	end
-	else if (kk < MWIDTH)
-		kk = kk + 1;
-	if (rc_uop_count[kk] < uop_count[kk] && kk < MWIDTH) begin
-		uop_buf[jj] = uop[kk][rc_uop_count[kk]];
-		uop_mark[jj] = jj;
-		jj = jj + 1;
-		rc_uop_count[kk] = rc_uop_count[kk] + 4'd1;
-	end
-	else if (kk < MWIDTH)
-		kk = kk + 1;
-	tail = tail + jj;
-	head[0] = head[0] + MWIDTH;
-	if (kk >= MWIDTH) begin
-		kk = 0;
-		for (n5 = 0; n5 < MWIDTH; n5 = n5 + 1)
-			rc_uop_count[n5] = 8'd0;
-		rd_more = TRUE;//room > 3;
-	end
-
-
-end
-*/
-
-// rd_more is a flag set when there is room in the buffer.
-/*
-always_comb
-begin
-	foreach (tpr[n7]) begin
-*/
-	/*
-		tpr[n7] = pg_mot.pr[uop_mark[uop_head[n7]]];
-		tpr[n7].op.uop = uop_buf[uop_head[n7]];
-    */
-    // For now, there are only four fixed buffers to choose from so we can
-    // simplify things here.
-/*
-        tpr[n7] = pg_mot.pr[n7];
-        tpr[n7].op.uop = uop_buf[n7];
-	end
-end
-*/
-//reg stomp_dec;
-
-/*
-	Renaming has moved to Qupls5 mainline as asynch process.
-*/
-
-/*
-always_ff @(posedge clk)
-if (advance_pipeline) begin
-	if (alloc0 && ins0_ren.decbus.Rt==0) begin
-		$display("alloced r0");
-		$finish;
-	end
-	if (alloc1 && ins1_ren.decbus.Rt==0) begin
-		$display("alloced r0");
-		$finish;
-	end
-	if (alloc2 && ins2_ren.decbus.Rt==0) begin
-		$display("alloced r0");
-		$finish;
-	end
-	if (alloc3 && ins3_ren.decbus.Rt==0) begin
-		$display("alloced r0");
-		$finish;
-	end
-end
-*/
-/*
-always_ff @(posedge clk)
-begin
-	if (!stallq && (ins0_ren.decbus.Rt==7'd63 ||
-		ins1_ren.decbus.Rt==7'd63 ||
-		ins2_ren.decbus.Rt==7'd63 ||
-		ins3_ren.decbus.Rt==7'd63
-	))
-		$finish;
-	for (n19 = 0; n19 < 16; n19 = n19 + 1)
-		if (arn[n19]==7'd63)
-			$finish;
-end
-*/
-
-/*
-always_comb
-	micro_machine_active_x = micro_machine_active;
-*/
-
-/*
-always_ff @(posedge clk)
-if (rst)
-	stomp_dec <= FALSE;
-else begin
-	if (en)
-		stomp_dec <= stomp_ext;
-end
-*/
-/*
-always_comb//ff @(posedge clk)
-if (rst) begin
-	foreach (pg_mot.pr[n9]) begin
-		pg_mot.pr[n9] = {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
-		pg_mot.pr[n9].op = nopi;
-		pg_mot.pr[n9].done = 2'b11;
-		pg_mot.pr[n9].stomped = TRUE;
-	end
-end
-else begin
-	foreach (pg_mot.pr[n9]) begin
-		pg_mot.pr[n9] = tpr[n9];
-		if (stomp_ext && FALSE) begin
-			if (tpr[n9].ip_stream!=kept_stream) begin
-				pg_mot.pr[n9].op = nopi;
-				pg_mot.pr[n9].done = 2'b11;
-				pg_mot.pr[n9].stomped = TRUE;
-			end
-		end
-	end
-end
-*/
 generate begin : gDecoders
 	for (g = 0; g < MWIDTH; g = g + 1)
 Qupls5_decoder_qp5 udeci0
@@ -396,19 +211,8 @@ Qupls5_decoder_qp5 udeci0
 end
 endgenerate
 
-/*
-always_ff @(posedge clk)
-if (rst_i) begin
-	pg_mot.pr[3] <= {$bits(pipeline_reg_t){1'b0}};
-end
-else begin
-	if (en_i)
-		pg_mot.pr[2] <= (stomp_dec && ((pg_mot.pr[0].bt|pg_mot.pr[1].bt|pg_mot.pr[2].bt|pg_mot.pr[3].bt) && branchmiss ? pg_mot.pr[3].pc.bno_t==stomp_bno : pg_mot.pr[3].pc.bno_f==stomp_bno )) ? nopi : pg_mot.pr[3];
-//		pg_mot.pr[3] <= (stomp_dec && pg_mot.pr[3].pc.bno_t==stomp_bno) ? nopi : pg_mot.pr[3];
-end
-*/
-reg [63:0] bsr0_tgt, bsr1_tgt, bsr2_tgt;
-reg [63:0] jsr0_tgt, jsr1_tgt, jsr2_tgt;
+reg [63:0] bsr0_tgt, bsr1_tgt, bsr2_tgt, bsr3_tgt;
+reg [63:0] jsr0_tgt, jsr1_tgt, jsr2_tgt, jsr3_tgt;
 reg [63:0] new_address;
 
 reg predicted_correctly;
@@ -425,9 +229,11 @@ if (rst) begin
 	bsr0_tgt = Qupls5_pkg::RSTPC;
 	bsr1_tgt = Qupls5_pkg::RSTPC;
 	bsr2_tgt = Qupls5_pkg::RSTPC;
+	bsr3_tgt = Qupls5_pkg::RSTPC;
 	jsr0_tgt = Qupls5_pkg::RSTPC;
 	jsr1_tgt = Qupls5_pkg::RSTPC;
 	jsr2_tgt = Qupls5_pkg::RSTPC;
+	jsr3_tgt = Qupls5_pkg::RSTPC;
 end
 else begin
 	hwi_ignore = FALSE;
@@ -568,154 +374,6 @@ else begin
 		end
 	end
 
-	// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-	// VMASK modifier support
-	// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-	if (SUPPORT_VMASK) begin
-		pr_dec[0].decbus.vect_mask = vect_mask_i;
-//		pr_dec[0].decbus.Vm = Vm_i;
-		if (dec[0].vmask && pr_dec[0].v) begin
-//			pr_dec[1].decbus.Vm = pr_dec[0].decbus.Rs1;
-			pr_dec[1].decbus.vect_mask = pg_mot.pr[0].op.uop.imm[7:0];
-		end
-		else if (|pr_dec[0].decbus.vect_mask) begin
-			if (pr_dec[1].uop.lead) begin
-//				pr_dec[1].decbus.Vm = pr_dec[0].vect_mask[0] ? pr_dec[0].decbus.Vm : 9'h000;
-//				pr_dec[1].decbus.Vm = pr_dec[0].decbus.Vm;
-				pr_dec[1].decbus.vect_mask = pr_dec[0].decbus.vect_mask >> 2'd1;
-			end
-			else begin
-//				pr_dec[1].decbus.Vm = pr_dec[0].decbus.Vm;
-				pr_dec[1].decbus.vect_mask = pr_dec[0].decbus.vect_mask;
-			end
-		end
-		else begin
-//			pr_dec[1].decbus.Vm = 9'd0;
-			pr_dec[1].decbus.vect_mask = 8'h00;
-		end
-		
-		if (dec[1].vmask && pr_dec[1].v) begin
-//			pr_dec[2].decbus.Vm = pr_dec[1].decbus.Vm;
-			pr_dec[2].decbus.vect_mask = pg_mot.pr[1].op.uop.imm[7:0];
-		end
-		else if (|pr_dec[1].decbus.vect_mask) begin
-			if (pr_dec[2].uop.lead) begin
-//				pr_dec[2].decbus.Vm = pr_dec[1].decbus.Vm;
-				pr_dec[2].decbus.vect_mask = pr_dec[1].decbus.vect_mask >> 2'd1;
-			end
-			else begin
-//				pr_dec[2].decbus.Vm = pr_dec[1].decbus.Vm;
-				pr_dec[2].decbus.vect_mask = pr_dec[1].decbus.vect_mask;
-			end
-		end
-		else begin
-//			pr_dec[2].decbus.Vm = 9'd0;
-			pr_dec[2].decbus.vect_mask = 8'h00;
-		end
-
-		if (dec[2].vmask && pr_dec[2].v) begin
-//			pr_dec[3].decbus.Vm = pr_dec[2].decbus.Vm;
-			pr_dec[3].decbus.vect_mask = pg_mot.pr[2].op.uop.imm[7:0];
-		end
-		else if (|pr_dec[2].decbus.vect_mask) begin
-			if (pr_dec[3].uop.lead) begin
-//				pr_dec[3].decbus.Vm = pr_dec[2].decbus.Vm;
-				pr_dec[3].decbus.vect_mask = pr_dec[2].decbus.vect_mask >> 2'd1;
-			end
-			else begin
-//				pr_dec[3].decbus.Vm = pr_dec[2].decbus.Vm;
-				pr_dec[3].decbus.vect_mask = pr_dec[2].decbus.vect_mask;
-			end
-		end
-		else begin
-//			pr_dec[3].decbus.Vm = 9'd0;
-			pr_dec[3].decbus.vect_mask = 8'h00;
-		end
-
-		if (dec[3].vmask && pr_dec[3].v) begin
-//			Vm_o = pr_dec[3].decbus.Vm;
-			vect_mask_o = pg_mot.pr[3].op.uop.imm[7:0];
-		end
-		else if (|pr_dec[3].decbus.vect_mask) begin
-//			Vm_o = pr_dec[3].decbus.Vm;
-			vect_mask_o = pr_dec[3].decbus.vect_mask;
-		end
-		else begin
-			Vm_o = 9'h000;
-			vect_mask_o = 8'h00;
-		end
-	end
-
-	// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-	// PFX3 modifier support
-	// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-	/*
-	if (SUPPORT_PFX3) begin
-		pfx3_o = FALSE;
-		pfx3_cnt_o = 3'b000;
-		pfx3_payload_o = 32'h0;
-		if (pfx3_i) begin
-			pfx3_cnt = pfx3_cnt_i;
-			pfx3_payload = pfx3_payload_i;
-		end
-		if (dec[0].pfx3 && pr_dec[0].v && |pg_mot.pr[0].op.uop.imm[29:27]) begin
-			pfx3_cnt = pg_mot.pr[0].op.uop.imm[29:27];
-			pfx3_payload = pg_mot.pr[0].op.uop.imm[31:0];
-			pr_dec[1].decbus.Vm = pfx3_payload[2:0];
-			pr_dec[1].decbus.rm = fround_t'(pfx3_payload[5:3]);
-		end
-		else if (|pfx3_cnt) begin
-			if (pfx3_cnt[0]) begin
-				pr_dec[1].decbus.Vm = pfx3_payload[2:0];
-				pr_dec[1].decbus.rm = fround_t'(pfx3_payload[5:3]);
-			end
-		end
-		pfx3_cnt = pfx3_cnt >> 2'd1;
-		pfx3_payload[26:0] = pfx3_payload[26:0] >> 4'd9;
-		
-		if (dec[1].pfx3 && pr_dec[1].v && |pg_mot.pr[1].op.uop.imm[29:27]) begin
-			pfx3_cnt = pg_mot.pr[1].op.uop.imm[29:27];
-			pfx3_payload = pg_mot.pr[1].op.uop.imm[31:0];
-			pr_dec[2].decbus.Vm = pfx3_payload[2:0];
-			pr_dec[2].decbus.rm = fround_t'(pfx3_payload[5:3]);
-		end
-		else if (|pfx3_cnt) begin
-			if (pfx3_cnt[0]) begin
-				pr_dec[2].decbus.Vm = pfx3_payload[2:0];
-				pr_dec[2].decbus.rm = fround_t'(pfx3_payload[5:3]);
-			end
-		end
-		pfx3_cnt = pfx3_cnt >> 2'd1;
-		pfx3_payload[26:0] = pfx3_payload[26:0] >> 4'd9;
-
-		if (dec[2].pfx3 && pr_dec[2].v && |pg_mot.pr[2].op.uop.imm[29:27]) begin
-			pfx3_cnt = pg_mot.pr[2].op.uop.imm[29:27];
-			pfx3_payload = pg_mot.pr[2].op.uop.imm[31:0];
-			pr_dec[3].decbus.Vm = pfx3_payload[2:0];
-			pr_dec[3].decbus.rm = fround_t'(pfx3_payload[5:3]);
-		end
-		else if (|pfx3_cnt) begin
-			if (pfx3_cnt[0]) begin
-				pr_dec[3].decbus.Vm = pfx3_payload[2:0];
-				pr_dec[3].decbus.rm = fround_t'(pfx3_payload[5:3]);
-			end
-		end
-		pfx3_cnt = pfx3_cnt >> 2'd1;
-		pfx3_payload[26:0] = pfx3_payload[26:0] >> 4'd9;
-
-		if (dec[3].pfx3 && pr_dec[3].v && |pg_mot.pr[3].op.uop.imm[29:27]) begin
-			pfx3_o = TRUE;
-			pfx3_cnt_o = pg_mot.pr[3].op.uop.imm[29:27];
-			pfx3_payload_o = pg_mot.pr[3].op.uop.imm[31:0];
-		end
-		else if (|pfx3_cnt) begin
-			pfx3_o = TRUE;
-			pfx3_cnt_o = pfx3_cnt;
-			pfx3_payload_o = pfx3_payload;
-		end
-
-	end
-	*/
 
 	// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 	// Apply carry mod to instructions in same group, and adjust
@@ -765,24 +423,6 @@ else begin
 		end
 	end
 
-	// Detect FREGS/REGS register additions
-	/*
-	if (fregs_i.v)
-		pr_dec[0].decbus.Rs3 = fregs_i.Rs3;
-	if (dec[0].xregs.v & pr_dec[0].v)
-		pr_dec[1].decbus.Rs3 = dec[0].xregs.Rs3;
-	if (dec[1].xregs.v & pr_dec[1].v)
-		pr_dec[2].decbus.Rs3 = dec[1].xregs.Rs3;
-	if (dec[2].xregs.v & pr_dec[2].v)
-		pr_dec[3].decbus.Rs3 = dec[2].xregs.Rs3;
-	if (dec[3].xregs.v & pr_dec[3].v)
-		fregs_o = dec[3].xregs;
-*/
-/* insx_d_inv was always false in mainline
-	if (ins1_d_inv) pr_dec[1].v = FALSE;
-	if (ins2_d_inv) pr_dec[2].v = FALSE;
-	if (ins3_d_inv) pr_dec[3].v = FALSE;
-*/
 	pr_dec[0].om = cr0.om;
 	pr_dec[1].om = cr0.om;
 	pr_dec[2].om = cr0.om;
@@ -794,28 +434,16 @@ else begin
 	// correct address.
 	if (!stomp_dec) begin
 		if (pr_dec[0].decbus.bsr|pr_dec[0].decbus.jsr) begin
-			pr_dec[1].v = INV;
-			pr_dec[1].uop.opcode = Qupls5_pkg::OP_NOP;
-			pr_dec[1].decbus.nop = TRUE;
-			pr_dec[2].v = INV;
-			pr_dec[2].uop.opcode = Qupls5_pkg::OP_NOP;
-			pr_dec[2].decbus.nop = TRUE;
-			pr_dec[3].v = INV;
-			pr_dec[3].uop.opcode = Qupls5_pkg::OP_NOP;
-			pr_dec[3].decbus.nop = TRUE;
+			pr_dec[1] = fnPregNop();
+			pr_dec[2] = fnPregNop();
+			pr_dec[3] = fnPregNop();
 		end
 		else if (pr_dec[1].decbus.bsr|pr_dec[1].decbus.jsr) begin
-			pr_dec[2].v = INV;
-			pr_dec[2].uop.opcode = Qupls5_pkg::OP_NOP;
-			pr_dec[2].decbus.nop = TRUE;
-			pr_dec[3].v = INV;
-			pr_dec[3].uop.opcode = Qupls5_pkg::OP_NOP;
-			pr_dec[3].decbus.nop = TRUE;
+			pr_dec[2] = fnPregNop();
+			pr_dec[3] = fnPregNop();
 		end
 		else if (pr_dec[2].decbus.bsr|pr_dec[2].decbus.jsr) begin
-			pr_dec[3].v = INV;
-			pr_dec[3].uop.opcode = Qupls5_pkg::OP_NOP;
-			pr_dec[3].decbus.nop = TRUE;
+			pr_dec[3] = fnPregNop();
 		end
 	end
 
@@ -823,30 +451,46 @@ else begin
 	bsr0_tgt = {pr_dec[0].decbus.imma} + pg_mot.pr[0].op.uop.ip;
 	bsr1_tgt = {pr_dec[1].decbus.imma} + pg_mot.pr[1].op.uop.ip;
 	bsr2_tgt = {pr_dec[2].decbus.imma} + pg_mot.pr[2].op.uop.ip;
+	bsr3_tgt = {pr_dec[3].decbus.imma} + pg_mot.pr[3].op.uop.ip;
 	jsr0_tgt = {pr_dec[0].decbus.imma};
 	jsr1_tgt = {pr_dec[1].decbus.imma};
 	jsr2_tgt = {pr_dec[2].decbus.imma};
+	jsr3_tgt = {pr_dec[3].decbus.imma};
 
 	// We want to match the new address against what the MOT stage address was in 
 	// the previous cycle.
 	new_address_o = Qupls5_pkg::RSTPC;
 	p_override = FALSE;
-	if (!stomp_dec) begin
+	override_pos = 3'd7;
+	if (!(seeking[pr_dec[0].uop.stream.thread] && pr_dec[n10].uop.stream==seek_address[pr_dec[0].uop.stream.thread].stream)) begin
 		if (pg_mot.hdr.ip.stream == pg_dec.hdr.ip.stream) begin
 			if (pr_dec[0].decbus.bsr|pr_dec[0].decbus.jsr) begin
 				new_address_o = pr_dec[0].decbus.bsr ? bsr0_tgt : jsr0_tgt;
-				if (new_address_o!=(pg_mot.pr[0].op.uop.ip))
+				if (new_address_o!=(pg_mot.pr[0].op.uop.ip)) begin
 					p_override = TRUE;
+					override_pos = 3'd0;
+				end
 			end
 			else if (pr_dec[1].decbus.bsr|pr_dec[1].decbus.jsr) begin
 				new_address_o = pr_dec[1].decbus.bsr ? bsr1_tgt : jsr1_tgt;
-				if (new_address_o!=(pg_mot.pr[0].op.uop.ip))
+				if (new_address_o!=(pg_mot.pr[0].op.uop.ip)) begin
 					p_override = TRUE;
+					override_pos = 3'd1;
+				end
 			end
 			else if (pr_dec[2].decbus.bsr|pr_dec[2].decbus.jsr) begin
 				new_address_o = pg_dec.pr[2].op.decbus.bsr ? bsr2_tgt : jsr2_tgt;
-				if (new_address_o!=(pg_dec.pr[0].op.uop.ip))
+				if (new_address_o!=(pg_dec.pr[0].op.uop.ip)) begin
 					p_override = TRUE;
+					override_pos = 3'd2;
+				end
+			end
+			else if (pr_dec[3].decbus.bsr|pr_dec[3].decbus.jsr) begin
+				new_address_o = pg_dec.pr[3].op.decbus.bsr ? bsr3_tgt : jsr3_tgt;
+				if (new_address_o!=(pg_dec.pr[0].op.uop.ip)) begin
+					p_override = TRUE;
+					override_pos = 3'd3;
+				end
 			end
 		end
 	end
@@ -865,62 +509,79 @@ end
 always_comb
 	predicted_correctly_o = !(en && p_override && !p_overrided);
 
+
+// If a mis-prediction occurs the instructions in the pipeline following the
+// miss need to be stomped on. This is tricky because we do not know how many
+// micro-ops that might be due to micro-op expansion and FIFOing. So, we
+// stomp on instructions until the desired address is reached.
+// Note also that instructions in a different stream are not stomped on.
+// Seeking is maintained on a pre thread basis.
+
+always_ff @(posedge clk)
+if (rst) begin
+	for (n15 = 0; n15 < THREADS; n15 = n15 + 1) begin
+		seek[n15] <= TRUE;
+		seek_address[n15] <= fnRstIP();
+	end
+end
+else begin
+	if (p_override) begin
+		seek[pr_dec[override_pos].uop.stream.thread] <= TRUE;
+		seek_address[pr_dec[override_pos].uop.stream.thread].cap.offset <= new_address_o;
+		seek_address[pr_dec[override_pos].uop.stream.thread].stream <= pr_dec[override_pos].uop.stream;
+	end
+	if (pr_dec[0].uop.ip==seek_address[pr_dec[0].uop.stream.thread].cap.offset &&
+		pr_dec[0].uop.stream==seek_address[pr_dec[0].uop.stream.thread].stream) begin
+		seek[pr_dec[0].uop.stream.thread] <= FALSE;
+	end
+end
+
+always_comb
+	seeking = seek && (pr_dec[0].uop.ip!=seek_address[pr_dec[0].uop.stream.thread].cap.offset ||
+	   pr_dec[0].uop.stream!=seek_address[pr_dec[0].uop.stream.thread].stream);
+
+// Set the pipeline register.
+
 always_ff @(posedge clk)
 if (rst) begin
 	pg_dec <= {$bits(Qupls5_pkg::pipeline_group_reg_t){1'b0}};
 	foreach (pg_dec.pr[n10])
 		pg_dec.pr[n10] <= fnROBNop();
-	last_seqnum <= 8'h00;
 end
 else begin
 	if (en) begin
-		last_seqnum <= pg_mot.hdr.sn;
 		pg_dec <= pg_mot;
-//		if (stomp_dec)
-//			pg_dec.hdr.v <= INV;
 		pg_dec.pr[0].op.hwi_level <= pg_mot.hdr.irq.level;
 		if (hwi_ignore) begin
-			if (pg_dec.hdr.irq.level != 6'd63) begin
+			if (pg_mot.hdr.irq.level != 6'd63) begin
 				pg_dec.hdr.hwi <= FALSE;
 				pg_dec.pr[0].op.hwi <= FALSE;
 			end
 		end
 		foreach (pg_dec.pr[n10]) begin
-//			pg_dec.pr[n10].v <= stomp_dec ? 5'd0 : pg_mot.pr[n10].v;
-//			pg_dec.pr[n10].op <= pg_mot.pr[n10].op;
-			pg_dec.pr[n10].op <= pr_dec[n10];
-//			if (stomp_dec)
-//				tStomp(n10);
-//			else 
-			if (pr_dec[n10].decbus.nop) begin
-				pg_dec.pr[n10].stomped <= TRUE;
-				pg_dec.pr[n10].done <= 2'b11;
-				pg_dec.pr[n10].op.v <= INV;
-				pg_dec.pr[n10].op.decbus.Rdv <= INV;
+			// Let instructions for a different stream through.
+			if (seeking[pr_dec[0].uop.stream.thread] && pr_dec[n10].uop.stream==seek_address[pr_dec[0].uop.stream.thread].stream)
+				pg_dec.pr[n10] <= fnROBNop();
+			else begin
+				pg_dec.pr[n10].v <= VAL;
+				pg_dec.pr[n10].op <= pr_dec[n10];
+				if (pr_dec[n10].decbus.nop) begin
+					pg_dec.pr[n10].stomped <= TRUE;
+					pg_dec.pr[n10].done <= 2'b11;
+				end
+				/*
+				if (pr_dec[n10].uop.opcode==Qupls5_pkg::fnNop() && !pr_dec[n10].decbus.nop) begin
+					$display("Missed flagging NOP as NOP");
+					$finish;
+				end
+				*/
 			end
-			/*
-			if (pr_dec[n10].uop.opcode==Qupls5_pkg::fnNop() && !pr_dec[n10].decbus.nop) begin
-				$display("Missed flagging NOP as NOP");
-				$finish;
-			end
-			*/
 			if (branch_resolved) begin
 				if (pg_mot.pr[n10].op.uop.stream.stream!=live_stream.stream && pg_mot.pr[n10].op.uop.stream.thread==live_stream.thread)
-					tStomp(n10);
+					pg_dec.pr[n10] <= fnROBNop();
 			end
 		end
 	end
 end
-
-task tStomp;
-input integer n10;
-begin
-	pg_dec.pr[n10].excv <= INV;
-	pg_dec.pr[n10].op.excv <= INV;
-	pg_dec.pr[n10].op.v <= INV;
-	pg_dec.pr[n10].done <= 2'b11;
-	pg_dec.pr[n10].op.decbus.Rdv <= INV;
-end
-endtask
 
 endmodule

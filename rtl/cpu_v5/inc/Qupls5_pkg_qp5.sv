@@ -2119,6 +2119,7 @@ begin
 	fnUopNop.num = 5'd0;
 	fnUopNop.opcode = Qupls5_pkg::fnNop();
 	fnUopNop.ip = Qupls5_pkg::RSTPC;
+	fnUopNop.dst = 1'b0;
 end
 endfunction
 
@@ -2142,7 +2143,7 @@ function Qupls5_pkg::rob_entry_t fnROBNop;
 begin
 	fnROBNop = {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
 	fnROBNop.op = Qupls5_pkg::fnPregNop();
-	fnROBNop.v = 5'd1;
+	fnROBNop.v = 1'd1;
 	fnROBNop.exc = Qupls5_pkg::FLT_NONE;
 	fnROBNop.excv = 1'b0;
 	fnROBNop.done = 2'b11;

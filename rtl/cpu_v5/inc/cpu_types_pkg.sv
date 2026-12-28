@@ -79,7 +79,11 @@ typedef struct packed
 //	logic [7:0] ecc;	// error correcting bits
 } flags_t;
 
-typedef logic [3:0] pregndx_t;
+typedef struct packed {
+//	logic v;
+	logic [3:0] ndx;
+} pregndx_t;
+
 typedef logic [9:0] pregno_t;
 typedef logic [7:0] aregno_t;
 typedef logic [9:0] vec_pregno_t;
@@ -103,6 +107,14 @@ typedef logic [31:0] half_value_t;
 `endif
 `endif
 //typedef logic [63:0] segment_reg_t;
+
+typedef struct packed {
+	pregno_t regno;
+	logic [31:0] time_alloced;
+	logic [31:0] time_freed;
+	logic [11:0] alloc_count;
+	logic [11:0] free_count;
+} reg_alloc_free_t;
 
 typedef struct packed {
 	value_t V1;

@@ -204,7 +204,7 @@ else begin
 begin
 	push1 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	push1.v = VAL;
-	push1.opcode = Qupls5_pkg::OP_STORE;
+	push1.opcode = Qupls5_pkg::OP_STORE3;
 	push1.Rd = {2'b0,ir[20:14]};
 	push1.Rs1 = {2'b0,ir[13:7]};
 	push1.Rs2 = zero_reg;
@@ -213,7 +213,7 @@ begin
 
 	push2 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	push2.v = VAL;
-	push2.opcode = Qupls5_pkg::OP_STORE;
+	push2.opcode = Qupls5_pkg::OP_STORE3;
 	push2.Rd = {2'b0,ir[27:21]};
 	push2.Rs1 = {2'b0,ir[13:7]};
 	push2.Rs2 = zero_reg;
@@ -222,7 +222,7 @@ begin
 
 	push3 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	push3.v = VAL;
-	push3.opcode = Qupls5_pkg::OP_STORE;
+	push3.opcode = Qupls5_pkg::OP_STORE3;
 	push3.Rd = {2'b0,ir[34:28]};
 	push3.Rs1 = {2'b0,ir[13:7]};
 	push3.Rs2 = zero_reg;
@@ -231,7 +231,7 @@ begin
 
 	push4 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	push4.v = VAL;
-	push4.opcode = Qupls5_pkg::OP_STORE;
+	push4.opcode = Qupls5_pkg::OP_STORE3;
 	push4.Rd = {2'b0,ir[41:35]};
 	push4.Rs1 = {2'b0,ir[13:7]};
 	push4.Rs2 = zero_reg;
@@ -240,7 +240,7 @@ begin
 
 	pop1 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	pop1.v = VAL;
-	pop1.opcode = Qupls5_pkg::OP_LOAD;
+	pop1.opcode = Qupls5_pkg::OP_LOAD3;
 	pop1.Rd = {2'b0,ir[20:14]};
 	pop1.Rs1 = {2'b0,ir[13:7]};
 	pop1.Rs2 = zero_reg;
@@ -249,7 +249,7 @@ begin
 	
 	pop2 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	pop2.v = VAL;
-	pop2.opcode = Qupls5_pkg::OP_LOAD;
+	pop2.opcode = Qupls5_pkg::OP_LOAD3;
 	pop2.Rd = {2'b0,ir[27:21]};
 	pop2.Rs1 = {2'b0,ir[13:7]};
 	pop2.Rs2 = zero_reg;
@@ -258,7 +258,7 @@ begin
 	
 	pop3 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	pop3.v = VAL;
-	pop3.opcode = Qupls5_pkg::OP_LOAD;
+	pop3.opcode = Qupls5_pkg::OP_LOAD3;
 	pop3.Rd = {2'b0,ir[34:28]};
 	pop3.Rs1 = {2'b0,ir[13:7]};
 	pop3.Rs2 = zero_reg;
@@ -267,7 +267,7 @@ begin
 	
 	pop4 = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	pop4.v = VAL;
-	pop4.opcode = Qupls5_pkg::OP_LOAD;
+	pop4.opcode = Qupls5_pkg::OP_LOAD3;
 	pop4.Rd = {2'b0,ir[41:35]};
 	pop4.Rs1 = {2'b0,ir[13:7]};
 	pop4.Rs2 = zero_reg;
@@ -537,8 +537,8 @@ begin
 
 // ENTER instructions
 	cap_sz = pg_ext.hdr.ip.cap.flags[0] ? 2'd2 : pg_ext.hdr.ip.cap.flags[2:1];
-	st_opcode = pg_ext.hdr.ip.cap.flags[0] ? Qupls5_pkg::OP_STORE : Qupls5_pkg::OP_CSTORE;
-	ld_opcode = pg_ext.hdr.ip.cap.flags[0] ? Qupls5_pkg::OP_LOAD : Qupls5_pkg::OP_CLOAD;
+	st_opcode = pg_ext.hdr.ip.cap.flags[0] ? Qupls5_pkg::OP_STORE3 : Qupls5_pkg::OP_CSTORE;
+	ld_opcode = pg_ext.hdr.ip.cap.flags[0] ? Qupls5_pkg::OP_LOAD3 : Qupls5_pkg::OP_CLOAD;
 	
 	enter_st_fp = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	enter_st_fp.v = VAL;
@@ -621,7 +621,7 @@ begin
 
 	exit_ld_fp = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	exit_ld_fp.v = VAL;
-	exit_ld_fp.opcode = Qupls5_pkg::OP_LOAD;
+	exit_ld_fp.opcode = Qupls5_pkg::OP_LOAD3;
 	exit_ld_fp.Rd = fp;
 	exit_ld_fp.Rs1 = ssp;
 	exit_ld_fp.Rs2 = zero_reg;
@@ -630,7 +630,7 @@ begin
 	
 	exit_ld_lr = {$bits(Qupls5_pkg::micro_op_t){1'b0}};
 	exit_ld_lr.v = VAL;
-	exit_ld_lr.opcode = Qupls5_pkg::OP_LOAD;
+	exit_ld_lr.opcode = Qupls5_pkg::OP_LOAD3;
 	exit_ld_lr.Rd = lr1;
 	exit_ld_lr.Rs1 = ssp;
 	exit_ld_lr.Rs2 = zero_reg;
@@ -950,9 +950,9 @@ begin
 				next_count = 5'd1;
 				next_uop[0] = uop0;
 				case(uop0.spr)
-				10'd256:	next_uop[0].Rs1 = 6'd33;
-				10'd288:	next_uop[0].Rs1 = 6'd34;
-				10'd815:	next_uop[0].Rs1 = 6'd35;
+				Qupls5_pkg::SPR_LR:		next_uop[0].Rs1 = 6'd33;
+				Qupls5_pkg::SPR_CTR:	next_uop[0].Rs1 = 6'd34;
+				Qupls5_pkg::SPR_TAR:	next_uop[0].Rs1 = 6'd35;
 				default:	next_uop[0].Rs1 = 6'd33;
 				endcase
 				next_uop[0].last = TRUE;
@@ -962,9 +962,9 @@ begin
 				next_count = 5'd1;
 				next_uop[0] = uop0;
 				case(uop0.spr)
-				10'd256:	next_uop[0].Rd = 6'd33;
-				10'd288:	next_uop[0].Rd = 6'd34;
-				10'd815:	next_uop[0].Rd = 6'd35;
+				Qupls5_pkg::SPR_LR:		next_uop[0].Rd = 6'd33;
+				Qupls5_pkg::SPR_CTR:	next_uop[0].Rd = 6'd34;
+				Qupls5_pkg::SPR_TAR:	next_uop[0].Rd = 6'd35;
 				default:	next_uop[0].Rd = 6'd33;
 				endcase
 				next_uop[0].last = TRUE;
@@ -1150,6 +1150,23 @@ begin
 					end
 				end
 			end
+		Qupls5_pkg::FN31_SLW,
+		Qupls5_pkg::FN31_SRW:
+			begin
+				next_count = 5'd1;
+				next_uop[0] = uop0;
+				next_uop[0].last = TRUE;
+			end
+		Qupls5_pkg::FN31_SRAW,
+		Qupls5_pkg::FN31_SRAWI:
+			begin
+				next_count = 5'd2;
+				next_uop[0] = uop0;
+				next_uop[1] = uop1;
+				next_uop[1].Rd = 6'd36;		// XER
+				next_uop[1].bo = 5'd1;
+				next_uop[1].last = TRUE;
+			end
 		Qupls5_pkg::FN31_AND,Qupls5_pkg::FN31_OR,Qupls5_pkg::FN31_XOR,
 		Qupls5_pkg::FN31_NAND,Qupls5_pkg::FN31_NOR,Qupls5_pkg::FN31_EQV,
 		Qupls5_pkg::FN31_ANDC,Qupls5_pkg::FN31_ORC:
@@ -1312,10 +1329,12 @@ generate begin : gComb
 			foreach (pg_ext.pr[n1]) begin
 				if (stomp) begin
 					pg_trn.pr[n1].done = 2'b11;
+					pg_trn.pr[n1].op.uop.dst = 1'b0;
 				end
 				if (branch_resolved) begin
 					if (pg_ext.pr[n1].op.uop.stream.thread==live_stream.thread && pg_ext.pr[n1].op.uop.stream.stream != live_stream.stream) begin
 						pg_trn.pr[n1].done = 2'b11;
+						pg_trn.pr[n1].op.uop.dst = 1'b0;
 					end
 				end
 			end
@@ -1342,11 +1361,13 @@ generate begin : gComb
 				if (stomp) begin
 					pg_trn.pr[n1].stomped <= TRUE;
 					pg_trn.pr[n1].done <= 2'b11;
+					pg_trn.pr[n1].op.uop.dst <= 1'b0;
 				end
 				if (branch_resolved) begin
 					if (pg_ext.pr[n1].op.uop.stream.thread==live_stream.thread && pg_ext.pr[n1].op.uop.stream.stream != live_stream.stream) begin
 						pg_trn.pr[n1].stomped <= TRUE;
 						pg_trn.pr[n1].done <= 2'b11;
+						pg_trn.pr[n1].op.uop.dst <= 1'b0;
 					end
 				end
 			end

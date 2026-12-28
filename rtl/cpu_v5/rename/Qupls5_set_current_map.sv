@@ -91,7 +91,7 @@ if (rst) begin
 	// r3. This caused the machine to hang waiting for a valid r3 which could
 	// never happen because r2 used the same register.
 	for (n1 = 0; n1 < AREGS; n1 = n1 + 1)
-		current_map.regmap[n1] <= {n1[7:2],n1[1:0],2'b00};
+		current_map.regmap[n1] <= {n1[1:0],2'b00};
 end
 else begin
 	if (restore)

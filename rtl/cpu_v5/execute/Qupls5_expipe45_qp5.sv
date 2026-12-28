@@ -266,7 +266,7 @@ Qupls5_meta_alu #(.PIPE(PIPE)) umalu1
 	.rse_i(rse_o),
 	.rse_o(),
 	.lane(rse_o.uop.num),
-	.cptgt(8'h00),
+	.cptgt(rse_o.copydst),
 	.z(1'b0),
 	.stomp(stomp),
 	.qres(),

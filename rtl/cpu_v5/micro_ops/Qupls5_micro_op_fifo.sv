@@ -142,6 +142,7 @@ else begin
 			if (fnIsNop(iuop[n1])) begin
 				pg_moq2.pr[n1].op.decbus.nop <= TRUE;
 				pg_moq2.pr[n1].done <= 2'b11;
+				pg_moq2.pr[n1].op.uop.dst <= FALSE;
 			end
 			else
 				pg_moq2.pr[n1].done <= 2'b00;

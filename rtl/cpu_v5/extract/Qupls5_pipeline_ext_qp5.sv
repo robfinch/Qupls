@@ -619,6 +619,7 @@ else begin
 		// Allow only one instruction through when single stepping.
 		// ToDo: fix single stepping to allow prefixes.
 		if (ssm_flag & ~prev_ssm_flag) begin
+			pg_ext.pr[0].v <= VAL;
 			pg_ext.pr[0].op.uop.seqnum <= seqnum;
 			pg_ext.pr[0].op.cli <= pc_fet[0].cap.offset[6:0];
 			pg_ext.pr[0].op.uop <= uop[0];
@@ -776,6 +777,7 @@ else begin
 				pg_ext.pr[n4].v <= INV;
 				pg_ext.pr[n4].done <= 2'b11;
 				pg_ext.pr[n4].stomped <= TRUE;
+				pg_ext.pr[n4].op.uop.dst <= FALSE;
 			end
 		pg_ext.pr[0].op.carry_mod <= carry_mod_fet;
 	end
@@ -890,6 +892,8 @@ begin
 			pg_ext.pr[n].done <= 2'b11;
 			pg_ext.pr[n].op.v <= INV;
 			pg_ext.pr[n].stomped <= TRUE;
+			pg_ext.pr[n].op.uop.dst <= FALSE;
+			pg_ext.pr[n].op.uop.opcode <= fnNop();
 		end
 	end
 end
@@ -906,6 +910,8 @@ begin
 	pg_ext_o.pr[n2].done <= 2'b11;
 	pg_ext_o.pr[n2].op.v <= INV;
 	pg_ext_o.pr[n2].stomped <= TRUE;
+	pg_ext_o.pr[n2].op.uop.dst <= FALSE;
+	pg_ext_o.pr[n2].op.uop.opcode <= fnNop();
 end
 endtask
 
@@ -945,8 +951,10 @@ begin
 	pg_ext.pr[nn].op.uop.op3 <= uop.op3;
 	pg_ext.pr[nn].op.uop.func <= uop.func;
 	pg_ext.pr[nn].op.uop.opcode <= nop ? fnNop() : uop.opcode;
-	if (nop)
+	if (nop) begin
 		pg_ext.pr[nn].stomped <= TRUE;
+		pg_ext.pr[nn].op.uop.dst <= FALSE;
+	end
 	if (!nop && uop.x) begin
 		if (uop.o)	// branches
 			pg_ext.pr[nn].op.uop.imm <= cnst[63:0];

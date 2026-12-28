@@ -71,7 +71,7 @@ input checkpt_ndx_t cndx;
 input restore;
 input checkpt_ndx_t miss_cp;
 input aregno_t [3:0] aregno;
-input history_reg_map_t tags2free;		// register tags to free
+input cpu_types_pkg::pregno_t [3:0] tags2free;		// register tags to free
 input [3:0] ns_alloc_req;
 output cpu_types_pkg::pregno_t [3:0] ns_dstreg;
 output reg [3:0] ns_dstregv;
@@ -85,7 +85,7 @@ reg [15:0] avail2 [0:NCHECK-1][0:PREGS/16-1];
 pregno_t [3:0] o;
 reg [3:0] ov;
 reg next_stall;
-history_reg_map_t rtags2free;
+cpu_types_pkg::pregno_t [3:0] rtags2free;
 cpu_types_pkg::pregno_t [3:0] dstreg;
 reg [3:0] dstregv;
 cpu_types_pkg::pregno_t [3:0] prev_dstreg;
@@ -294,31 +294,25 @@ begin
 		if (ov[3] & en) next_avail[o[3][MSB+2:GBIT+1]][o[3][GBIT:0]] = 1'b0;
 	end
 
-	for (n5 = 0; n5 < NFFO; n5 = n5 + 1)
-		next_avail[n5] = next_avail[n5] | 16'(rtags2free.ma >> {n5,4'd0});
-	/*
-	if (fpush[0]) next_avail[rtags2free[0][MSB+2:GBIT+1]][rtags2free[0][GBIT:0]] = 1'b1;
-	if (fpush[1]) next_avail[rtags2free[1][MSB+2:GBIT+1]][rtags2free[1][GBIT:0]] = 1'b1;
-	if (fpush[2]) next_avail[rtags2free[2][MSB+2:GBIT+1]][rtags2free[2][GBIT:0]] = 1'b1;
-	if (fpush[3]) next_avail[rtags2free[3][MSB+2:GBIT+1]][rtags2free[3][GBIT:0]] = 1'b1;
-	*/
-	// If there was a stall mark the register that were allocated as available.
-	/*
-	if (stall)
-		for (n5 = 0; n5 < 4; n5 = n5 + 1)
-			if (dstregv[n5])
-				next_avail[dstreg[n5][MSB+2:GBIT+1]][dstreg[n5][GBIT:0]] = 1'b1;
-	*/
+	// Convert free tags into a bitmap representation.
+//	for (n5 = 0; n5 < $size(rtags2free); n5 = n5 + 1)
+//		next_avail = next_avail | ({{PREGS{1'b0}},~&rtags2free[n5]} << rtags2free[n5]);
+	
+	if (~&rtags2free[0]) next_avail[rtags2free[0][MSB+2:GBIT+1]][rtags2free[0][GBIT:0]] = 1'b1;
+	if (~&rtags2free[1]) next_avail[rtags2free[1][MSB+2:GBIT+1]][rtags2free[1][GBIT:0]] = 1'b1;
+	if (~&rtags2free[2]) next_avail[rtags2free[2][MSB+2:GBIT+1]][rtags2free[2][GBIT:0]] = 1'b1;
+	if (~&rtags2free[3]) next_avail[rtags2free[3][MSB+2:GBIT+1]][rtags2free[3][GBIT:0]] = 1'b1;
+	
 end
 
 // Freed tags cannot be reused for 2 clock cycles to allow time for logic to
 // catch up. Tags are scheduled for reuse at commit time.
-vtdl #(.WID($bits(history_reg_map_t)), .DEP(8)) uaramp1 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free), .q(rtags2free));
+vtdl #(.WID($bits(pregno_t)*4), .DEP(8)) uaramp1 (.clk(clk), .ce(1'b1), .a(FREERAMP_SIZE), .d(tags2free), .q(rtags2free));
 
 `ifndef SYNTHESIS
 always_ff @(posedge clk)
 begin
-  if (|tags2free) $display("Q+ freeing %h", tags2free);
+  if (~&tags2free) $display("Q+ freeing r%0d r%0d r%0d r%0d", tags2free[0], tags2free[1], tags2free[2], tags2free[3]);
 	if (((ns_alloc_req & ~nofree)==ns_alloc_req) && |ns_alloc_req) begin
 		$write("Avail=");
 		for (n2 = 0; n2 < PREGS/16; n2 = n2 + 1) begin

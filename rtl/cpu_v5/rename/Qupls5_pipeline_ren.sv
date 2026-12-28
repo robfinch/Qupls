@@ -47,7 +47,7 @@ import Qupls5_pkg::*;
 //`define SUPPORT_RAT	1
 
 module Qupls5_pipeline_ren(
-	rst, clk, en, nq, do_commit, restore,
+	rst, clk, en, tick, nq, do_commit, restore,
 	unavail_list,
 	chkpt_amt, tail0, rob, avail_reg, branch_resolved,
 	stomp_dec, stomp_ren, 
@@ -83,6 +83,7 @@ localparam NRENAME = MWIDTH*6;
 input rst;
 input clk;
 input en;
+input [63:0] tick;
 input flush_dec;
 output reg flush_ren;
 input nq;
@@ -134,7 +135,7 @@ output pregno_t [MWIDTH-1:0] pwrra0;
 output pregno_t [NRENAME-1:0] prn;
 
 genvar g;
-integer jj,n1,n2,n3,n5,n6,n7,n8,n9,nn,n10;
+integer jj,n1,n2,n3,n5,n6,n7,n8,n9,nn,n10,n11;
 
 // Wiring rename for convenience, comes from decode pipeline register.
 reg [NRENAME-1:0] arnv;
@@ -150,6 +151,8 @@ reg [MWIDTH-1:0] aRd_decv;
 reg [MWIDTH-1:0] is_move;
 wire rat_stallq1;
 wire ns_stall;
+reg_alloc_free_t [PREGS-1:0] reg_alloc_free;
+
 assign rat_stallq = rat_stallq1|ns_stall;
 
 // Wiring.
@@ -167,7 +170,11 @@ always_comb
 // Disable renaming for non-dispatchable instructions at this point.
 always_comb
 	foreach (pg_dec.pr[n1])
-		aRd_decv[n1] = pg_dec.pr[n1].op.uop.dst & ~pg_dec.pr[n1].stomped & pg_dec.pr[n1].v;
+		aRd_decv[n1] = pg_dec.pr[n1].op.uop.dst &&
+			!pg_dec.pr[n1].stomped &&
+			pg_dec.pr[n1].v &&
+			!pg_dec.pr[n1].op.decbus.move &&	// Instruction has move semantics
+			!(&pg_dec.pr[n1].done);
 
 // Instruction has move semantics. Determined at decode.
 always_comb
@@ -230,7 +237,7 @@ end
 
 generate begin : gRAT
 	if (SUPPORT_RAT) begin
-Qupls5_reg_name_supplier9 uns4
+Qupls5_reg_name_supplier10 uns4
 (
 	.rst(rst),
 	.clk(clk),
@@ -241,7 +248,7 @@ Qupls5_reg_name_supplier9 uns4
 	.miss_cp(miss_cp),
 	.aregno(aRd_dec),
 	.tags2free(tags2free),
-	.ns_alloc_req(aRd_decv & ~is_move),// & ~{4{stomp_dec}}),
+	.ns_alloc_req(aRd_decv),
 	.ns_dstreg(pRd_dec),
 	.ns_dstregv(pRd_decv),
 	.avail(),							// available registers list
@@ -249,25 +256,23 @@ Qupls5_reg_name_supplier9 uns4
 );
 assign ren_stallq = ns_stall;
 
+`ifndef SYNTHESIS
 always_ff @(posedge clk)
-if (FALSE) begin
-	if (pRd_dec[0]==10'd5 && pRd_decv[0]) begin
-		$display("alloced r5");
-		$finish;
+if (TRUE) begin
+	if (pRd_decv[0]) begin
+		$display("0:alloced r%0d", pRd_dec[0]);
 	end
-	if (pRd_dec[1]==10'd5 && pRd_decv[1]) begin
-		$display("alloced r5");
-		$finish;
+	if (pRd_decv[1]) begin
+		$display("1:alloced r%0d", pRd_dec[1]);
 	end
-	if (pRd_dec[2]==10'd5 && pRd_decv[2]) begin
-		$display("alloced r5");
-		$finish;
+	if (pRd_decv[2]) begin
+		$display("2:alloced r%0d", pRd_dec[2]);
 	end
-	if (pRd_dec[3]==10'd5 && pRd_decv[3]) begin
-		$display("alloced r5");
-		$finish;
+	if (pRd_decv[3]) begin
+		$display("3:alloced r%0d", pRd_dec[3]);
 	end
 end
+`endif
 
 Qupls5_rat2
 #(
@@ -299,7 +304,7 @@ urat1
 	.prn_i(prn_i),
 	.prv(prnv),
 	.is_move(is_move),
-	.wr(pRd_decv & ~{4{ns_stall}}),		// && !stomp0 && ~pg_ren.pr[0].decbus.Rtz),
+	.wr(pRd_decv),		// && !stomp0 && ~pg_ren.pr[0].decbus.Rtz),
 	.wra(aRd_dec),
 	.wrra(pRd_dec),
 	.wra_cp(rcndx),
@@ -429,24 +434,8 @@ else begin
 	*/
 		if (MWIDTH > 1) begin
 			pg_ren.pr[1] <= pg_dec.pr[1];
-			/*
-			if (stomp_ren) begin
-				if (!fnIsNop(pg_dec.pr[1].op.uop)) begin
-					pg_ren.pr[1].stomped <= TRUE;
-					pg_ren.pr[1].op.decbus.cpytgt <= TRUE;
-				end
-			end
-			*/
 			if (~pg_dec.pr[1].v)
 				tStomp(1);
-			if (pg_dec.pr[0].op.decbus.bsr|pg_dec.pr[0].op.decbus.jsr) begin
-				pg_ren.pr[1].stomped <= TRUE;
-				pg_ren.pr[1].op.decbus.cpytgt <= TRUE;
-			end
-			if (pg_ren.pr[1].op.decbus.bsr|pg_ren.pr[1].op.decbus.jsr) begin
-				pg_ren.pr[1].stomped <= TRUE;
-				pg_ren.pr[1].op.decbus.cpytgt <= TRUE;
-			end
 			pg_ren.pr[1].op.nRd <= pRd_dec[1];
 			pg_ren.pr[1].op.pRs1 <= 10'd0;
 			pg_ren.pr[1].op.pRs2 <= 10'd0;
@@ -458,24 +447,8 @@ else begin
 	
 		if (MWIDTH > 2) begin
 			pg_ren.pr[2] <= pg_dec.pr[2];
-			/*
-			if (stomp_ren) begin
-				if (!fnIsNop(pg_dec.pr[2].op.uop)) begin
-					pg_ren.pr[2].stomped <= TRUE;
-					pg_ren.pr[2].op.decbus.cpytgt <= TRUE;
-				end
-			end
-			*/
 			if (~pg_dec.pr[2].v)
 				tStomp(2);
-			if (pg_dec.pr[0].op.decbus.bsr || pg_dec.pr[1].op.decbus.bsr || pg_dec.pr[0].op.decbus.jsr || pg_dec.pr[1].op.decbus.jsr) begin
-				pg_ren.pr[2].stomped <= TRUE;
-				pg_ren.pr[2].op.decbus.cpytgt <= TRUE;
-			end
-			if (pg_ren.pr[2].op.decbus.bsr | pg_ren.pr[2].op.decbus.jsr) begin
-				pg_ren.pr[2].stomped <= TRUE;
-				pg_ren.pr[2].op.decbus.cpytgt <= TRUE;
-			end
 			pg_ren.pr[2].op.nRd <= pRd_dec[2];
 			pg_ren.pr[2].op.pRs1 <= 10'd0;
 			pg_ren.pr[2].op.pRs2 <= 10'd0;
@@ -487,25 +460,8 @@ else begin
 
 		if (MWIDTH > 3) begin
 			pg_ren.pr[3] <= pg_dec.pr[3];
-			/*
-			if (stomp_ren) begin
-				if (!fnIsNop(pg_dec.pr[3].op.uop)) begin
-					pg_ren.pr[3].stomped <= TRUE;
-					pg_ren.pr[3].op.decbus.cpytgt <= TRUE;
-				end
-			end
-			*/
 			if (~pg_dec.pr[3].v)
 				tStomp(3);
-			if (pg_dec.pr[0].op.decbus.bsr || pg_dec.pr[1].op.decbus.bsr || pg_dec.pr[2].op.decbus.bsr ||
-				pg_dec.pr[0].op.decbus.jsr || pg_dec.pr[1].op.decbus.jsr || pg_dec.pr[2].op.decbus.jsr) begin
-				pg_ren.pr[3].stomped <= TRUE;
-				pg_ren.pr[3].op.decbus.cpytgt <= TRUE;
-			end
-			if (pg_ren.pr[3].op.decbus.bsr | pg_ren.pr[3].op.decbus.jsr) begin
-				pg_ren.pr[3].stomped <= TRUE;
-				pg_ren.pr[3].op.decbus.cpytgt <= TRUE;
-			end
 			pg_ren.pr[3].op.nRd <= pRd_dec[3];
 			pg_ren.pr[3].op.pRs1 <= 10'd0;
 			pg_ren.pr[3].op.pRs2 <= 10'd0;
@@ -538,10 +494,12 @@ else begin
 					pg_ren.pr[nn].op.decbus.sau <= TRUE;
 					pg_ren.pr[nn].op.decbus.cause <= Qupls5_pkg::FLT_NONE;
 					pg_ren.pr[nn].op.decbus.cpytgt <= TRUE;
+					pg_ren.pr[nn].op.decbus.expipe <= 7'b0111111;
 				end
 				else begin
 					pg_ren.pr[nn].op.decbus.cpytgt <= TRUE;
 					pg_ren.pr[nn].op.decbus.sau <= TRUE;
+					pg_ren.pr[nn].op.decbus.expipe <= 7'b0111111;
 					pg_ren.pr[nn].op.decbus.fpu <= FALSE;
 					pg_ren.pr[nn].op.decbus.fc <= FALSE;
 					pg_ren.pr[nn].op.decbus.mem <= FALSE;
@@ -566,6 +524,42 @@ begin
 	end
 end
 */
+
+`ifndef SYNTHESIS
+always_ff @(posedge clk)
+if (rst) begin
+	for (n11 = 0; n11 < PREGS; n11 = n11 + 1) begin
+		reg_alloc_free[n11].time_alloced <= tick;
+		reg_alloc_free[n11].time_freed <= tick;
+		reg_alloc_free[n11].alloc_count <= 12'd0;
+		reg_alloc_free[n11].free_count <= 12'd0;
+	end
+end
+else begin
+	for (n11 = 0; n11 < 4; n11 = n11 + 1)
+		if (pRd_decv[n11] & en) begin
+			reg_alloc_free[pRd_dec[n11]].time_alloced <= tick;
+			reg_alloc_free[pRd_dec[n11]].alloc_count <= reg_alloc_free[pRd_dec[n11]].alloc_count + 12'd1;
+		end
+	for (n11 = 0; n11 < PREGS; n11 = n11 + 1)
+		if (tags2free[n11]) begin
+			reg_alloc_free[n11].time_freed <= tick;
+			reg_alloc_free[n11].free_count <= reg_alloc_free[n11].free_count + 12'd1;
+		end
+	if (tick > 15000) begin
+		$display("Rename counts");
+		$display("-------------");
+		for (n11 = 0; n11 < PREGS; n11 = n11 + 1)
+			$display("r%0d: alloc:%d free:%d at:%d ft:%d", n11, 
+				reg_alloc_free[n11].alloc_count,
+				reg_alloc_free[n11].free_count,
+				reg_alloc_free[n11].time_alloced,
+				reg_alloc_free[n11].time_freed
+			);
+		$finish;
+	end
+end
+`endif
 
 // fet/mux/dec stages can be invalidated by turning the instruction in the
 // pipeline into a NOP operation. That is handled in the pipeline_seg1

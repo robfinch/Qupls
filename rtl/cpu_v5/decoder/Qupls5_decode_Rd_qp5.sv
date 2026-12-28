@@ -163,7 +163,7 @@ begin
 		fnRdv = VAL;
 
 	Qupls5_pkg::OP_BSR,Qupls5_pkg::OP_JSR:
-		fnRdv = ~&ir.Rd;
+		fnRdv = VAL;
 	Qupls5_pkg::OP_BCCU,Qupls5_pkg::OP_BCC,Qupls5_pkg::OP_MBCC:
 		fnRdv = ir.inc ? VAL : INV;
 
