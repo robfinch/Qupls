@@ -400,7 +400,7 @@ begin
 	dbo.sys = instr.opcode==Qupls5_pkg::OP_SYS;
 	dbo.brk = instr.opcode==Qupls5_pkg::OP_BRK;
 	dbo.smij = instr.opcode==Qupls5_pkg::OP_SMIJ;
-	dbo.ret = instr.opcode==Qupls5_pkg::OP_CAP && instr.func==Qupls5_pkg::CAP_RET;
+	dbo.ret = instr.opcode==Qupls5_pkg::OP_RET;// && (instr.func==Qupls5_pkg::CAP_RET);
 	dbo.stptr = instr.opcode==Qupls5_pkg::OP_STPTR;
 	dbo.csr = instr.opcode==Qupls5_pkg::OP_CSR;
 	dbo.iprel = FALSE;

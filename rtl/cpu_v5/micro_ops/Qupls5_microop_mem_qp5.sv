@@ -685,14 +685,6 @@ begin
 			instr.func = ir.func;
 			vlen1 = fvlen;
 		end
-	Qupls5_pkg::OP_FLTPH,Qupls5_pkg::OP_FLTPS,Qupls5_pkg::OP_FLTPD,Qupls5_pkg::OP_FLTPQ:
-		begin
-			instr.opcode = ir[6:0];
-			instr.vn = ir.vn;
-			instr.rmd = ir.rmd;
-			instr.func = ir.func;
-			vlen1 = fvlen;
-		end
 	Qupls5_pkg::OP_LDV,Qupls5_pkg::OP_STV:
 	   begin
 		vlen1 = vls.vlen;

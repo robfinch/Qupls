@@ -189,9 +189,9 @@ reg resv1,resv2,resv3,resv4;
 always_ff @(posedge clk)
 casez({rse_o.pc.cap.flags[0] || !SUPPORT_CAPABILITIES,rse_o.uop.iprel,rse_o.Rs1z})
 3'b??1:	as <= value_zero;
-3'b?10:	as <= rse_o.pc.cap.offset + rse_o.pc.cap.base;
+3'b?10:	as <= rse_o.pc.cap.address;
 3'b100:	as <= rse_o.arg[0].val + ddc.base;
-3'b000:	as <= rse_o.cap_arg.val.offset + rse_o.cap_arg.val.base;
+3'b000:	as <= rse_o.cap_arg.val.address;
 endcase
 
 reg [8:0] scale;

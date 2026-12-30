@@ -159,7 +159,7 @@ if (rst) begin
 		misspcr[nn].cap.top <= 65'h10000000000000000;
 		misspcr[nn].cap.base <= 64'd0;
 		misspcr[nn].stream <= cpu_types_pkg::pc_stream_t'(7'd1);
-		misspcr[nn].cap.offset <= Qupls5_pkg::RSTPC;
+		misspcr[nn].cap.address <= Qupls5_pkg::RSTPC;
 	end
 end
 else begin

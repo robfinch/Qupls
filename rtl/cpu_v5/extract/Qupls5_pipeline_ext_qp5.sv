@@ -47,7 +47,7 @@ import Qupls5_pkg::*;
 
 module Qupls5_pipeline_ext_qp5(rst_i, clk_i, en_i,
 	kept_stream, stomp_ext, nop_o, carry_mod_fet, ssm_flag, hwipc_fet,
-	irq_fet, irq_in_fet, irq_sn_fet, ipl_fet, pt_ext, pt_dec, p_override, po_bno,
+	irq_fet, irq_in_fet, irq_sn_fet, ipl_fet, pt_fet, pt_dec, p_override, po_bno,
 	branchmiss, misspc_fet, flush_fet, active_irq_vector, irq_i,
 	micro_machine_active, cline_fet, cline_ext,
 	reglist_active, grp_i, grp_o, btb_pc, exc_i, excv_i,
@@ -93,7 +93,7 @@ input Qupls5_pkg::pc_address_ex_t pc0_fet;
 input [2:0] uop_num_fet;
 output reg [2:0] uop_num_ext;
 input [3:0] takb_fet;
-input [3:0] pt_ext;
+input [3:0] pt_fet;
 output reg [3:0] pt_dec;
 output reg p_override;
 output reg [6:0] po_bno [0:3];
@@ -203,7 +203,7 @@ always_comb
 begin
 	foreach (pc_fet[n5]) begin
 		pc_fet[n5] = pc0_fet;
-		pc_fet[n5].cap.offset = pc0_fet.cap.offset + n5*4;
+		pc_fet[n5].cap.address = pc0_fet.cap.address + n5*4;
 	end
 end
 
@@ -222,7 +222,7 @@ always_comb regcnt = regcnt_i;
 
 always_comb
 begin
-  adr = fnUcGetAddress(pc0_fet.cap);
+  adr = pc0_fet.cap.address;
   // Right align instructions for extract.
   ic_line_aligned = {{32{fnNopInsn()}},cline_fet} >> {adr[5:1],4'd0};
 end
@@ -234,7 +234,7 @@ generate begin : gUop
 			if (en_i) begin
 				// Convert raw to micro-ops.
 				uop[g] <= Qupls5_pkg::fnMapRawToUop(ic_line_aligned[g*32+31:g*32]);
-				uop[g].ip <= fnUcGetAddress(pc_fet[g].cap);
+				uop[g].ip <= pc_fet[g].cap.address;
 				uop[g].stream <= pc_fet[g].stream;
 				overhang[g] <= ic_line_aligned[(g+2)*32+31:(g+1)*32];
 			end
@@ -295,7 +295,7 @@ always_comb nop3 = (stomp_fet && pc3_fet.bno_t!=stomp_bno) || (branchmiss && mis
 // Stomp on instructions in the same instruction group following the overrride location.
 generate begin : gNop
 	for (g = 0; g < MWIDTH; g = g + 1)
-		always_comb nop_lead[g] = (branchmiss && misspc_fet.cap.offset > pc_fet[g].cap.offset);
+		always_comb nop_lead[g] = (branchmiss && misspc_fet.cap.address > pc_fet[g].cap.address);
 end
 endgenerate
 /*
@@ -310,7 +310,7 @@ generate begin : gExtDecode
 	for (g = 0; g < MWIDTH; g = g + 1) begin
 		Qupls5_ext_decode_qp5 usd1
 			(
-				.ip(pc_ext[g]),
+				.ip(pc_fet[g]),
 				.instr(uop[g]),//ic_line_aligned[g*32+31:g*32]),
 				.overhang(overhang[g]),
 				.bsr(bsr[g]),
@@ -385,6 +385,21 @@ begin
 		override_pos = 3'd3;
 end
 
+// If it is a conditional branch or return the destination address is not
+// immediately known. For a conditional branch, there are two paths that
+// might be taken. Allocate another stream.
+
+task tAllocStream;
+input n;
+begin
+	if (bcc[n] || bcc_reg[n] || rtd[n]) begin
+		alloc_stream = 1'b1;
+		if (bcc_reg[n])
+			bcr = 1'b1;
+	end
+end
+endtask
+
 // Detect when a new stream of instruction execution is needed. A new stream is
 // needed only for conditional branches where it is unknown which stream is
 // valid until the branch resolves. Unconditional transfers maintain the same
@@ -394,36 +409,14 @@ always_comb
 begin
 	alloc_stream = 1'b0;
 	bcr = 1'b0;
-	if (chgflow0|chgflowi) begin
-		if (chgflowi)
-			alloc_stream = 1'b1;
-		else if (!(pt_ext[0] || !bcc[0]) || bcc_reg[0]) begin
-			alloc_stream = 1'b1;
-			if (bcc_reg[0])
-				bcr = 1'b1;
-		end
-	end
-	else if (chgflow1) begin
-		if (!(pt_ext[1] || ~bcc[1]) || bcc_reg[1]) begin
-			alloc_stream = 1'b1;
-			if (bcc_reg[1])
-				bcr = 1'b1;
-		end
-	end
-	else if (chgflow2) begin
-		if (!(pt_ext[2] || ~bcc[2])||bcc_reg[2]) begin
-			alloc_stream = 1'b1;
-			if (bcc_reg[2])
-				bcr = 1'b1;
-		end
-	end
-	else if (chgflow3) begin
-		if (!(pt_ext[3] || ~bcc[3])||bcc_reg[3]) begin
-			alloc_stream = 1'b1;
-			if (bcc_reg[3])
-				bcr = 1'b1;
-		end
-	end
+	casez({chgflowi,chgflow0,chgflow1,chgflow2,chgflow3})
+	5'b1????:	alloc_stream = TRUE;
+	5'b01???: tAllocStream(0);
+	5'b001??: tAllocStream(1);
+	5'b0001?: tAllocStream(2);
+	5'b00001: tAllocStream(3);
+	default:	;
+	endcase
 end
 
 // New checkpoints are needed only for conditional branches.
@@ -440,59 +433,55 @@ begin
 		next_alloc_chkpt[3] = TRUE;
 end
 
-
-// Compute target PC for subroutine call or jump.
-always_comb
+task tSetNewAddress;
+input n;
 begin
-	new_address_o = pc0_fet;
-	if (chgflow0|chgflowi) begin
-		if (chgflowi) begin
-			new_address_o.cap.offset = active_irq_vector - pc0_fet.cap.base;
-			new_address_o.stream = new_stream[new_address_o.stream.thread].stream;
+	new_address_o.cap.address = btgts[n].cap.address;
+	new_address_o.stream = pc_fet[n].stream;
+	if (bcc[n] || bcc_reg[n]) begin
+		if (pt_fet[n]) begin
+			new_address_o.cap.address = btgts[n].cap.address;
+			new_address_o.stream = pc_fet[n].stream;
+//			new_address_o.stream = new_stream[new_address_o.stream.thread].stream;
 		end
 		else begin
-			new_address_o.cap.offset = btgts[0].cap.offset;
-			if ((pt_ext[0] || !bcc[0]) && !bcc_reg[0])
-				new_address_o.stream = pc0_fet.stream;
-			else
-				new_address_o.stream = new_stream[new_address_o.stream.thread].stream;
+			new_address_o.cap.address = pc_fet[n] + 4'd4;
+			new_address_o.stream = pc_fet[n].stream;
 		end
 	end
-	else if (chgflow1) begin
-		new_address_o = btgts[1];
-		if ((pt_ext[1] || ~bcc[1]) && !bcc_reg[1])
-			new_address_o.stream = pc0_fet.stream;
-		else
+end
+endtask
+
+// Set destination PC for subroutine call or jump.
+always_comb
+begin
+	new_address_o = pc_fet[0];
+	casez({chgflowi,chgflow0,chgflow1,chgflow2,chgflow3})
+	5'b1????:
+		begin
+			new_address_o.cap.address = active_irq_vector;
 			new_address_o.stream = new_stream[new_address_o.stream.thread].stream;
-	end
-	else if (chgflow2) begin
-		new_address_o = btgts[2];
-		if ((pt_ext[2] || ~bcc[2]) && !bcc_reg[2])
-			new_address_o.stream = pc0_fet.stream;
-		else
-			new_address_o.stream = new_stream[new_address_o.stream.thread].stream;
-	end
-	else if (chgflow3) begin
-		new_address_o = btgts[3];
-		if ((pt_ext[3] || ~bcc[3]) && !bcc_reg[3])
-			new_address_o.stream = pc0_fet.stream;
-		else
-			new_address_o.stream = new_stream[new_address_o.stream.thread].stream;
-	end
+		end
+	5'b01???:	tSetNewAddress(0);
+	5'b001??:	tSetNewAddress(1);
+	5'b0001?:	tSetNewAddress(2);
+	5'b00001:	tSetNewAddress(3);
+	default:	;
+	endcase
 end
 
 // Compute return PC for subroutine call.
 always_comb
 begin
-	ret_pc = pc0_fet;
-	ret_pc.stream = pc0_fet.stream;
-	ret_pc.cap.offset = Qupls5_pkg::RSTPC - pc0_fet.cap.base;
+	ret_pc = pc_fet[0];
+	ret_pc.stream = pc_fet[0].stream;
+	ret_pc.cap.address = Qupls5_pkg::RSTPC - pc0_fet.cap.base;
 	ret_pc.stream = 5'd1;
 	for (n3 = MWIDTH; n3 >= 0; n3 = n3 - 1)
 		if (bsr[n3]|jsr[n3])
-			ret_pc.cap.offset = pc_ext[n3].cap.offset + 4'd4;
+			ret_pc.cap.address = pc_ext[n3].cap.address + 4'd4;
 		else if (smij)
-			ret_pc.cap.offset = smij_tgts[n3];
+			ret_pc.cap.address = smij_tgts[n3];
 end
 
 always_comb
@@ -527,7 +516,7 @@ end
 // To be valid the XOP must be just before the first instruction of the next
 // sequential bundle.
 always_comb
-	xop_v = prev_xop_addr==pc_fet[0].cap.offset-4'd4 && prev_xop.prefix;
+	xop_v = prev_xop_addr==pc_fet[0].cap.address-4'd4 && prev_xop.prefix;
 
 reg [5:0] rstreg,resetreg;
 
@@ -542,7 +531,7 @@ else begin
 		if (override_pos != 3'd7 && p_override && (bra[override_pos] || jmp[override_pos]
 			|| bsr[override_pos] || jsr[override_pos]))
 			branch_stomp <= 4'b1111;
-		if (override_pos != 3'd7 && p_override && bcc[override_pos] && takb_fet[override_pos])
+		if (override_pos != 3'd7 && p_override && bcc[override_pos])// && takb_fet[override_pos])
 			branch_stomp <= 4'b1111;
 	end
 end
@@ -556,7 +545,8 @@ if (rst_i) begin
 end
 else begin
 	if (en_i) begin
-		branch_stream[0] <= uop[override_pos].stream;
+		if (override_pos != 3'd7 && p_override && bcc[override_pos])// && takb_fet[override_pos])
+			branch_stream[0] <= uop[override_pos].stream;
 		branch_stream[1] <= branch_stream[0];
 		branch_stream[2] <= branch_stream[1];
 		branch_stream[3] <= branch_stream[2];
@@ -621,9 +611,9 @@ else begin
 		if (ssm_flag & ~prev_ssm_flag) begin
 			pg_ext.pr[0].v <= VAL;
 			pg_ext.pr[0].op.uop.seqnum <= seqnum;
-			pg_ext.pr[0].op.cli <= pc_fet[0].cap.offset[6:0];
+			pg_ext.pr[0].op.cli <= pc_fet[0].cap.address[6:0];
 			pg_ext.pr[0].op.uop <= uop[0];
-//			pg_ext.pr[0].op.uop.ip <= fnUcGetAddress(pc_fet[0].cap);
+//			pg_ext.pr[0].op.uop.ip <= pc_fet[0].cap.address;
 			for (n1 = 1; n1 < MWIDTH; n1 = n1 + 1) begin
 				pg_ext.pr[n1] <= fnROBNop();
 				pg_ext.pr[n1].op.uop.seqnum <= seqnum + n1;
@@ -648,7 +638,7 @@ else begin
 				// The stream of the following instructions may not be the same as 
 				// that of the branch. In that case we do not want to stomp on the
 				// instruction.
-				else if (branch_stomp[STOMP_NDX] && uop[n2].stream==branch_stream[STOMP_NDX])
+				else if (branch_stomp[STOMP_NDX])// && uop[n2].stream==branch_stream[0])
 					pg_ext.pr[n2] <= fnROBNop();
 				else begin
 					pg_ext.pr[n2] <= {$bits(Qupls5_pkg::rob_entry_t){1'b0}};
@@ -663,12 +653,12 @@ else begin
 					pg_ext.pr[n2].brtgt <= Qupls5_pkg::RSTPC;
 					pg_ext.pr[n2].exc <= Qupls5_pkg::FLT_NONE;
 					pg_ext.pr[n2].om <= Qupls5_pkg::OM_SECURE;
-					pg_ext.pr[n2].op.cli <= fnUcGetAddress(pc_ext[0].cap) + (n2 * 4); 
+					pg_ext.pr[n2].op.cli <= pc_ext[0].cap.address + (n2 * 4); 
 					tCopyUop(n2,uop[n2],nop2[n2],overhang[n2]);
 					pg_ext.pr[n2].done <= 2'b00;
 					pg_ext.pr[n2].op.uop.v <= VAL;
 					pg_ext.pr[n2].op.uop.seqnum <= seqnum + n2;
-//					pg_ext.pr[n2].op.uop.ip <= fnUcGetAddress(pc_fet[0].cap) + (n2 * 4);
+//					pg_ext.pr[n2].op.uop.ip <= pc_fet[0].cap.address + (n2 * 4);
 //					pg_ext.pr[n2].op.uop.stream <= pc_fet[n2].stream;
 					pg_ext.pr[n2].stomped <= FALSE;
 					pg_ext.pr[n2].op.decbus.cause <= Qupls5_pkg::FLT_NONE;
@@ -695,23 +685,6 @@ else begin
 			// Note loop is needed at the outside, otherwise the stomp would be
 			// reset by the next loop iteration.
 			for (n2 = 0; n2 < MWIDTH; n2 = n2 + 1) begin
-				// Stomp on instructions in the same bundle, following the one causing
-				// a change of flow. If it is an unconditional branch we will always
-				// stomp on following instructions. If it is a conditional branch
-				// instructions will be stomped on only if the branch is predicted
-				// taken.
-				if (override_pos != 3'd7 && n2 >= override_pos && p_override &&
-					(bra[n2] || jmp[n2] || bsr[n2] || jsr[n2])) begin
-					tBranchStomp(n2,0);
-					break;
-				end
-				// Here, the branch is not resolved yet, so it is not done and should
-				// not be stomped on.
-				if (override_pos != 3'd7 && n2 > override_pos && p_override && bcc[n2] &&
-					takb_fet[n2]) begin
-					tBranchStomp(n2,0);
-					break;
-				end
 				// Branches need to set the pipeline invalid if the instruction stream
 				// does not match the one resolved to be active. Note the thread must
 				// also match. If the stream is for a different thread we do not want to
@@ -720,6 +693,24 @@ else begin
 					tBranchStomp(n2,1);
 					break;
 				end
+			end
+			// Stomp on instructions in the same bundle, following the one causing
+			// a change of flow. If it is an unconditional branch we will always
+			// stomp on following instructions. If it is a conditional branch
+			// instructions will be stomped on only if the branch is predicted
+			// taken.
+			if (override_pos != 3'd7 && p_override &&
+				(bra[override_pos] || jmp[override_pos])) begin
+				tBranchStomp(override_pos,0);
+			end
+			if (override_pos != 3'd7 && p_override &&
+				(bsr[override_pos] || jsr[override_pos])) begin
+				tBranchStomp(override_pos,2);
+			end
+			// Here, the branch is not resolved yet, so it is not done and should
+			// not be stomped on (opt 2).
+			if (override_pos != 3'd7 && p_override && bcc[override_pos] && takb_fet[override_pos]) begin
+				tBranchStomp(override_pos,2);
 			end
 		end
 		if (prev_xop.prefix && xop_v)
@@ -807,7 +798,7 @@ if (rst_i)
 	pt_dec <= 4'h0;
 else begin
 	if (en_i)
-		pt_dec <= pt_ext;
+		pt_dec <= pt_fet;
 end
 
 // We just want p_override to pulse for long enough that the new address is set
@@ -827,7 +818,7 @@ end
 // will be the one in the fetch stage used to load extract!
 // p_override signal may also be called !predicted_match_ext.
 always_comb
-	p_override = (en_i && chgflow /* && (override_pos == 3'd3 || fnUcGetAddress(new_address_o.cap) != uop[(override_pos+2'd1)%MWIDTH].ip) &&*/
+	p_override = (en_i && chgflow /* && (override_pos == 3'd3 || new_address_o.cap.address != uop[(override_pos+2'd1)%MWIDTH].ip) &&*/
 		// We must be staying in the same stream too.
 		/*uop[override_pos].stream==pg_ext.pr[3].op.uop.stream*/);// && !p_overrided;	// What to match the stream against?
 // Dead code
@@ -883,18 +874,40 @@ begin
 		// For a jmp/bra the stream must match to be stomped on.
 		// For a branch resolution the stream must not match, but only on the same
 		// thread.
-		if (n >= n2 && (
-			opt==0 ? uop[n2].stream==live_stream || n==n2 :
-			uop[n2].stream.thread==live_stream.thread && uop[n2].stream.stream != live_stream.stream
-		)) begin
-			pg_ext.pr[n].excv <= INV;
-			pg_ext.pr[n].op.excv <= INV;
-			pg_ext.pr[n].done <= 2'b11;
-			pg_ext.pr[n].op.v <= INV;
-			pg_ext.pr[n].stomped <= TRUE;
-			pg_ext.pr[n].op.uop.dst <= FALSE;
-			pg_ext.pr[n].op.uop.opcode <= fnNop();
-		end
+		case(opt)
+		0:
+			if (n >= n2 && (uop[n].stream==live_stream || n==n2)) begin
+				pg_ext.pr[n].excv <= INV;
+				pg_ext.pr[n].op.excv <= INV;
+				pg_ext.pr[n].done <= 2'b11;
+				pg_ext.pr[n].op.v <= INV;
+				pg_ext.pr[n].stomped <= TRUE;
+				pg_ext.pr[n].op.uop.dst <= FALSE;
+				pg_ext.pr[n].op.uop.opcode <= fnNop();
+			end
+		1:
+			if (n >= n2 && (uop[n].stream.thread==live_stream.thread &&
+				uop[n].stream.stream != live_stream.stream)) begin
+				pg_ext.pr[n].excv <= INV;
+				pg_ext.pr[n].op.excv <= INV;
+				pg_ext.pr[n].done <= 2'b11;
+				pg_ext.pr[n].op.v <= INV;
+				pg_ext.pr[n].stomped <= TRUE;
+				pg_ext.pr[n].op.uop.dst <= FALSE;
+				pg_ext.pr[n].op.uop.opcode <= fnNop();
+			end
+		2:
+			if (n > n2 && (uop[n].stream==live_stream)) begin
+				pg_ext.pr[n].excv <= INV;
+				pg_ext.pr[n].op.excv <= INV;
+				pg_ext.pr[n].done <= 2'b11;
+				pg_ext.pr[n].op.v <= INV;
+				pg_ext.pr[n].stomped <= TRUE;
+				pg_ext.pr[n].op.uop.dst <= FALSE;
+				pg_ext.pr[n].op.uop.opcode <= fnNop();
+			end
+		default:	;
+		endcase
 	end
 end
 endtask

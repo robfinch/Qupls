@@ -146,7 +146,7 @@ reg do_call, do_ret;
 
 Qupls5_pkg::pc_address_ex_t [XSTREAMS*THREADS-1:0] next_pcs;
 cpu_types_pkg::pc_stream_t next_alt_strm;
-cpu_types_pkg::pc_stream_t next_strm;
+cpu_types_pkg::pc_stream_t next_stream;
 reg [XSTREAMS*THREADS-1:0] next_strm_bitmap;
 cpu_types_pkg::pc_stream_t prev_act_stream;
 reg [10:0] addrb0;
@@ -160,30 +160,6 @@ btb_entry_t tmp0, tmp1, tmp2, tmp3;
 integer nn,mm,jj,n1,n2,n3;
 genvar g;
 
-wire [5:0] ffz0,ffz1,ffz2,ffz3,ffz4;
-generate begin : gFFZ
-	if (XSTREAMS==32) begin
-ffz48 uffz0 (.i({16'hFFFF,strm_bitmap[ 31: 0]}), .o(ffz0));
-if (THREADS > 1) ffz48 uffz1 (.i({16'hFFFF,strm_bitmap[ 63:32]}), .o(ffz1));
-if (THREADS > 2) ffz48 uffz2 (.i({16'hFFFF,strm_bitmap[ 95:64]}), .o(ffz2));
-if (THREADS > 3) ffz48 uffz3 (.i({16'hFFFF,strm_bitmap[127:96]}), .o(ffz3));
-if (THREADS > 4) ffz48 uffz4 (.i({16'hFFFF,strm_bitmap[159:128]}), .o(ffz4));
-end
-else if (XSTREAMS==16) begin
-wire [4:0] ffz0a,ffz1a,ffz2a,ffz3a,ffz4a;
-ffz24 uffz0 (.i({8'hFF,strm_bitmap[ 15: 0]}), .o(ffz0a));
-if (THREADS > 1) ffz24 uffz1 (.i({8'hFF,strm_bitmap[ 31:16]}), .o(ffz1a));
-if (THREADS > 2) ffz24 uffz2 (.i({8'hFF,strm_bitmap[ 47:32]}), .o(ffz2a));
-if (THREADS > 3) ffz24 uffz3 (.i({8'hFF,strm_bitmap[ 63:48]}), .o(ffz3a));
-if (THREADS > 4) ffz24 uffz4 (.i({8'hFF,strm_bitmap[ 79:64]}), .o(ffz4a));
-assign ffz0 = {1'b0,ffz0a};
-assign ffz1 = {1'b0,ffz1a};
-assign ffz2 = {1'b0,ffz2a};
-assign ffz3 = {1'b0,ffz3a};
-assign ffz4 = {1'b0,ffz4a};
-end
-end
-endgenerate
 
 //ffz48 uffz1 (.i({16'hFFFF,strm_bitmap | (144'd1 << ffz0)}), .o(ffz1));
 
@@ -271,15 +247,14 @@ endgenerate
 
 
 always_comb//ff @(posedge clk)
-	addrb0 = pc0.cap.offset[11:1];
+	addrb0 = pc0.cap.address[11:1];
 
 
 Qupls5_btb_stream_bitmap usb1
 (
 	.rst(rst),
 	.clk(clk),
-	.clk_en(clk_en),
-	.ffz0(ffz0),
+	.en(clk_en),
 	.act_stream(act_stream),
 	.free_stream(free_stream),
 	.alloc_stream(alloc_stream),
@@ -305,6 +280,23 @@ Qupls5_btb_choose_stream ucs1
 
 	
 always_comb
+begin
+  next_stream = act_stream;
+	if (branchmiss)
+		next_stream = misspc.stream;
+	else if (!predicted_correctly_dec)
+		next_stream = new_address_dec.stream;
+	else if (p_override)
+		next_stream = new_address_ext.stream;
+`ifndef SYNTHESIS		
+	if (next_stream.stream==0) begin
+		$display("Q+ next_stream = 0");
+		$finish;
+	end
+`endif
+end
+
+always_comb
 /*
 if (rst) begin
 	for (nn = 0; nn < XSTREAMS*THREADS; nn = nn + 1) begin
@@ -326,7 +318,9 @@ begin
 	takb3 = 1'b0;
 	for (nn = 0; nn < XSTREAMS*THREADS; nn = nn + 1)
 		next_pcs[nn] = pcs[nn];
-  next_strm = act_stream;
+	// Newly allocated stream inherits address
+	if (alloc_stream)
+		next_pcs[new_stream] = pcs[act_stream];
 	// Handle change of flow on interrupt. (Too slow, due to added multiplexing)
 	/*
 	if (nmi) begin
@@ -340,27 +334,28 @@ begin
 	else
 	*/
 	// Decode stage corrections override mux stage.
-	if (branchmiss) begin
+	if (branchmiss)
 		next_pcs[misspc.stream.stream] = misspc;
-		next_strm = misspc.stream;
-    end
-	else if (!predicted_correctly_dec) begin
+	else if (!predicted_correctly_dec)
 		next_pcs[new_address_dec.stream.stream] = new_address_dec;
-		next_strm = new_address_dec.stream;
-	end
 	else if (p_override) begin
 		next_pcs[new_address_ext.stream.stream] = new_address_ext;
-		next_strm = new_address_ext.stream;
+`ifndef SYNTHESIS
+	if (new_address_ext.stream.stream==0) begin
+		$display("Q+: new_address_ext.stream=0");
+		$finish;
+	end
+`endif		
 	end
 	// Now the target predictions
 	// Note the stream cannot be recorded in the BTB table.
-	else if (pc0.cap.offset==doutb0.pc) begin
+	else if (pc0.cap.address==doutb0.pc) begin
 		if (doutb0.ret)
-			next_pcs[pc0.stream].cap.offset = ras_pc;
+			next_pcs[pc0.stream].cap.address = ras_pc;
 		else if (doutb0.call|doutb0.jmp)
-			next_pcs[pc0.stream].cap.offset = doutb0.tgt;
+			next_pcs[pc0.stream].cap.address = doutb0.tgt;
 		else begin
-			next_pcs[pc0.stream].cap.offset = doutb0.tgt;
+			next_pcs[pc0.stream].cap.address = doutb0.tgt;
 			// record branch taken fact (for bt)
 			case(doutb0.grp)
 			2'd0:	takb0 = doutb0.takb;
@@ -369,13 +364,13 @@ begin
 			2'd3:	takb3 = doutb0.takb;
 			endcase
 		end
-		next_pcs[pc0.stream].stream = next_act_stream;
+		next_pcs[pc0.stream].stream = next_stream;
 	end
 	// ToDo: extend to other branches.
 	// Advance program counter.
 	else begin
 		next_pcs[pc.stream.stream] = pc;
-		next_pcs[pc.stream.stream].cap.offset = pc.cap.offset + MWIDTH*4;	// four instructions
+		next_pcs[pc.stream.stream].cap.address = pc.cap.address + MWIDTH*4;	// four instructions
 	end
 end
 
@@ -392,17 +387,21 @@ generate begin : gPCs
 			pcs[g].cap.base <= 64'd0;
 			pcs[g].stream.stream <= 5'd1;
 			pcs[g].stream.thread <= g >> $clog2(XSTREAMS);
-			pcs[g].cap.offset <= Qupls5_pkg::RSTPC;
+			pcs[g].cap.address <= Qupls5_pkg::RSTPC;
 		end
-		else if (clk_en) begin
-			if (branchmiss) begin
-				if (g==misspc.stream)
-					pcs[g] <= misspc;
+		else begin
+			if (clk_en) begin
+				if (branchmiss) begin
+					if (g==misspc.stream)
+						pcs[g] <= misspc;
+					else
+						pcs[g] <= next_pcs[g];
+				end
 				else
 					pcs[g] <= next_pcs[g];
 			end
-			else
-				pcs[g] <= next_pcs[g];
+			if (alloc_stream)
+				pcs[new_stream] <= next_pcs[act_stream];
 		end
 	end
 end
@@ -416,7 +415,7 @@ always_ff @(posedge clk)
 		pc.cap.flags <= 4'h0;		// use capabilities for data
 		pc.cap.top <= 65'h10000000000000000;
 		pc.cap.base <= 64'd0;
-		pc.cap.offset <= Qupls5_pkg::RSTPC;
+		pc.cap.address <= Qupls5_pkg::RSTPC;
 		pc.stream <= act_stream;
 	end
 	else begin
@@ -424,7 +423,15 @@ always_ff @(posedge clk)
 	    if (branchmiss)
 	      pc <= misspc;
 	    else
-				pc <= next_pcs[next_act_stream.stream];
+				pc <= next_pcs[next_stream.stream];
+`ifndef SYNTHESIS
+	if (pc.stream.stream==0) begin
+		$display("Q+: pc.stream=0");
+		$display("next_pcs[%0d].stream=%0d",next_stream.stream,
+			next_pcs[next_stream.stream].stream.stream);
+		$finish;
+	end
+`endif
 		end
 	end
 
@@ -437,17 +444,17 @@ end
 else begin
 	if (clk_en) begin
 		// bounds okay?
-		if (next_pcs[next_act_stream].cap.offset < next_pcs[next_act_stream].cap.base ||
-			next_pcs[next_act_stream].cap.offset > next_pcs[next_act_stream].cap.top - 16) begin
+		if (next_pcs[next_stream].cap.address < next_pcs[next_stream].cap.base ||
+			next_pcs[next_stream].cap.address > next_pcs[next_stream].cap.top - 16) begin
 			excv <= TRUE;
 			exc <= Qupls5_pkg::FLT_CBOUNDS;
 		end
 		// execute permitted?
-		if (!next_pcs[next_act_stream].cap.perms[1]) begin
+		if (!next_pcs[next_stream].cap.perms[1]) begin
 			excv <= TRUE;
 			exc <= Qupls5_pkg::FLT_CPEXEC;
 		end
-		if (next_pcs[next_act_stream].cap.offset[0]) begin
+		if (next_pcs[next_stream].cap.address[0]) begin
 			excv <= TRUE;
 			exc <= Qupls5_pkg::FLT_CALGN;
 		end
@@ -465,10 +472,14 @@ end
 else begin
 	if (clk_en) begin
 		prev_act_stream <= act_stream;
-		if (branchmiss)
-		  act_stream <= next_strm;
+		if (branchmiss || !predicted_correctly_dec || p_override)
+		  act_stream <= next_stream;
 		else
-    		act_stream <= next_act_stream;
+    	act_stream <= next_stream;
+	end
+	if (act_stream.stream==0) begin
+		$display("Q+ act_stream=0, next_stream=%0d", next_stream);
+		$finish;
 	end
 end
 
@@ -476,8 +487,8 @@ end
 // The RAS
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-always_comb do_ret = clk_en && pc0.cap.offset==doutb0.pc && doutb0.ret;
-always_comb do_call = clk_en && pc0.cap.offset==doutb0.pc && doutb0.call;
+always_comb do_ret = clk_en && pc0.cap.address==doutb0.pc && doutb0.ret;
+always_comb do_call = clk_en && pc0.cap.address==doutb0.pc && doutb0.call;
 
 always_ff @(posedge clk)
 if (rst)
@@ -498,17 +509,17 @@ if (rst) begin
 end
 else begin
 	if (do_call)
-		ras[ras_sp - 2'd1] <= pc0.cap.offset + 4'd4;
+		ras[ras_sp - 2'd1] <= pc0.cap.address + 4'd4;
 end
 
 always_ff @(posedge clk)
 if (rst) begin
-	ras_pc.cap.offset <= Qupls5_pkg::RSTPC;
+	ras_pc.cap.address <= Qupls5_pkg::RSTPC;
 	ras_pc.stream.thread <= 2'd0;
 	ras_pc.stream.stream <= 5'd1;
 end
 else begin
-	ras_pc.cap.offset <= ras[ras_sp];
+	ras_pc.cap.address <= ras[ras_sp];
 	ras_pc.stream <= pc0.stream;
 end
 
@@ -533,47 +544,47 @@ else begin
 	tmp0.grp <= 3'd0;
 	addra <= 11'd0;
 	if (commit_jmp0|commit_call0|commit_ret0|commit_br0) begin
-		tmp0.pc <= commit_pc0.cap.offset;
+		tmp0.pc <= commit_pc0.cap.address;
 		tmp0.takb <= commit_takb0;
-		tmp0.tgt <= commit_brtgt0.cap.offset;
+		tmp0.tgt <= commit_brtgt0.cap.address;
 		tmp0.grp <= commit_grp0;
 		tmp0.jmp <= commit_jmp0;
 		tmp0.call <= commit_call0;
 		tmp0.ret <= commit_ret0;
-		addra <= commit_pc0.cap.offset[12:2];
+		addra <= commit_pc0.cap.address[12:2];
 		w0 <= TRUE;
 	end
 	else if (commit_jmp1|commit_call1|commit_ret1|commit_br1) begin
-		tmp0.pc <= commit_pc1.cap.offset;
+		tmp0.pc <= commit_pc1.cap.address;
 		tmp0.takb <= commit_takb1;
-		tmp0.tgt <= commit_brtgt1.cap.offset;
+		tmp0.tgt <= commit_brtgt1.cap.address;
 		tmp0.grp <= commit_grp1;
 		tmp0.jmp <= commit_jmp1;
 		tmp0.call <= commit_call1;
 		tmp0.ret <= commit_ret1;
-		addra <= commit_pc1.cap.offset[12:2];
+		addra <= commit_pc1.cap.address[12:2];
 		w0 <= TRUE;
 	end
 	else if (commit_jmp2|commit_call2|commit_ret2|commit_br2) begin
-		tmp0.pc <= commit_pc2.cap.offset;
+		tmp0.pc <= commit_pc2.cap.address;
 		tmp0.takb <= commit_takb2;
-		tmp0.tgt <= commit_brtgt2.cap.offset;
+		tmp0.tgt <= commit_brtgt2.cap.address;
 		tmp0.grp <= commit_grp2;
 		tmp0.jmp <= commit_jmp2;
 		tmp0.call <= commit_call2;
 		tmp0.ret <= commit_ret2;
-		addra <= commit_pc2.cap.offset[12:2];
+		addra <= commit_pc2.cap.address[12:2];
 		w0 <= TRUE;
 	end
 	else if (commit_jmp3|commit_call3|commit_ret3|commit_br3) begin
-		tmp0.pc <= commit_pc3.cap.offset;
+		tmp0.pc <= commit_pc3.cap.address;
 		tmp0.takb <= commit_takb3;
-		tmp0.tgt <= commit_brtgt3.cap.offset;
+		tmp0.tgt <= commit_brtgt3.cap.address;
 		tmp0.grp <= commit_grp3;
 		tmp0.jmp <= commit_jmp3;
 		tmp0.call <= commit_call3;
 		tmp0.ret <= commit_ret3;
-		addra <= commit_pc3.cap.offset[12:2];
+		addra <= commit_pc3.cap.address[12:2];
 		w0 <= TRUE;
 	end
 end

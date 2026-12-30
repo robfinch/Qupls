@@ -53,7 +53,7 @@ import Qupls5_pkg::*;
 
 module icache_qp5(rst,clk,ce,invce,snoop_adr,snoop_v,snoop_tid,invall,invline,
 	nop,nop_o,
-	ip,ip_asid,ip_o,ihit0,ihit1,ihit2,ic_line_hi_o,ic_line_lo_o,ic_valid,
+	ip,ip1,ip_asid,ip_o,ihit0,ihit1,ihit2,ic_line_hi_o,ic_line_lo_o,ic_valid,
 	miss_vadr,miss_asid,miss_v,
 	ic_line_i,wway,wr_ic,read2,
 	dp, dhit_o, dc_line_o, dc_valid, port, port_i
@@ -80,6 +80,7 @@ input wishbone_pkg::wb_tranid_t snoop_tid;
 input invall;
 input invline;
 input Qupls5_pkg::pc_address_ex_t ip;
+output Qupls5_pkg::pc_address_ex_t ip1;
 input cpu_types_pkg::asid_t ip_asid;
 output Qupls5_pkg::pc_address_ex_t ip_o;
 output reg ihit2;
@@ -107,7 +108,6 @@ input port_i;
 
 ICacheLine prev_ic_line_hi_o;
 ICacheLine prev_ic_line_lo_o;
-Qupls5_pkg::pc_address_ex_t ip1;
 Qupls5_pkg::pc_address_ex_t mip;
 reg icache_wre;			// write the even line
 reg icache_wro;			// write the odd line
@@ -172,7 +172,7 @@ if (rst) begin
 	ip1.cap.flags <= 4'h0;
 	ip1.cap.otype <= 24'hffffff;
 	ip1.cap.resv <= 3'b0;
-	ip1.cap.offset <= 64'h100;
+	ip1.cap.address <= 64'h100;
 end
 else begin
 	if (ce)
@@ -189,7 +189,7 @@ if (rst) begin
 	ip_o.cap.flags <= 4'h0;
 	ip_o.cap.otype <= 24'hffffff;
 	ip_o.cap.resv <= 3'b0;
-	ip_o.cap.offset <= 64'h100;
+	ip_o.cap.address <= 64'h100;
 end
 else begin
 	if (ce & ihit1)
@@ -268,7 +268,7 @@ sram_512x256_1rw1r uicme
 	.rce(ce),
 	.wr(icache_wre),
 	.wadr({wway,ic_line_i.vtag[HIBIT:LOBIT]}),
-	.radr({ic_rwaye,ip.cap.offset[HIBIT:LOBIT]+ip.cap.offset[LOBIT-1]}),
+	.radr({ic_rwaye,ip.cap.address[HIBIT:LOBIT]+ip.cap.address[LOBIT-1]}),
 	.i(ic_line_i.data),
 	.o(ic_eline.data),
 	.wo(victim_eline.data)
@@ -282,7 +282,7 @@ sram_512x256_1rw1r uicmo
 	.rce(ce),
 	.wr(icache_wro),
 	.wadr({wway,ic_line_i.vtag[HIBIT:LOBIT]}),
-	.radr({ic_rwayo,ip.cap.offset[HIBIT:LOBIT]}),
+	.radr({ic_rwayo,ip.cap.address[HIBIT:LOBIT]}),
 	.i(ic_line_i.data),
 	.o(ic_oline.data),
 	.wo(victim_oline.data)
@@ -375,7 +375,7 @@ uvc1
 	.snoop_v(snoop_v),
 	.snoop_tid(snoop_tid),
 	.snoop_adr(snoop_adr),
-	.ip(ip.cap.offset),
+	.ip(ip.cap.address),
 	.vce(vce),
 	.vco(vco),
 	.eline_o(victim_cache_eline),
@@ -387,7 +387,7 @@ uvc1
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 always_comb
-	iel = ip1.cap.offset[LOBIT-1];
+	iel = ip1.cap.address[LOBIT-1];
 always_ff @(posedge clk)
 if (rst) begin
 	prev_ic_line_hi_o.data <= {64{NOP}};
@@ -424,7 +424,7 @@ else begin
 	if (ce & ihit1) begin
 `ifndef SYNTHESIS
 		ic_rwayo2 <= ic_rwayo;
-		ip_odd <= ip.cap.offset[HIBIT:LOBIT];
+		ip_odd <= ip.cap.address[HIBIT:LOBIT];
 `endif
 		ic_line_hi_o.v <= 4'hF;
 		ic_line_hi_o.m <= 1'b0;
@@ -442,7 +442,7 @@ else begin
 				else begin
 					ic_line_hi_o.v <= {4{ihit2o}};
 					ic_line_hi_o.m <= 1'b0;
-					ic_line_hi_o.vtag <= {ip1.cap.offset[$bits(cpu_types_pkg::address_t)-1:LOBIT],1'b1,{LOBIT-1{1'b0}}};
+					ic_line_hi_o.vtag <= {ip1.cap.address[$bits(cpu_types_pkg::address_t)-1:LOBIT],1'b1,{LOBIT-1{1'b0}}};
 					ic_line_hi_o.data <= ic_oline.data;
 				end
 				if (vce) begin
@@ -452,7 +452,7 @@ else begin
 				else begin
 					ic_line_lo_o.v <= {4{ihit2e}};
 					ic_line_lo_o.m <= 1'b0;
-					ic_line_lo_o.vtag <= {ip1.cap.offset[$bits(cpu_types_pkg::address_t)-1:LOBIT],1'b0,{LOBIT-1{1'b0}}};
+					ic_line_lo_o.vtag <= {ip1.cap.address[$bits(cpu_types_pkg::address_t)-1:LOBIT],1'b0,{LOBIT-1{1'b0}}};
 					ic_line_lo_o.data <= ic_eline.data;
 				end
 			end
@@ -465,7 +465,7 @@ else begin
 				else begin
 					ic_line_hi_o.v <= {4{ihit2e}};
 					ic_line_hi_o.m <= 1'b0;
-					ic_line_hi_o.vtag <= {ip1.cap.offset[$bits(cpu_types_pkg::address_t)-1:LOBIT]+1'b1,{LOBIT{1'b0}}};
+					ic_line_hi_o.vtag <= {ip1.cap.address[$bits(cpu_types_pkg::address_t)-1:LOBIT]+1'b1,{LOBIT{1'b0}}};
 					ic_line_hi_o.data <= ic_eline.data;
 				end
 				if (vco) begin
@@ -475,7 +475,7 @@ else begin
 				else begin
 					ic_line_lo_o.v <= {4{ihit2o}};
 					ic_line_lo_o.m <= 1'b0;
-					ic_line_lo_o.vtag <= {ip1.cap.offset[$bits(cpu_types_pkg::address_t)-1:LOBIT],1'b1,{LOBIT-1{1'b0}}};
+					ic_line_lo_o.vtag <= {ip1.cap.address[$bits(cpu_types_pkg::address_t)-1:LOBIT],1'b1,{LOBIT-1{1'b0}}};
 					ic_line_lo_o.data <= ic_oline.data;
 				end
 			end
@@ -529,7 +529,7 @@ uictage
 	.padr_i(ic_line_i.ptag),
 	.way(wway),
 	.rclk(clk),
-	.ndx(ip.cap.offset[HIBIT:LOBIT]+ip.cap.offset[LOBIT-1]),	// virtual index (same bits as physical address)
+	.ndx(ip.cap.address[HIBIT:LOBIT]+ip.cap.address[LOBIT-1]),	// virtual index (same bits as physical address)
 	.tag(victage),
 	.sndx(snoop_adr[HIBIT:LOBIT]),
 	.ptag(ptagse)
@@ -552,7 +552,7 @@ uictago
 	.padr_i(ic_line_i.ptag),
 	.way(wway),
 	.rclk(clk),
-	.ndx(ip.cap.offset[HIBIT:LOBIT]),		// virtual index (same bits as physical address)
+	.ndx(ip.cap.address[HIBIT:LOBIT]),		// virtual index (same bits as physical address)
 	.tag(victago),
 	.sndx(snoop_adr[HIBIT:LOBIT]),
 	.ptag(ptagso)
@@ -590,8 +590,8 @@ cache_hit
 uichite
 (
 	.clk(clk),
-	.adr(ip.cap.offset+{ip.cap.offset[LOBIT-1],{LOBIT-1{1'b0}}}),
-	.ndx(ip.cap.offset[HIBIT:LOBIT]+ip.cap.offset[LOBIT-1]),
+	.adr(ip.cap.address+{ip.cap.address[LOBIT-1],{LOBIT-1{1'b0}}}),
+	.ndx(ip.cap.address[HIBIT:LOBIT]+ip.cap.address[LOBIT-1]),
 	.tag(victage),
 	.valid(valide),
 	.hit(ihit1e),
@@ -608,8 +608,8 @@ cache_hit
 uichito
 (
 	.clk(clk),
-	.adr(ip.cap.offset),
-	.ndx(ip.cap.offset[HIBIT:LOBIT]),
+	.adr(ip.cap.address),
+	.ndx(ip.cap.address[HIBIT:LOBIT]),
 	.tag(victago),
 	.valid(valido),
 	.hit(ihit1o),
@@ -725,13 +725,13 @@ else begin
 	read2 <= FALSE;
 	if (!ihit1e & !ihit1o) begin
 		read2 <= TRUE;
-		miss_vadr <= {ip.cap.offset[$bits(cpu_types_pkg::address_t)-1:LOBIT],{LOBIT{1'b0}}};
+		miss_vadr <= {ip.cap.address[$bits(cpu_types_pkg::address_t)-1:LOBIT],{LOBIT{1'b0}}};
 	end
 	else if (!ihit1e)
-		miss_vadr <= {ip.cap.offset[$bits(cpu_types_pkg::address_t)-1:LOBIT]+ip.cap.offset[LOBIT-1],{LOBIT{1'b0}}};
+		miss_vadr <= {ip.cap.address[$bits(cpu_types_pkg::address_t)-1:LOBIT]+ip.cap.address[LOBIT-1],{LOBIT{1'b0}}};
 	else if (!ihit1o) begin
 		read2 <= TRUE;
-		miss_vadr <= {ip.cap.offset[$bits(cpu_types_pkg::address_t)-1:LOBIT],{LOBIT{1'b0}}};
+		miss_vadr <= {ip.cap.address[$bits(cpu_types_pkg::address_t)-1:LOBIT],{LOBIT{1'b0}}};
 	end
 //	else if (!dhit1)
 //		miss_vadr = {dp[$bits(cpu_types_pkg::address_t)-1:LOBIT-1],{LOBIT-1{1'b0}}};

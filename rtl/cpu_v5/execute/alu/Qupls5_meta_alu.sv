@@ -246,22 +246,10 @@ always_comb
 	isflt = ir.opcode==Qupls5_pkg::OP_FLTH||
 		ir.opcode==Qupls5_pkg::OP_FLTS||
 		ir.opcode==Qupls5_pkg::OP_FLTD||
-		ir.opcode==Qupls5_pkg::OP_FLTQ ||
-		ir.opcode==Qupls5_pkg::OP_FLTPH ||
-		ir.opcode==Qupls5_pkg::OP_FLTPS ||
-		ir.opcode==Qupls5_pkg::OP_FLTPD ||
-		ir.opcode==Qupls5_pkg::OP_FLTPQ
+		ir.opcode==Qupls5_pkg::OP_FLTQ
 		;
 always_comb
-	issimd = ir.opcode==Qupls5_pkg::OP_R3BP ||
-		ir.opcode==Qupls5_pkg::OP_R3WP ||
-		ir.opcode==Qupls5_pkg::OP_R3TP ||
-		ir.opcode==Qupls5_pkg::OP_R3OP ||
-		ir.opcode==Qupls5_pkg::OP_FLTPH ||
-		ir.opcode==Qupls5_pkg::OP_FLTPS ||
-		ir.opcode==Qupls5_pkg::OP_FLTPD ||
-		ir.opcode==Qupls5_pkg::OP_FLTPQ
-		;
+	issimd = FALSE;
 reg [WID-1:0] t1;
 reg z1;
 reg [7:0] cptgt1;

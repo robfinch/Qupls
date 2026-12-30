@@ -94,6 +94,8 @@ begin
 		Qupls5_pkg::OP_BCCU:
 			fnHas_Rs2 = 1'b1;
 		// Load / store
+		Qupls5_pkg::OP_RET:
+			fnHas_Rs2 = 1'b1;
 		Qupls5_pkg::OP_LOADN,Qupls5_pkg::OP_LOADZN,Qupls5_pkg::OP_STOREN,
 		Qupls5_pkg::OP_LOAD0,Qupls5_pkg::OP_LOADZ0,Qupls5_pkg::OP_LOAD1,Qupls5_pkg::OP_LOADZ1,
 		Qupls5_pkg::OP_LOAD2,Qupls5_pkg::OP_LOADZ2,Qupls5_pkg::OP_LOAD3,Qupls5_pkg::OP_LOADZ3,
@@ -148,6 +150,7 @@ begin
 			else
 				fnRs2 = {3'b01,ir.Rs2};
 		// Branch
+		Qupls5_pkg::OP_RET,
 		Qupls5_pkg::OP_BCC,
 		Qupls5_pkg::OP_BCCU:
 			fnRs2 = {3'b0,ir.Rs2};

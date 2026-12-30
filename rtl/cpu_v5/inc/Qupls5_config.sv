@@ -217,7 +217,7 @@ localparam SUPPORT_IRQ_POLLING = 1'b0;
 // Setting ROB_ENTRIES below 12 may not work. Setting the number of entries over
 // 63 may require changing the sequence number type. For ideal construction 
 // should be a multiple of the machine width (4).
-localparam ROB_ENTRIES = 16;
+localparam ROB_ENTRIES = 24;
 
 // Number of entries supporting block operate instructions.
 localparam BEB_ENTRIES = 4;

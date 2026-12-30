@@ -55,7 +55,9 @@ always_comb
 		case(instr.func)
 		Qupls5_pkg::CND_EQ:	takb = a[WID-1:0] == b;
 		Qupls5_pkg::CND_NE:	takb = a[WID-1:0] != b;
+		Qupls5_pkg::CND_DNE:	takb = a[WID-1:0] != b;
 		Qupls5_pkg::CND_LT:	takb = a[WID-1:0] < b;
+		Qupls5_pkg::CND_DLT:	takb = a[WID-1:0] < b;
 		Qupls5_pkg::CND_LE:	takb = a[WID-1:0] <= b;
 		Qupls5_pkg::CND_GE: takb = a[WID-1:0] >= b;
 		Qupls5_pkg::CND_GT:	takb = a[WID-1:0] > b;
@@ -74,7 +76,9 @@ always_comb
 		case(instr.func)
 		Qupls5_pkg::CND_EQ:	takb = a[WID-1:0] == b;
 		Qupls5_pkg::CND_NE:	takb = a[WID-1:0] != b;
+		Qupls5_pkg::CND_DNE:	takb = a[WID-1:0] != b;
 		Qupls5_pkg::CND_LT:	takb = $signed(a[WID-1:0]) < $signed(b);
+		Qupls5_pkg::CND_DLT:	takb = $signed(a[WID-1:0]) < $signed(b);
 		Qupls5_pkg::CND_LE:	takb = $signed(a[WID-1:0]) <= $signed(b);
 		Qupls5_pkg::CND_GE: takb = $signed(a[WID-1:0]) >= $signed(b);
 		Qupls5_pkg::CND_GT:	takb = $signed(a[WID-1:0]) > $signed(b);
@@ -89,7 +93,9 @@ always_comb
 		case(instr.func)
 		Qupls5_pkg::CND_EQ:	takb = (ac[WID-1:0] & c) == bc;
 		Qupls5_pkg::CND_NE:	takb = (ac[WID-1:0] & c) != bc;
+		Qupls5_pkg::CND_DNE:	takb = (ac[WID-1:0] & c) != bc;
 		Qupls5_pkg::CND_LT:	takb = $signed(ac[WID-1:0]) < $signed(bc);
+		Qupls5_pkg::CND_DLT:	takb = $signed(ac[WID-1:0]) < $signed(bc);
 		Qupls5_pkg::CND_LE:	takb = $signed(ac[WID-1:0]) <= $signed(bc);
 		Qupls5_pkg::CND_GE: takb = $signed(ac[WID-1:0]) >= $signed(bc);
 		Qupls5_pkg::CND_GT:	takb = $signed(ac[WID-1:0]) > $signed(bc);

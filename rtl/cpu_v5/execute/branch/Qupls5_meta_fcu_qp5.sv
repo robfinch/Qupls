@@ -55,7 +55,7 @@ output cpu_types_pkg::value_t res;
 output reg [8:0] we_o;
 
 reg [WID-1+8:0] a;
-reg [WID-1:0] b;
+reg [WID-1:0] b,bi;
 reg [WID-1:0] c;
 reg [WID-1:0] d;
 reg [WID-1:0] i;
@@ -70,13 +70,14 @@ reg [63:0] smij_tgt;
 always_comb ir = rse_i.uop;
 always_comb a = {rse_i.arg[0].flags,rse_i.arg[0].val};
 always_comb b = rse_i.arg[1].val;
+always_comb bi = rse_i.arg[1].val|rse_i.argI;
 always_comb c = rse_i.arg[2].val;
 always_comb d = rse_i.arg[4].val;
 always_comb c_flags = rse_i.arg[2].flags;
 always_comb d_flags = rse_i.arg[4].flags;
 always_comb t = rse_i.arg[3].val;
 always_comb i = rse_i.argI;
-always_comb pc = rse_i.pc.cap.offset;
+always_comb pc = rse_i.pc.cap.address;
 always_comb ch = cpu_types_pkg::capability_high64_t'(c);
 always_comb dh = cpu_types_pkg::capability_high64_t'(d);
 
@@ -84,7 +85,7 @@ always_comb begin
 	smij_index = rse_i.uop.imm[5:0] * {4'd1 + rse_i.uop.imm[8:6]} + 10'd3;
 	smij_index[1:0] = 2'b00;
 end
-always_comb begin smij_tgt = rse_i.pc.cap.offset + smij_index - rse_i.pc.cap.base; end
+always_comb begin smij_tgt = rse_i.pc.cap.address + smij_index; end
 
 Qupls5_meta_branch_eval_qp5 ube1
 (
@@ -100,13 +101,13 @@ Qupls5_meta_branch_eval_qp5 ube1
 
 always_ff @(posedge clk)
 	case(1'b1)
-	rse_i.bsr:	res <= rse_i.pc.cap.offset + 4'd4;
-	rse_i.jsr:	res <= rse_i.pc.cap.offset + 4'd4;
-	rse_i.cjb:	res <= rse_i.pc.cap.offset + 4'd4;
+	rse_i.bsr:	res <= rse_i.uop.ip + 4'd4;
+	rse_i.jsr:	res <= rse_i.uop.ip + 4'd4;
+	rse_i.cjb:	res <= rse_i.uop.ip + 4'd4;
 	rse_i.smij:	res <= smij_tgt + 4'd4;
 	rse_i.ibcc:	res <= a + 2'd1;		// destination register is Rs1
 	rse_i.dbcc:	res <= a - 2'd1;		// destination register is Rs1
-	rse_i.ret:	res <= t + i;			// destination is Rd	(SP)
+	rse_i.ret:	res <= a + bi;			// destination is Rd	(SP)
 	default:	res <= value_zero;
 	endcase
 

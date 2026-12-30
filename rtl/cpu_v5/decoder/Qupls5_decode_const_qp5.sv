@@ -486,7 +486,12 @@ begin
 			has_imma = TRUE;
 			imma = ins.imm;
 		end
-		
+	Qupls5_pkg::OP_RET:
+		begin
+			has_immb = ins.ms[0];
+			immb = ins.imm;
+		end
+
 	Qupls5_pkg::OP_CAP:
 	   case(ins.func)
 	   Qupls5_pkg::CAP_RET:

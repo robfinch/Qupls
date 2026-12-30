@@ -78,12 +78,12 @@ always_comb
 begin
 //	disp = {{38{instr.ins.immHi[3]}},instr.ins.immHi,instr.ins.immLo};
 //	misspc.bno_f = 6'd1;
-    pc = rse.pc;
-    argA = rse.arg[0].val;
-    argB = rse.arg[1].val;
-    argC = rse.arg[2].val;
-    argI = rse.argI;
-    capa = rse.cap_arg.val;
+  pc = rse.pc;
+  argA = rse.arg[0].val;
+  argB = rse.arg[1].val;
+  argC = rse.arg[2].val;
+  argI = rse.argI;
+  capa = rse.cap_arg.val;
 	dstpc = pc;					// copy bno fields
 	icdp_chk = FALSE;
 	icdp = 64'hFFFFFFFFFFFFFB80;
@@ -99,40 +99,40 @@ begin
 		else
 		*/
 		begin
-			dstpc.cap.offset = pc.cap.offset + ir.imm;
+			dstpc.cap.address = pc.cap.address + ir.imm;
 			dstpc.stream = rse.pc.stream;
 		end
 	// Note: zero has already been appended to the imm constant for branches by
 	// the raw micro-op translation code.
 	rse.mbcc:
 		if (ir.ms[2]) begin
-			dstpc.cap.offset = argC;
+			dstpc.cap.address = pc.cap.address + ir.imm;
 			dstpc.stream = rse.pc.stream;
 		end
 		else begin
-			dstpc.cap.offset = pc.cap.offset + ir.imm;
+			dstpc.cap.address = argC;
 			dstpc.stream = rse.pc.stream;
 		end
 
 	rse.bcc:
 		if (ir.ms[2]) begin
-			dstpc.cap.offset = argC;
+			dstpc.cap.address = pc.cap.address + ir.imm;
 			dstpc.stream = rse.pc.stream;
 		end
 		else begin
-			dstpc.cap.offset = pc.cap.offset + ir.imm;
+			dstpc.cap.address = argC;
 			dstpc.stream = rse.pc.stream;
 		end
 	rse.bsr,
 	rse.bra:
 		begin
-			dstpc.cap.offset = pc.cap.offset + ir.imm;
+			dstpc.cap.address = pc.cap.address + ir.imm;
 			dstpc.stream = rse.pc.stream;
 		end
 	rse.jsr,
 	rse.jmp:
 		begin
-			dstpc.cap.offset = ir.imm - rse.pc.cap.base;
+			dstpc.cap.address = ir.imm - rse.pc.cap.base;
 			dstpc.stream = rse.pc.stream;
 		end
 	rse.smij:
@@ -140,33 +140,33 @@ begin
 			icdp_chk = TRUE;
 			if (rse.uop.aa)
 				case(rse.uop.imm[8:6])
-				3'd0:	dstpc.cap.offset = {smij_vec[ 7:0],2'b00};
-				3'd1:	dstpc.cap.offset = {smij_vec[15:0],2'b00};
-				3'd2:	dstpc.cap.offset = {smij_vec[23:0],2'b00};
-				3'd3:	dstpc.cap.offset = {smij_vec[31:0],2'b00};
-				3'd4:	dstpc.cap.offset = {smij_vec[39:0],2'b00};
-				3'd5:	dstpc.cap.offset = {smij_vec[47:0],2'b00};
-				3'd6:	dstpc.cap.offset = {smij_vec[55:0],2'b00};
-				3'd7:	dstpc.cap.offset = {smij_vec[63:0],2'b00};
+				3'd0:	dstpc.cap.address = {smij_vec[ 7:0],2'b00};
+				3'd1:	dstpc.cap.address = {smij_vec[15:0],2'b00};
+				3'd2:	dstpc.cap.address = {smij_vec[23:0],2'b00};
+				3'd3:	dstpc.cap.address = {smij_vec[31:0],2'b00};
+				3'd4:	dstpc.cap.address = {smij_vec[39:0],2'b00};
+				3'd5:	dstpc.cap.address = {smij_vec[47:0],2'b00};
+				3'd6:	dstpc.cap.address = {smij_vec[55:0],2'b00};
+				3'd7:	dstpc.cap.address = {smij_vec[63:0],2'b00};
 				endcase
 			else
 				case(rse.uop.imm[8:6])
-				3'd0:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{54{smij_vec[7]}},smij_vec[ 7:0],2'b00};
-				3'd1:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{46{smij_vec[15]}},smij_vec[15:0],2'b00};
-				3'd2:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{38{smij_vec[23]}},smij_vec[23:0],2'b00};
-				3'd3:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{30{smij_vec[31]}},smij_vec[31:0],2'b00};
-				3'd4:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{22{smij_vec[39]}},smij_vec[39:0],2'b00};
-				3'd5:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{14{smij_vec[47]}},smij_vec[47:0],2'b00};
-				3'd6:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {{6{smij_vec[55]}},smij_vec[55:0],2'b00};
-				3'd7:	dstpc.cap.offset = fnUcGetAddress(rse.pc.cap) + {smij_vec[63:0],2'b00};
+				3'd0:	dstpc.cap.address = rse.pc.cap.address + {{54{smij_vec[7]}},smij_vec[ 7:0],2'b00};
+				3'd1:	dstpc.cap.address = rse.pc.cap.address + {{46{smij_vec[15]}},smij_vec[15:0],2'b00};
+				3'd2:	dstpc.cap.address = rse.pc.cap.address + {{38{smij_vec[23]}},smij_vec[23:0],2'b00};
+				3'd3:	dstpc.cap.address = rse.pc.cap.address + {{30{smij_vec[31]}},smij_vec[31:0],2'b00};
+				3'd4:	dstpc.cap.address = rse.pc.cap.address + {{22{smij_vec[39]}},smij_vec[39:0],2'b00};
+				3'd5:	dstpc.cap.address = rse.pc.cap.address + {{14{smij_vec[47]}},smij_vec[47:0],2'b00};
+				3'd6:	dstpc.cap.address = rse.pc.cap.address + {{6{smij_vec[55]}},smij_vec[55:0],2'b00};
+				3'd7:	dstpc.cap.address = rse.pc.cap.address + {smij_vec[63:0],2'b00};
 				endcase
-			dstpc.cap.offset = dstpc.cap.offset - rse.pc.cap.base;
+			dstpc.cap.address = dstpc.cap.address;
 			dstpc.stream = rse.pc.stream;
-			icdp = fnUcGetAddress(rse.pc.cap);
+			icdp = rse.pc.cap.address;
 		end
 	rse.cjsr:
 		begin
-			dstpc.cap.offset = ir.imm - rse.pc.cap.base;
+			dstpc.cap.address = ir.imm;
 			dstpc.stream = rse.pc.stream;
 		end
 
@@ -193,22 +193,22 @@ begin
 	// Must be tested before Ret
 	rse.eret:
 		begin
-			dstpc.cap.offset = (ir[28:17]==12'd3 ? pc_stack[1].cap.offset : pc_stack[0].cap.offset) + (ir[10:7] * 3'd4);
+			dstpc.cap.address = (ir[28:17]==12'd3 ? pc_stack[1].cap.address : pc_stack[0].cap.address) + (ir[10:7] * 3'd4);
 			dstpc.stream = rse.pc.stream;
 		end
 	rse.ret:
 		begin
-			dstpc.cap.offset = argA;
+			dstpc.cap.address = argA;
 			dstpc.stream = rse.pc.stream;
 		end
 	rse.cret:
 		begin
-			dstpc.cap.offset = capa.offset;
+			dstpc.cap.address = capa.address;
 			dstpc.stream = rse.pc.stream;
 		end
 	default:
 		begin
-			dstpc.cap.offset = Qupls5_pkg::RSTPC;
+			dstpc.cap.address = Qupls5_pkg::RSTPC;
 			dstpc.stream = 5'd1;
 		end
 	endcase
@@ -218,12 +218,12 @@ always_ff @(posedge clk)
 if (rst) begin
 	live_stream <= 7'd1;
 	misspc <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
-	misspc.cap.offset <= Qupls5_pkg::RSTPC;
+	misspc.cap.address <= Qupls5_pkg::RSTPC;
 	misspc.stream <= 7'd1;
 end
 else begin
 	misspc <= {$bits(Qupls5_pkg::pc_address_ex_t){1'b0}};
-	misspc.cap.offset <= Qupls5_pkg::RSTPC;
+	misspc.cap.address <= Qupls5_pkg::RSTPC;
 	misspc.stream <= 7'd1;
 //	if (clr_live_stream)
 //		live_stream <= 7'd0;
@@ -249,7 +249,7 @@ else begin
 			// Transition the current PC from unknown to live.
 			2'b00,2'b11:
 				begin
-					misspc <= pc;
+					misspc <= current_pc.cap.address;
 					live_stream <= current_pc.stream;
 				end
 			// Predicted as not taken, but resolved as taken:
@@ -268,13 +268,13 @@ else begin
 			2'b10:
 				begin
 					misspc <= dstpc;
-					misspc.cap.offset <= pc.cap.offset + 4'd4;
+					misspc.cap.address <= pc.cap.address + 4'd4;
 					live_stream <= dstpc.stream;
 				end
 			endcase
 //			misspc = bt ? pc + 4'd5 : pc + {{47{instr[39]}},instr[39:25],instr[12:11]};
 		end
-	// Unconditional branches will always allocate a new stream.
+	// Unconditional branches will never allocate a new stream.
 	default:
 		begin
 			misspc <= dstpc;

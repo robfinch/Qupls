@@ -240,7 +240,7 @@ begin
 	rse[kk].om = rob[nn].om;
 	rse[kk].rm = rob[nn].rm;
 	rse[kk].pc = pgh[mm].ip;
-	rse[kk].pc.cap.offset = rob[nn].op.uop.ip - pgh[mm].ip.cap.base;
+	rse[kk].pc.cap.address = rob[nn].op.uop.ip;
 	rse[kk].prc = rob[nn].op.decbus.prc;
 	rse[kk].cndx = pgh[mm].cndx;
 	rse[kk].rndx = nn;
@@ -260,8 +260,10 @@ begin
 	rse[kk].vlsndx = rob[nn].op.decbus.vload_ndx|rob[nn].op.decbus.vstore_ndx;
 	rse[kk].mem = rob[nn].op.decbus.mem;
 	// branch specific
-	rse[kk].bt = rob[nn].bt;
+	rse[kk].bt = rob[nn].op.bt;
 	rse[kk].bcc = rob[nn].op.decbus.br;
+	rse[kk].ibcc = rob[nn].op.decbus.ibr;
+	rse[kk].dbcc = rob[nn].op.decbus.dbr;
 //s	rse[kk].bcc_reg = rob[nn].op.decbus.br & rob[nn].op.decbus.br_reg;
 	rse[kk].mbcc = rob[nn].op.decbus.br & rob[nn].op.uop.opcode==Qupls5_pkg::OP_MBCC;
 	rse[kk].cjb = rob[nn].op.decbus.cjb;

@@ -94,7 +94,7 @@ end
 always_comb 
 begin
 	pc1_f = pc0_f;
-	pc1_f.cap.offset = pc0_f.cap.offset + 6'd4;
+	pc1_f.cap.address = pc0_f.cap.address + 6'd4;
 end
 
 always_ff @(posedge clk)
@@ -108,19 +108,19 @@ end
 always_ff @(posedge clk)
 if (rst) begin
 	pc1_fet <= Qupls5_pkg::fnRstIP();
-	pc1_fet.cap.offset <= Qupls5_pkg::RSTPC + 6'd4;
+	pc1_fet.cap.address <= Qupls5_pkg::RSTPC + 6'd4;
 end
 else begin
 	if (en) begin
 		pc1_fet <= pc_i;
-		pc1_fet.cap.offset <= pc1_f.cap.offset;
+		pc1_fet.cap.address <= pc1_f.cap.address;
 	end
 end
 
 always_ff @(posedge clk)
 if (rst) begin
 	misspc_fet <= Qupls5_pkg::fnRstIP();
-	misspc_fet.cap.offset <= Qupls5_pkg::RSTPC;
+	misspc_fet.cap.address <= Qupls5_pkg::RSTPC;
 end
 else begin
 	if (en)

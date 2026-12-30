@@ -262,7 +262,7 @@ Qupls5_meta_alu #(.PIPE(PIPE)) umalu1
 	.rse_i(rse_o),
 	.rse_o(),
 	.lane(rse_o.uop.num),
-	.cptgt(8'h00),
+	.cptgt({8{rse_o.cpytgt}}),
 	.z(1'b0),
 	.stomp(stomp),
 	.qres(),
@@ -587,20 +587,20 @@ begin
 					end
 				endcase
 			end
-		Qupls5_pkg::OP_LDB,
-		Qupls5_pkg::OP_LDBU,
-		Qupls5_pkg::OP_LDW,
-		Qupls5_pkg::OP_LDWU,
-		Qupls5_pkg::OP_LDT,
-		Qupls5_pkg::OP_LDTU,
+		Qupls5_pkg::OP_LOAD0,
+		Qupls5_pkg::OP_LOAD0U,
+		Qupls5_pkg::OP_LOAD1,
+		Qupls5_pkg::OP_LOAD1U,
+		Qupls5_pkg::OP_LOAD2,
+		Qupls5_pkg::OP_LOAD2U,
 		Qupls5_pkg::OP_LDO:
 			begin
 				o1 = mem_res_i;
 				done64 = mem_done_i;
 			end
-		Qupls5_pkg::OP_STB,
-		Qupls5_pkg::OP_STW,
-		Qupls5_pkg::OP_STT,
+		Qupls5_pkg::OP_STORE0,
+		Qupls5_pkg::OP_STORE1,
+		Qupls5_pkg::OP_STORE2,
 		Qupls5_pkg::OP_STO:
 			begin
 				o1 = value_zero;

@@ -527,17 +527,17 @@ end
 else begin
 	if (p_override) begin
 		seek[pr_dec[override_pos].uop.stream.thread] <= TRUE;
-		seek_address[pr_dec[override_pos].uop.stream.thread].cap.offset <= new_address_o;
+		seek_address[pr_dec[override_pos].uop.stream.thread].cap.address <= new_address_o;
 		seek_address[pr_dec[override_pos].uop.stream.thread].stream <= pr_dec[override_pos].uop.stream;
 	end
-	if (pr_dec[0].uop.ip==seek_address[pr_dec[0].uop.stream.thread].cap.offset &&
+	if (pr_dec[0].uop.ip==seek_address[pr_dec[0].uop.stream.thread].cap.address &&
 		pr_dec[0].uop.stream==seek_address[pr_dec[0].uop.stream.thread].stream) begin
 		seek[pr_dec[0].uop.stream.thread] <= FALSE;
 	end
 end
 
 always_comb
-	seeking = seek && (pr_dec[0].uop.ip!=seek_address[pr_dec[0].uop.stream.thread].cap.offset ||
+	seeking = seek && (pr_dec[0].uop.ip!=seek_address[pr_dec[0].uop.stream.thread].cap.address ||
 	   pr_dec[0].uop.stream!=seek_address[pr_dec[0].uop.stream.thread].stream);
 
 // Set the pipeline register.

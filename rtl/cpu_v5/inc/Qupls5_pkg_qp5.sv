@@ -622,10 +622,7 @@ typedef enum logic [6:0] {
 	
 	OP_CHK = 7'd47,
 
-	OP_FLTPH = 7'd48,
-	OP_FLTPS = 7'd49,
-	OP_FLTPD = 7'd50,
-	OP_FLTPQ = 7'd51,
+	OP_RET = 7'd48,
 
 	OP_VSFLTH = 7'd52,
 	OP_VSFLTS = 7'd53,
@@ -912,6 +909,8 @@ typedef enum logic [3:0] {
 	CND_AND = 4'd9,
 	CND_NOR = 4'd10,
 	CND_OR = 4'd11,
+	CND_DLT = 4'd12,
+	CND_DNE = 4'd13,
 	CND_BOI = 4'd15
 } cnd_e;
 
@@ -931,10 +930,11 @@ typedef enum logic [6:0] {
 
 typedef enum logic [6:0] {
 	CAP_RET = 7'd0,
-    CAP_CRET = 7'd1,
+  CAP_CRET = 7'd1,
 	CAP_SWAP = 7'd2,
 	CAP_CHKINVOKE = 7'd4,
 	CAP_CHKBOUNDS = 7'd6,
+	CAP_RET8 = 7'd8,
 	CAP_INCOFFSETI = 7'd11,
 	CAP_INVOKE = 7'd12,
 	CAP_DECOMP64 = 7'd16,
@@ -2092,7 +2092,7 @@ begin
 	fnRstIP.cap.otype = 24'hffffff;
 	fnRstIP.cap.top = 65'h10000000000000000;
 	fnRstIP.cap.base = 64'd0;
-	fnRstIP.cap.offset = 64'(Qupls5_pkg::RSTPC);
+	fnRstIP.cap.address = 64'(Qupls5_pkg::RSTPC);
 	fnRstIP.stream.stream = 5'd1;
 	fnRstIP.stream.thread = 3'd0;
 end
@@ -2596,10 +2596,10 @@ begin
 	bsr = fnDecBsr(pr.op);
 	bcc = fnIsBranch(pr.op.uop);
 	case(1'b1)
-	jsr:	fnDecDest.cap.offset = {{29{pr.op.uop.imm[34]}},pr.op.uop.imm,1'b0};
-	bsr: 	fnDecDest.cap.offset = pc.cap.offset + {{29{pr.op.uop.imm[34]}},pr.op.uop.imm,1'b0};
-	bcc:	fnDecDest.cap.offset = pc.cap.offset + {{44{pr.op.uop.imm[19]}},pr.op.uop.imm,1'b0};
-	default:	fnDecDest.cap.offset = Qupls5_pkg::RSTPC;
+	jsr:	fnDecDest.cap.address = {{29{pr.op.uop.imm[34]}},pr.op.uop.imm,1'b0};
+	bsr: 	fnDecDest.cap.address = pc.cap.address + {{29{pr.op.uop.imm[34]}},pr.op.uop.imm,1'b0};
+	bcc:	fnDecDest.cap.address = pc.cap.address + {{44{pr.op.uop.imm[19]}},pr.op.uop.imm,1'b0};
+	default:	fnDecDest.cap.address = Qupls5_pkg::RSTPC;
 	endcase
 end
 endfunction
@@ -3369,6 +3369,17 @@ begin
 			fnMapRawToUop.dst = raw[31];
 			fnMapRawToUop.aa = raw[30];
 		end
+  Qupls5_pkg::OP_RET:
+    begin
+      fnMapRawToUop.Rd = raw[11:7];
+      fnMapRawToUop.Rs1 = 8'd32;		// Link register
+      fnMapRawToUop.Rs2 = raw[11:7];
+      fnMapRawToUop.Rs3 = raw[26:22];
+      fnMapRawToUop.imm = {raw[31:25],raw[21:12]};
+      fnMapRawToUop.prc = 2'd3;
+      fnMapRawToUop.src = 7'b0001011;
+      fnMapRawToUop.dst = 1'b0;
+    end
 // Source bits
 // +---+---+---+---+---+---+---+
 // | 6 | 5 | 4 | 3 | 2 | 1 | 0 |
@@ -3410,17 +3421,21 @@ begin
 			fnMapRawToUop.lead = 1'b1;
 			fnMapRawToUop.last = 1'b1;
 			case(raw[31:25])	// func code
-            Qupls5_pkg::CAP_RET:
-                begin
-                    fnMapRawToUop.Rd = raw[11:7];
-                    fnMapRawToUop.Rs1 = raw[16:12];
-                    fnMapRawToUop.imm = {{54{raw[31]}},raw[31:22],3'b0};
-                    fnMapRawToUop.prc = 2'd3;
-                    fnMapRawToUop.src = 7'b0001001;
-                    fnMapRawToUop.dst = ~&raw[12:7];
-                end
-            CAP_ANDPERM:
-                begin
+			/*
+      Qupls5_pkg::CAP_RET:
+        begin
+          fnMapRawToUop.Rd = raw[11:7];
+          fnMapRawToUop.Rs1 = 8'd32;		// Link register
+          fnMapRawToUop.Rs2 = raw[21:17];
+          fnMapRawToUop.Rs3 = raw[26:22];
+          fnMapRawToUop.imm = {{54{raw[31]}},raw[31:22],3'b0};
+          fnMapRawToUop.prc = 2'd3;
+          fnMapRawToUop.src = 7'b0001011;
+          fnMapRawToUop.dst = ~&raw[12:7];
+        end
+      */
+      CAP_ANDPERM:
+        begin
 					fnMapRawToUop.Rd = raw[11:7];
 					fnMapRawToUop.Rs1 = raw[16:12];
 					fnMapRawToUop.Rs2 = raw[21:17];

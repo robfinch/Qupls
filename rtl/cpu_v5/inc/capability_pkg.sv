@@ -46,7 +46,7 @@ typedef struct packed
 	logic [2:0] resv;
 	logic [64:0] top;
 	logic [63:0] base;
-	logic [63:0] offset;
+	logic [63:0] address;
 } uc64_capability_t;
 
 
@@ -88,7 +88,14 @@ endfunction
 function [63:0] fnUcGetAddress;
 input uc64_capability_t cap;
 begin
-	fnUcGetAddress = cap.offset + cap.base;
+	fnUcGetAddress = cap.address;
+end
+endfunction
+
+function [63:0] fnUcGetOffset;
+input uc64_capability_t cap;
+begin
+	fnUcGetOffset = cap.address - cap.base;
 end
 endfunction
 

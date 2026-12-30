@@ -59,7 +59,7 @@ always_ff @(posedge clk)
 if (rst)
 	next_act_stream <= 5'd1;
 else begin
-	next_act_stream = {$bits(pc_stream_t){1'b0}};
+	next_act_stream <= act_stream;//{$bits(pc_stream_t){1'b0}};
 	thrd = 0;
 	for (n2 = 0; n2 < Qupls5_pkg::XSTREAMS*Qupls5_pkg::THREADS; n2 = n2 + 1) begin
 		thrd = n2 >> $clog2(Qupls5_pkg::XSTREAMS);
@@ -68,16 +68,16 @@ else begin
 		// fetch buffer instead of the cache.
 		if (buffered_streams[n2] && strm_bitmap[n2]) begin
 			if (lfsro[7:0] < thread_probability[thrd] >> 3)
-				next_act_stream = cpu_types_pkg::pc_stream_t'(n2);
+				next_act_stream <= cpu_types_pkg::pc_stream_t'(n2);
 			// Choose the primary stream of the thread according to probability,
 			// this will override the selection of the alternate path.
 			if (pcs[n2].stream==n2 &&	(lfsro[7:0] < thread_probability[thrd]))
-				next_act_stream = cpu_types_pkg::pc_stream_t'(n2);
+				next_act_stream <= cpu_types_pkg::pc_stream_t'(n2);
 		end
 	end
 	// If nothing got choosen, keep with the same stream.
 	if (next_act_stream.stream==5'd0)
-		next_act_stream = act_stream;
+		next_act_stream <= act_stream;
 end
 
 endmodule

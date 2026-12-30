@@ -38,14 +38,13 @@
 import cpu_types_pkg::*;
 import Qupls5_pkg::*;
 
-module Qupls5_btb_stream_bitmap(rst, clk, clk_en, ffz0, act_stream, free_stream,
+module Qupls5_btb_stream_bitmap(rst, clk, en, act_stream, free_stream,
 	alloc_stream, new_stream, dep_stream, strm_bitmap, next_strm_bitmap);
 parameter THREADS = Qupls5_pkg::THREADS;
 parameter XSTREAMS = Qupls5_pkg::XSTREAMS;
 input rst;
 input clk;
-input clk_en;
-input [6:0] ffz0;
+input en;
 input cpu_types_pkg::pc_stream_t act_stream;
 input alloc_stream;
 input [XSTREAMS*THREADS-1:0] free_stream;
@@ -56,15 +55,55 @@ output reg [XSTREAMS*THREADS-1:0] next_strm_bitmap;
 
 integer n3,n4,n6;
 
+// Least significant stream is always dead and cannot be allocated.
+wire [5:0] ffz [0:3];
+generate begin : gFFZ
+	if (XSTREAMS==32) begin
+wire [5:0] ffz0a,ffz1a,ffz2a,ffz3a,ffz4a;
+ffz48 uffz0 (.i({16'hFFFF,strm_bitmap[ 31: 1],1'b1}), .o(ffz0a));
+if (THREADS > 1) ffz48 uffz1 (.i({16'hFFFF,strm_bitmap[ 63:33],1'b1}), .o(ffz1a));
+if (THREADS > 2) ffz48 uffz2 (.i({16'hFFFF,strm_bitmap[ 95:65],1'b1}), .o(ffz2a));
+if (THREADS > 3) ffz48 uffz3 (.i({16'hFFFF,strm_bitmap[127:97],1'b1}), .o(ffz3a));
+assign ffz[0] = ffz0a[4:0];
+assign ffz[1] = ffz1a[4:0];
+assign ffz[2] = ffz2a[4:0];
+assign ffz[3] = ffz3a[4:0];
+end
+else if (XSTREAMS==16) begin
+wire [4:0] ffz0a,ffz1a,ffz2a,ffz3a,ffz4a;
+ffz24 uffz0 (.i({8'hFF,strm_bitmap[ 15: 1],1'b1}), .o(ffz0a));
+if (THREADS > 1) ffz24 uffz1 (.i({8'hFF,strm_bitmap[ 31:17],1'b1}), .o(ffz1a));
+if (THREADS > 2) ffz24 uffz2 (.i({8'hFF,strm_bitmap[ 47:33],1'b1}), .o(ffz2a));
+if (THREADS > 3) ffz24 uffz3 (.i({8'hFF,strm_bitmap[ 63:49],1'b1}), .o(ffz3a));
+assign ffz[0] = ffz0a[3:0];
+assign ffz[1] = ffz1a[3:0];
+assign ffz[2] = ffz2a[3:0];
+assign ffz[3] = ffz3a[3:0];
+end
+else if (XSTREAMS==8) begin
+wire [3:0] ffz0a,ffz1a,ffz2a,ffz3a,ffz4a;
+ffz12 uffz0 (.i({4'hF,strm_bitmap[ 7: 1],1'b1}), .o(ffz0a));
+if (THREADS > 1) ffz12 uffz1 (.i({4'hF,strm_bitmap[ 15:9],1'b1}), .o(ffz1a));
+if (THREADS > 2) ffz12 uffz2 (.i({4'hF,strm_bitmap[ 23:17],1'b1}), .o(ffz2a));
+if (THREADS > 3) ffz12 uffz3 (.i({4'hF,strm_bitmap[ 31:25],1'b1}), .o(ffz3a));
+assign ffz[0] = ffz0a[2:0];
+assign ffz[1] = ffz1a[2:0];
+assign ffz[2] = ffz2a[2:0];
+assign ffz[3] = ffz3a[2:0];
+end
+end
+endgenerate
+
 generate begin : gStrmBitmap
 
-always_ff @(posedge clk)
-	if (rst)
-		next_strm_bitmap <= {XSTREAMS*THREADS{1'b0}};
-	else begin
-		next_strm_bitmap <= strm_bitmap;
+always_comb
+	begin
+		next_strm_bitmap = strm_bitmap;
 		for (n4 = 0; n4 < THREADS; n4 = n4 + 1)
-			next_strm_bitmap[XSTREAMS*n4] <= 1'b1;
+			next_strm_bitmap[XSTREAMS*n4] = 1'b1;
+		next_strm_bitmap = (next_strm_bitmap & ~free_stream);
+		for (n4 = 0; n4 < THREADS; n4 = n4 + 1)
+			next_strm_bitmap = next_strm_bitmap | ({64'd0,en & alloc_stream} << ffz[n4]);
 	end
 
 always_ff @(posedge clk)
@@ -76,14 +115,14 @@ always_ff @(posedge clk)
 		if (THREADS>3) strm_bitmap[XSTREAMS*3+1:XSTREAMS*3] <= 2'h3;
 	end
 	else
-		strm_bitmap <= next_strm_bitmap & ~free_stream;
+		strm_bitmap <= next_strm_bitmap;
 
 always_ff @(posedge clk)
 	if (rst)
 		new_stream <= 5'd1;
 	else begin
-		if (clk_en & alloc_stream)
-			new_stream[act_stream.thread] <= ffz0;
+		if (en & alloc_stream)
+			new_stream[act_stream.thread] <= ffz[act_stream.thread];
 	end
 
 // The dependent stream array must be reset to zeros on a reset for proper
@@ -94,14 +133,14 @@ if (rst) begin
 		dep_stream[n3] <= {$bits(Qupls5_pkg::dep_stream_t){1'b0}};
 end
 else begin
-	if (clk_en) begin
+	if (en) begin
 		if (alloc_stream) begin
 			// The active stream has a new dependency.
-			dep_stream[act_stream.stream].deps[ffz0] <= 1'b1;
+			dep_stream[act_stream.stream].deps[ffz[act_stream.thread]] <= 1'b1;
 			// new stream inherits all dependencies of the current one.
-			dep_stream[ffz0].deps <= dep_stream[act_stream.stream].deps;
-			dep_stream[ffz0].deps[ffz0] <= 1'b1;
-			dep_stream[ffz0].parent <= act_stream.stream;
+			dep_stream[ffz[act_stream.thread]].deps <= dep_stream[act_stream.stream].deps;
+			dep_stream[ffz[act_stream.thread]].deps[ffz[act_stream.thread]] <= 1'b1;
+			dep_stream[ffz[act_stream.thread]].parent <= act_stream.stream;
 		end
 		foreach (dep_stream[n3]) begin
 			for (n6 = 0; n6 < THREADS; n6 = n6 + 1)

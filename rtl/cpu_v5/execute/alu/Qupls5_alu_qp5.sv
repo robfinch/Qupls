@@ -2031,7 +2031,7 @@ begin
 			if (Ra==7'd0)
 				bus = i + (b << ir.sc);
 			else
-				bus = capa.base+capa.offset + i + (b << ir.sc);
+				bus = capa.base+capa.address + i + (b << ir.sc);
 			did_op = TRUE;
 			flags_o.inx = FALSE;
 			flags_o.unf = FALSE;
@@ -2175,12 +2175,12 @@ begin
 				end
 			Qupls5_pkg::CAP_GETOFFSET:
 				begin
-					bus = capa.offset;
+					bus = capa.address;
 					did_op = TRUE;
 				end
 			Qupls5_pkg::CAP_GETADDR:
 				begin
-					bus = capa.offset + capa.base;
+					bus = capa.address;
 					did_op = TRUE;
 				end
 			Qupls5_pkg::CAP_GETPERMS:
@@ -2229,9 +2229,9 @@ else
 	case(WID)
 	8: o <= bus;
 	16:	o <= bus;
-	32:	o <= bus;//bus_nan ? bus | (fnBitRev({64'd0,pc.cap.offset}) >> 6'd48) : bus;
-	64:	o <= bus;//bus_nan ? bus | (fnBitRev({64'd0,pc.cap.offset}) >> 6'd20) : bus;
-	128:	o <= bus;//bus_nan ? bus | fnBitRev({64'd0,pc.cap.offset}) : bus;
+	32:	o <= bus;//bus_nan ? bus | (fnBitRev({64'd0,pc.cap.address}) >> 6'd48) : bus;
+	64:	o <= bus;//bus_nan ? bus | (fnBitRev({64'd0,pc.cap.address}) >> 6'd20) : bus;
+	128:	o <= bus;//bus_nan ? bus | fnBitRev({64'd0,pc.cap.address}) : bus;
 	default:	o <= zero;
 	endcase
 

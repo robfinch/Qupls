@@ -909,7 +909,7 @@ reg [4:0] vl;
 Qupls5_pkg::pc_address_ex_t [4:0] kernel_vectors;
 Qupls5_pkg::pc_address_ex_t [4:0] syscall_vectors;
 pc_address_t active_irq_vector;
-assign active_irq_vector = pc_address_t'(kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}].cap.offset);
+assign active_irq_vector = pc_address_t'(kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}].cap.address);
 
 reg [31:0] carry_mod, csr_carry_mod, exc_ret_carry_mod, icarry_mod;
 wire [6:0] carry_reg = 7'd92|carry_mod[25:24];
@@ -1230,9 +1230,9 @@ wire do_commit;
 always_comb
 	nmi = irq_i==6'd63;
 always_comb
-	irq_addr = irq ? pc_address_t'(ivect_i[63:0])  : kernel_vectors[cr0.dbg ? 4 : Qupls5_pkg::fnNextOm(cr0.om)].cap.offset;
+	irq_addr = irq ? pc_address_t'(ivect_i[63:0])  : kernel_vectors[cr0.dbg ? 4 : Qupls5_pkg::fnNextOm(cr0.om)].cap.address;
 always_comb
-	nmi_addr = pc_address_t'(kernel_vectors[cr0.dbg ? 4 : Qupls5_pkg::fnNextOm(cr0.om)].cap.offset);
+	nmi_addr = pc_address_t'(kernel_vectors[cr0.dbg ? 4 : Qupls5_pkg::fnNextOm(cr0.om)].cap.address);
 
 edge_det unmied1 (.clk(clk), .rst(rst), .ce(advance_pipeline), .i(nmi), .pe(pe_nmi), .ne(), .ee());
 
@@ -1363,60 +1363,60 @@ else if (log_nan) begin
 	4'b0000:	;
 	4'b0001:
 		begin
-			nan1e <= rob[head[0]].op.pc.cap.offset;
+			nan1e <= rob[head[0]].op.pc.cap.address;
 			nan2e <= {$bits(cpu_types_pkg::pc_address_t){1'b0}};
 			nan_log_addr <= nan_log_addr + 2'd1;
 		end
 	4'b0010:
 		begin
-			nan1e <= rob[head[1]].op.pc.cap.offset;
+			nan1e <= rob[head[1]].op.pc.cap.address;
 			nan2e <= {$bits(cpu_types_pkg::pc_address_t){1'b0}};
 			nan_log_addr <= nan_log_addr + 2'd1;
 		end
 	4'b0011,4'b0111,4'b1011,4'b1111:
 		begin
-			nan1e <= rob[head[0]].op.pc.cap.offset;
-			nan2e <= rob[head[1]].op.pc.cap.offset;
+			nan1e <= rob[head[0]].op.pc.cap.address;
+			nan2e <= rob[head[1]].op.pc.cap.address;
 			nan_log_addr <= nan_log_addr + 2'd1;
 		end
 	4'b0100:
 		begin
-			nan1e <= rob[head[2]].op.pc.cap.offset;
+			nan1e <= rob[head[2]].op.pc.cap.address;
 			nan_log_addr <= nan_log_addr + 2'd1;
 		end
 	4'b0101,4'b1101:
 		begin
-			nan1e <= rob[head[0]].op.pc.cap.offset;
-			nan2e <= rob[head[2]].op.pc.cap.offset;
+			nan1e <= rob[head[0]].op.pc.cap.address;
+			nan2e <= rob[head[2]].op.pc.cap.address;
 			nan_log_addr <= nan_log_addr + 2'd1;
 		end
 	4'b0110,4'b1110:
 		begin
-			nan1e <= rob[head[1]].op.pc.cap.offset;
-			nan2e <= rob[head[2]].op.pc.cap.offset;
+			nan1e <= rob[head[1]].op.pc.cap.address;
+			nan2e <= rob[head[2]].op.pc.cap.address;
 			nan_log_addr <= nan_log_addr + 2'd1;
 		end
 	4'b1000:
 		begin
-			nan1e <= rob[head[3]].op.pc.cap.offset;
+			nan1e <= rob[head[3]].op.pc.cap.address;
 			nan_log_addr <= nan_log_addr + 2'd1;
 		end
 	4'b1001:
 		begin
-			nan1e <= rob[head[0]].op.pc.cap.offset;
-			nan2e <= rob[head[3]].op.pc.cap.offset;
+			nan1e <= rob[head[0]].op.pc.cap.address;
+			nan2e <= rob[head[3]].op.pc.cap.address;
 			nan_log_addr <= nan_log_addr + 2'd1;
 		end
 	4'b1010:
 		begin
-			nan1e <= rob[head[1]].op.pc.cap.offset;
-			nan2e <= rob[head[3]].op.pc.cap.offset;
+			nan1e <= rob[head[1]].op.pc.cap.address;
+			nan2e <= rob[head[3]].op.pc.cap.address;
 			nan_log_addr <= nan_log_addr + 2'd1;
 		end
 	4'b1100:
 		begin
-			nan1e <= rob[head[2]].op.pc.cap.offset;
-			nan2e <= rob[head[3]].op.pc.cap.offset;
+			nan1e <= rob[head[2]].op.pc.cap.address;
+			nan2e <= rob[head[3]].op.pc.cap.address;
 			nan_log_addr <= nan_log_addr + 2'd1;
 		end
 	endcase
@@ -1549,11 +1549,15 @@ uc64_capability_t ddc;			// default data capability
 // Buffers the instruction cache line to allow fetching along alternate paths.
 reg first_icache;
 wire is_buffered;
-wire [XSTREAMS*THREADS-1:0] buffered_streams;
+reg [XSTREAMS*THREADS-1:0] buffered_streams;
 wire next_is_buffered;
 Qupls5_pkg::dep_stream_t [XSTREAMS-1:0] dep_stream;
 cpu_types_pkg::pc_stream_t next_act_stream;
 wire read2;
+Qupls5_pkg::pc_address_ex_t ip1;
+
+always_comb
+	buffered_streams = {XSTREAMS*THREADS{1'b0}};
 
 // Choose a stream of execution. Give precedence to streams that have
 // buffered cache lines.
@@ -1581,6 +1585,7 @@ uic1
 	.nop(brtgtv),
 	.nop_o(icnop),
 	.ip(ip),
+	.ip1(ip1),
 	.ip_asid(asid[pcs[fet_stream].stream.thread]),
 //	.ip(pc),
 	.ip_o(icpc),
@@ -1671,7 +1676,7 @@ icctrl1
 // Executing NMI/IRQ handler?
 pc_address_t pc2;
 always_comb
-	pc2 = fnUcGetAddress(pc.cap);
+	pc2 = pc.cap.address;
 always_comb
 	exe_nmi = pc2[$bits(pc_address_t)-1:8]==nmi_addr[$bits(pc_address_t)-1:8];
 always_comb
@@ -1769,15 +1774,7 @@ else begin
 	end
 end
 
-wire pt0_ext, pt1_ext, pt2_ext, pt3_ext;
-reg [3:0] pt_ext;
-always_comb
-begin
-	pt_ext[0] = pt0_ext;
-	pt_ext[1] = pt1_ext;
-	pt_ext[2] = pt2_ext;
-	pt_ext[3] = pt3_ext;
-end
+reg [3:0] pt_fet;
 
 gselectPredictor ugsp1
 (
@@ -1788,22 +1785,22 @@ gselectPredictor ugsp1
 	.xbr1(commit_br1),
 	.xbr2(commit_br2),
 	.xbr3(commit_br3),
-	.xip0(commit_pc0.cap.offset), 
-	.xip1(commit_pc1.cap.offset),
-	.xip2(commit_pc2.cap.offset),
-	.xip3(commit_pc3.cap.offset),
+	.xip0(commit_pc0.cap.address),	// sb fnUcGetAddress 
+	.xip1(commit_pc1.cap.address),
+	.xip2(commit_pc2.cap.address),
+	.xip3(commit_pc3.cap.address),
 	.takb0(commit_takb0),
 	.takb1(commit_takb1),
 	.takb2(commit_takb2),
 	.takb3(commit_takb3),
-	.ip0(fnUcGetAddress(pc.cap.offset)),
-	.predict_taken0(pt0_ext),
-	.ip1(fnUcGetAddress(pc.cap.offset) + 6'd4),
-	.predict_taken1(pt1_ext),
-	.ip2(fnUcGetAddress(pc.cap.offset) + 6'd8),
-	.predict_taken2(pt2_ext),
-	.ip3(fnUcGetAddress(pc.cap.offset) + 6'd12),
-	.predict_taken3(pt3_ext)
+	.ip0(ip1.cap.address),
+	.predict_taken0(pt_fet[0]),
+	.ip1(ip1.cap.address + 6'd4),
+	.predict_taken1(pt_fet[1]),
+	.ip2(ip1.cap.address + 6'd8),
+	.predict_taken2(pt_fet[2]),
+	.ip3(ip1.cap.address + 6'd12),
+	.predict_taken3(pt_fet[3])
 );
 
 // Do not stomp on instructions is the PC matches the desired PC.
@@ -2346,7 +2343,7 @@ Qupls5_pipeline_ext_qp5 #(.MWIDTH(MWIDTH)) uiext1
 	.micro_machine_active(1'b0),
 	.branchmiss(branchmissd),//branch_state > Qupls5_pkg::BS_STATE3),
 	.takb_fet(takb_fet),
-	.pt_ext(pt_ext),
+	.pt_fet(pt_fet),
 	.pt_dec(pt_dec),
 	.p_override(p_override),
 	.do_stomp(ext_do_stomp),
@@ -3088,7 +3085,7 @@ if (rst) begin
 	pc0_f.cap.otype <= 18'h3ffff;
 	pc0_f.cap.top <= 65'h10000000000000000;
 	pc0_f.cap.base <= 64'd0;
-	pc0_f.cap.offset <= Qupls5_pkg::RSTPC;
+	pc0_f.cap.address <= Qupls5_pkg::RSTPC;
 	pc0_f.stream.stream <= 5'd1;
 	pc0_f.stream.thread <= 3'd0;
 end
@@ -8257,10 +8254,10 @@ always_ff @(posedge clk) begin: clock_n_debug
 	$display("TIME %0d", $time);
 	$display("Instruction sequence");
 	$display("--------------------");
-	$display("CAC:  %h.%h.%h", pc.stream.thread,pc.stream.stream, pc.cap.offset);
-	$write("FETI: %c%h.%h.%h", stomp_fet?"S":"-",icpc.stream.thread,icpc.stream.stream, icpc.cap.offset);
+	$display("CAC:  %h.%h.%h", pc.stream.thread,pc.stream.stream, pc.cap.address);
+	$write("FETI: %c%h.%h.%h", stomp_fet?"S":"-",icpc.stream.thread,icpc.stream.stream, icpc.cap.address);
 	$display("   cache line: %x", ic_line[1023:0]);
-	$write("FETO: %c%h.%h.%h", stomp_fet?"S":"-",pc0_fet.stream.thread,pc0_fet.stream.stream, pc0_fet.cap.offset);
+	$write("FETO: %c%h.%h.%h", stomp_fet?"S":"-",pc0_fet.stream.thread,pc0_fet.stream.stream, pc0_fet.cap.address);
 	$display("   cache line: %x", ic_line_fet[1023:0]);
 	$write("EXT  %c", stomp_ext?"S":"-"); tWriteIP(pg_ext.pr[0].op.uop);
 	$display("  0:%h  1:%h  2:%h  3:%h", pg_ext.pr[0].op.uop, pg_ext.pr[1].op.uop, pg_ext.pr[2].op.uop, pg_ext.pr[3].op.uop);
@@ -8274,15 +8271,15 @@ always_ff @(posedge clk) begin: clock_n_debug
 	$write("REN  %c", stomp_ren?"S":"-"); tWriteIP(pg_ren.pr[0].op.uop);
 	$display("  0:%h  1:%h  2:%h  3:%h", pg_ren.pr[0].op.uop, pg_ren.pr[1].op.uop, pg_ren.pr[2].op.uop, pg_ren.pr[3].op.uop);
 	$display("----- Fetch ----- %s", stomp_fet ? stompstr : no_stompstr);
-	$display("i$ pc input:  %h.%h.%h", pcs[fet_stream].stream.thread,pcs[fet_stream].stream.stream,fnUcGetAddress(pcs[fet_stream].cap));
-	$display("i$ pc output: %h %s #", fnUcGetAddress(pc.cap), ihit ? "ihit" : "    ");
+	$display("i$ pc input:  %h.%h.%h", pcs[fet_stream].stream.thread,pcs[fet_stream].stream.stream,pcs[fet_stream].cap.address);
+	$display("i$ pc output: %h %s #", pc.cap.address, ihit ? "ihit" : "    ");
 	$display("cache: %x", ic_line[1023:0]);
 	$display("----- Instruction Extract ----- %s", stomp_ext ? stompstr : no_stompstr);
 	$display("ip 0: %h.%h.%h  1: %h.%h.%h  2: %h.%h.%h  3: %h.%h.%h",
-		uiext1.pc_fet[0].stream.thread, uiext1.pc_fet[0].stream.stream, fnUcGetAddress(uiext1.pc_fet[0].cap),
-		uiext1.pc_fet[1].stream.thread, uiext1.pc_fet[1].stream.stream, fnUcGetAddress(uiext1.pc_fet[1].cap),
-		uiext1.pc_fet[2].stream.thread, uiext1.pc_fet[2].stream.stream, fnUcGetAddress(uiext1.pc_fet[2].cap),
-		uiext1.pc_fet[3].stream.thread, uiext1.pc_fet[3].stream.stream, fnUcGetAddress(uiext1.pc_fet[3].cap));
+		uiext1.pc_fet[0].stream.thread, uiext1.pc_fet[0].stream.stream, uiext1.pc_fet[0].cap.address,
+		uiext1.pc_fet[1].stream.thread, uiext1.pc_fet[1].stream.stream, uiext1.pc_fet[1].cap.address,
+		uiext1.pc_fet[2].stream.thread, uiext1.pc_fet[2].stream.stream, uiext1.pc_fet[2].cap.address,
+		uiext1.pc_fet[3].stream.thread, uiext1.pc_fet[3].stream.stream, uiext1.pc_fet[3].cap.address);
 	$display("line: %h", ic_line_fet[1023:0]);
 	$display("align: %x", uiext1.ic_line_aligned);
 	$display("----- Micro-op Translate ----- %s", stomp_trn ? stompstr : no_stompstr);
@@ -8315,7 +8312,7 @@ always_ff @(posedge clk) begin: clock_n_debug
 	if (1) begin	
 	$display("----- Physical Registers -----");
 	for (i=0; i< 512; i=i+8)
-		if (i < 128 || i >= 240 && i < 256)
+		if (i < 160)// || i >= 240 && i < 256)
 	    $display("%d: %h%c %d: %h%c %d: %h%c %d: %h%c %d: %h%c %d: %h%c %d: %h%c %d: %h%c #",
 	    	i[9:0]+10'd0, fnRegVal(i+0), gRAT.genblk1.fnPregv(i+0) ? "v" : " ",
 	    	i[9:0]+10'd1, fnRegVal(i+1), gRAT.genblk1.fnPregv(i+1) ? "v" : " ",
@@ -8434,7 +8431,7 @@ always_ff @(posedge clk) begin: clock_n_debug
 		if (SUPPORT_XPIPE[i])
 			$display("%d%c%c rob[%d]: IP:%h.%h.%h Ins=%h Rd%d/%d Rs1%d/%d Rs2%d/%d Rs3%d/%d Imm=%h", 
 				i[2:0],rse[i].v?"v":" ",xpipe_rse[i].v?"v":" ",rse[i].rndx,
-				rse[i].pc.stream.thread,rse[i].pc.stream.stream,rse[i].pc.cap.offset[31:0],
+				rse[i].pc.stream.thread,rse[i].pc.stream.stream,rse[i].pc.cap.address[31:0],
 				rse[i].uop.opcode,
 				rse[i].arg[3].aRn, rse[i].nRd,
 				rse[i].arg[0].aRn, rse[i].arg[0].pRn,
@@ -8537,8 +8534,8 @@ always_ff @(posedge clk) begin: clock_n_debug
 
 	$display("----- FCU -----");
 	$display("eval:%c A=%h B=%h I=%h", takb?"T":"F", fcu_rse.arg[0].val, fcu_rse.arg[1].val, fcu_rse.argI);
-	$display("bt:%c pc=%h id=%d ", fcu_bt ? "T":"F", fcu_rse.pc.cap.offset, fcu_rse.rndx);
-	$display("miss: %c misspc=%h.%h instr=%h disp=%h", fcu_branchmiss?"T":"F",fcu_misspc1.stream,fcu_misspc1.cap.offset, fcu_rse.uop[63:0],
+	$display("bt:%c pc=%h id=%d ", fcu_bt ? "T":"F", fcu_rse.pc.cap.address, fcu_rse.rndx);
+	$display("miss: %c misspc=%h.%h instr=%h disp=%h", fcu_branchmiss?"T":"F",fcu_misspc1.stream,fcu_misspc1.cap.address, fcu_rse.uop[63:0],
 		{{37{fcu_instr.uop[63]}},fcu_instr.uop[63:44],3'd0}
 	);
 
@@ -8548,7 +8545,7 @@ always_ff @(posedge clk) begin: clock_n_debug
 			$display("I=%h T=%h A=%h B=%h C=%h %c%d pc:%h #",
 				xpipe_rseo[i].argI, xpipe_rseo[i].arg[4].val, xpipe_rseo[i].arg[0].val, xpipe_rseo[i].arg[1].val, xpipe_rseo[i].arg[2].val,
 				 ((fnIsLoad(xpipe_rseo[i].uop) || fnIsStore(xpipe_rseo[i].uop)) ? 109 : 97),
-				xpipe_rseo[i].uop.opcode, xpipe_rseo[i].pc.cap.offset);
+				xpipe_rseo[i].uop.opcode, xpipe_rseo[i].pc.cap.address);
 			$display("res:%h rid:%d #", xpipe_res[i], xpipe_rseo[i].rndx);
 		end
 	end
@@ -9132,14 +9129,14 @@ begin
 	for (n14 = 0; n14 < 5; n14 = n14 + 1) begin
 		kernel_vectors[n14].cap.base <= 64'd0;
 		kernel_vectors[n14].cap.top <= 65'h10000000000000000;
-		kernel_vectors[n14].cap.offset <= 64'hffffffffFFFFFC00;
+		kernel_vectors[n14].cap.address <= 64'hffffffffFFFFFC00;
 		kernel_vectors[n14].cap.perms <= 24'hffffff;
 		kernel_vectors[n14].cap.otype <= 24'hffffff;
 		kernel_vectors[n14].cap.flags <= 4'h1;	// Use DDC
 		kernel_vectors[n14].stream <= 7'd1;
 		syscall_vectors[n14].cap.base <= 64'h0;
 		syscall_vectors[n14].cap.top <= 65'h10000000000000000;
-		syscall_vectors[n14].cap.offset <= 64'hffffffffFFFFFC00;
+		syscall_vectors[n14].cap.address <= 64'hffffffffFFFFFC00;
 		syscall_vectors[n14].cap.perms = 24'hffffff;
 		syscall_vectors[n14].cap.otype = 24'hffffff;
 		syscall_vectors[n14].cap.flags = 4'h1;
@@ -9150,7 +9147,7 @@ begin
 	excir <= {26'd0,Qupls5_pkg::OP_NOP};
 	excmiss <= FALSE;
 	excmisspc.stream <= 5'd1;
-	excmisspc.cap.offset <= 32'hFFFFFFC0;
+	excmisspc.cap.address <= 32'hFFFFFFC0;
 	excret <= FALSE;
 	exc_ret_pc <= 32'hFFFFFFC0;
 	exc_ret_pc.stream <= 5'd1;
@@ -9759,13 +9756,13 @@ begin
 			res = {thread_probability[7],thread_probability[6],thread_probability[5],thread_probability[4],
 						thread_probability[3],thread_probability[2],thread_probability[1],thread_probability[0]};
 		16'h3080:	res = sr_stack[0];
-		(Qupls5_pkg::CSR_MEPC+0):	res = pc_stack[0].cap.offset;
-		16'b0011000000110???:	res = kernel_vectors[regno[2:0]].cap.offset;
-		16'b0010000000110???:	res = kernel_vectors[regno[2:0]].cap.offset;
-		16'b0001000000110???:	res = kernel_vectors[regno[2:0]].cap.offset;
-		16'b0011000000111???:	res = syscall_vectors[regno[2:0]].cap.offset;
-		16'b0010000000111???:	res = syscall_vectors[regno[2:0]].cap.offset;
-		16'b0001000000111???:	res = syscall_vectors[regno[2:0]].cap.offset;
+		(Qupls5_pkg::CSR_MEPC+0):	res = pc_stack[0].cap.address;
+		16'b0011000000110???:	res = kernel_vectors[regno[2:0]].cap.address;
+		16'b0010000000110???:	res = kernel_vectors[regno[2:0]].cap.address;
+		16'b0001000000110???:	res = kernel_vectors[regno[2:0]].cap.address;
+		16'b0011000000111???:	res = syscall_vectors[regno[2:0]].cap.address;
+		16'b0010000000111???:	res = syscall_vectors[regno[2:0]].cap.address;
+		16'b0001000000111???:	res = syscall_vectors[regno[2:0]].cap.address;
 		/*
 		CSR_SCRATCH:	res = scratch[regno[13:12]];
 		CSR_MHARTID: res = hartid_i;
@@ -9997,7 +9994,7 @@ begin
 	for (nn = 1; nn < ISTACK_DEPTH; nn = nn + 1)
 		pc_stack[nn] <= pc_stack[nn-1];
 	pc_stack[0] <= pgh[rob[id]].ip;
-	pc_stack[0].cap.offset <= pc_stack[0].cap.offset + {{64{retpc[4]}},retpc};
+	pc_stack[0].cap.address <= pc_stack[0].cap.address + {{64{retpc[4]}},retpc};
 	cr0.pl <= 8'hFF;
 	cr0.om <= Qupls5_pkg::fnNextOm(cr0.om);
 	excir <= rob[id].op;
@@ -10016,8 +10013,8 @@ begin
 	end
 	else if (rob[id].op.decbus.sys) begin
 		case(rob[id].op.decbus.Rd)
-		6'h00,6'h20: excmisspc.cap.offset <= rob[id].brtgt - excmisspc.cap.base;
-		6'h01,6'h21: excmisspc.cap.offset <= rob[id].brtgt - excmisspc.cap.base;
+		6'h00,6'h20: excmisspc.cap.address <= rob[id].brtgt - excmisspc.cap.base;
+		6'h01,6'h21: excmisspc.cap.address <= rob[id].brtgt - excmisspc.cap.base;
 		6'h02,6'h22:	excmisspc.cap <= syscall_vectors[{1'b0,Qupls5_pkg::fnNextOm(cr0.om)}];
 		6'h03,6'h23:	excmisspc.cap <= kernel_vectors[{1'b0,Qupls5_pkg::fnNextOm(cr0.om)}];
 		default:	excmisspc.cap <= kernel_vectors[{1'b0,Qupls5_pkg::fnNextOm(cr0.om)}];
@@ -10056,7 +10053,7 @@ begin
 			for (nn = 1; nn < ISTACK_DEPTH; nn = nn + 1)
 				pc_stack[nn] <= pc_stack[nn-1];
 			pc_stack[0] <= pgh[rob[id]].ip;
-			pc_stack[0].cap.offset <= pc_stack[0].cap.offset + {{64{rob[id].eip_offs[4]}},rob[id].eip_offs};
+			pc_stack[0].cap.address <= pc_stack[0].cap.address + {{64{rob[id].eip_offs[4]}},rob[id].eip_offs};
 			cr0.pl <= 8'hFF;
 			cr0.om <= Qupls5_pkg::fnNextOm(cr0.om);
 			csr_carry_mod <= rob[id].op.carry_mod;
@@ -10067,7 +10064,7 @@ begin
 				irq_resolved <= TRUE;
 				if (rob[id].op.uop.ip != kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}]) begin
 					excmiss <= TRUE;
-					excmisspc.cap.offset <= kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}];//[$bits(pc_address_t)-1:8] + 4'd11,8'h0};
+					excmisspc.cap.address <= kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}];//[$bits(pc_address_t)-1:8] + 4'd11,8'h0};
 					excmisspc.stream <= new_stream[rob[id].op.uop.stream.thread].stream;
 					alloc_irq_stream <= TRUE;
 				end
@@ -10079,7 +10076,7 @@ begin
 				irq_resolved <= TRUE;
 				if (rob[id].op.uop.ip != kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}]) begin
 					excmiss <= TRUE;
-					excmisspc.cap.offset <= kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}];//[$bits(pc_address_t)-1:8] + 4'd11,8'h0};
+					excmisspc.cap.address <= kernel_vectors[cr0.dbg ? 3'd4 : {1'b0,Qupls5_pkg::fnNextOm(cr0.om)}];//[$bits(pc_address_t)-1:8] + 4'd11,8'h0};
 					excmisspc.stream <= new_stream[rob[id].op.uop.stream.thread].stream;
 					alloc_irq_stream <= TRUE;
 				end
@@ -10101,7 +10098,7 @@ begin
 			excid <= id;
 			excmissgrp <= rob[id].pghn;
 			excmisspc.cap <= pgh[rob[id]].ip;
-			excmisspc.cap.offset <= rob[id].op.uop.ip - {rob[id].op.uop.has_prefix,2'b00};
+			excmisspc.cap.address <= rob[id].op.uop.ip - {rob[id].op.uop.has_prefix,2'b00};
 			excmiss <= TRUE;
 			irq_resolved <= TRUE;
 			set_pending_ipl <= TRUE;

@@ -59,7 +59,6 @@ begin
 	Qupls5_pkg::OP_VSR3B,Qupls5_pkg::OP_VSR3W,Qupls5_pkg::OP_VSR3T,Qupls5_pkg::OP_VSR3O:
 		fnClass = 3'd1;
 	Qupls5_pkg::OP_FLTH,Qupls5_pkg::OP_FLTS,Qupls5_pkg::OP_FLTD,Qupls5_pkg::OP_FLTQ,
-	Qupls5_pkg::OP_FLTPH,Qupls5_pkg::OP_FLTPS,Qupls5_pkg::OP_FLTPD,Qupls5_pkg::OP_FLTPQ,
 	Qupls5_pkg::OP_VFLTH,Qupls5_pkg::OP_VFLTS,Qupls5_pkg::OP_VFLTD,
 	Qupls5_pkg::OP_VSFLTH,Qupls5_pkg::OP_VSFLTS,Qupls5_pkg::OP_VSFLTD:
 		fnClass = 3'd2;
@@ -84,6 +83,7 @@ begin
         Qupls5_pkg::CAP_RET:    fnClass = 3'd3;
         default:    fnClass = 3'd7;
         endcase
+  Qupls5_pkg::OP_RET,
 	Qupls5_pkg::OP_BCC,Qupls5_pkg::OP_BCCU,Qupls5_pkg::OP_FBCC,
 	Qupls5_pkg::OP_BSR,Qupls5_pkg::OP_JSR,
 	Qupls5_pkg::OP_SYS,
